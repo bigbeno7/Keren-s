@@ -14,9 +14,12 @@ export const AI_MODEL = "gpt-image-2";
 const KEEP =
   "Preserve the garment exactly as in the photo: identical colour, fabric and texture, pattern, buttons, trims, embroidery, logos, length, sleeve length and silhouette. Do not redesign it, do not add or remove details. No text, no watermark, no logo overlays.";
 
+const MODEST_INLINE =
+  "Tasteful modesty: shoulders covered (short sleeves are fine), no cleavage, hemline at the knee or longer, nothing sheer on the body and nothing skin-tight; sheer tights are fine; do not add layers under the garment.";
+
 const PROMPTS = {
   ai_studio: `Turn this snapshot into a professional luxury e-commerce studio photograph of the same garment. Remove every person, hand, arm and body part, the hanger hook held by hand, and the whole background. Show the garment front-facing on an invisible ghost mannequin, centred, filling most of a 4:5 portrait frame, on a seamless warm ivory (#F4EEE5) studio backdrop with soft, even, diffused lighting and a subtle natural shadow beneath. ${KEEP}`,
-  ai_model: `Create an elegant, editorial luxury fashion photograph of a woman wearing this exact garment, full length, standing naturally, on a seamless warm ivory (#F4EEE5) studio backdrop with soft diffused lighting, 4:5 portrait frame. The styling must be modest: shoulders, upper arms and elbows covered, hemline well below the knee, no sheer fabric on the body and nothing tight. Sheer or opaque tights/stockings on the legs are allowed and welcome when requested. If the garment itself has shorter sleeves or a shorter hem, layer it over a plain fitted ivory long-sleeve high-neck top and a plain straight ankle-length skirt in a matching neutral tone, keeping the garment itself unchanged. Natural, refined look, minimal jewellery. ${KEEP}`,
+  ai_model: `Create a photorealistic luxury fashion editorial photograph of an elegant woman in her late twenties to early thirties wearing this exact garment, full length, standing naturally in a refined, softly lit setting that suits the garment, 4:5 portrait frame. Natural beauty, polished hair and make-up, minimal fine jewellery, sophisticated accessories. ${MODEST_INLINE} ${KEEP}`,
 } as const;
 export type AIMode = keyof typeof PROMPTS;
 
@@ -54,13 +57,13 @@ export function buildPrompt(mode: AIMode, notes = "") {
   return `${PROMPTS[mode]}
 
 Styling direction from the boutique owner (may be written in Hebrew — follow it for pose, setting, accessories, shoes, bag, what to pair the garment with, hair or head covering, mood and framing): "${n}".
-These directions never override the two fixed rules above: the garment itself stays exactly as photographed, and the styling stays modest (sheer tights are fine).`;
+These directions never override the two fixed rules above: the garment itself stays exactly as photographed, and the styling stays tastefully modest.`;
 }
 
 /** `direction`: an editorial art direction (see editorial.ts) that replaces the base on-model prompt. */
 /** The modesty and fidelity rules every on-model image keeps, whatever the art direction says. */
 export const MODEST =
-  "Modesty (always): shoulders, upper arms and elbows covered; hemline below the knee; no sheer fabric on the body and nothing tight. Sheer or opaque tights on the legs are fine. If the garment itself has shorter sleeves or a shorter hem, layer it with a fine, plain, non-sheer long-sleeve top underneath and/or a plain, straight, longer skirt in a harmonising tone, so the garment itself stays unchanged and fully visible.";
+  "Elegant, tasteful modesty: shoulders covered (short sleeves are fine), a refined neckline with no cleavage, hemline at the knee or longer, no sheer fabric on the body and nothing skin-tight (a tailored, body-skimming fit is fine). Sheer or opaque tights are welcome. Present the garment as it is — do not add extra layers under it. Only if the garment itself is strapless or sleeveless, add an elegant layer over the shoulders (a fine jacket, cardigan or wrap) in a harmonising tone.";
 
 export function editorialPrompt(direction: string, notes = "") {
   const n = notes.replace(/\s+/g, " ").trim().slice(0, 1500);
