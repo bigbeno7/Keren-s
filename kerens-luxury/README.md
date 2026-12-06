@@ -136,3 +136,7 @@ are signed with a random key stored in D1. Locally, put `ADMIN_PASSWORD` in
   `OPENAI_API_KEY` Worker secret. Prompts in `src/server/studio.ts` keep the
   garment unchanged and enforce modest styling on the model.
 - Every result is reviewed first; Keren chooses to replace the original or add it.
+- **Styling directions** — in the studio screen Keren can record a voice note (or type):
+  what to pair the piece with, head covering, pose, mood. The recording is
+  transcribed (`gpt-4o-transcribe`, Hebrew) and added to the AI prompt; it never
+  overrides "garment unchanged" and "modest styling".

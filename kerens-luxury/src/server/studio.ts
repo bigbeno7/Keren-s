@@ -48,14 +48,23 @@ export async function openaiKey() {
 export class StudioError extends Error {}
 
 /** Image edit with the shop's OpenAI account. Returns JPEG bytes. */
-export async function aiStudioBytes(path: string, mode: AIMode) {
+export function buildPrompt(mode: AIMode, notes = "") {
+  const n = notes.replace(/\s+/g, " ").trim().slice(0, 1500);
+  if (!n) return PROMPTS[mode];
+  return `${PROMPTS[mode]}
+
+Styling direction from the boutique owner (may be written in Hebrew — follow it for pose, setting, accessories, shoes, bag, what to pair the garment with, hair or head covering, mood and framing): "${n}".
+These directions never override the two fixed rules above: the garment itself stays exactly as photographed, and the styling stays modest.`;
+}
+
+export async function aiStudioBytes(path: string, mode: AIMode, notes = "") {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const got = await getPhoto(keyOf(path));
   if (!got?.value) throw new StudioError("התמונה לא נמצאה");
   const fd = new FormData();
   fd.append("model", AI_MODEL);
-  fd.append("prompt", PROMPTS[mode]);
+  fd.append("prompt", buildPrompt(mode, notes));
   fd.append("image[]", new File([got.value], "photo.jpg", { type: got.metadata?.type ?? "image/jpeg" }));
   fd.append("size", "1024x1280");
   fd.append("quality", "high");
@@ -78,4 +87,20 @@ export async function aiStudioBytes(path: string, mode: AIMode) {
   if (!b64) throw new StudioError("OpenAI לא החזירו תמונה. נסי שוב.");
   const bin = Buffer.from(b64, "base64");
   return bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer;
+}
+
+/** Hebrew voice note → text, with the shop's OpenAI key. */
+export async function transcribe(audio: ArrayBuffer, type: string) {
+  const key = await openaiKey();
+  if (!key) throw new StudioError("כדי להקליט הנחיות צריך להוסיף מפתח OpenAI בהגדרות.");
+  const ext = type.includes("mp4") || type.includes("m4a") || type.includes("aac") ? "m4a" : type.includes("ogg") ? "ogg" : type.includes("wav") ? "wav" : "webm";
+  const fd = new FormData();
+  fd.append("model", "gpt-4o-transcribe");
+  fd.append("language", "he");
+  fd.append("file", new File([audio], `note.${ext}`, { type: type || "audio/webm" }));
+  const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
+  const body = (await res.json().catch(() => null)) as { text?: string; error?: { message?: string } } | null;
+  if (res.status === 401) throw new StudioError("מפתח ה-OpenAI לא תקין, או שאין לו הרשאה לתמלול.");
+  if (!res.ok) throw new StudioError(`התמלול לא הצליח: ${body?.error?.message ?? res.status}`);
+  return (body?.text ?? "").trim();
 }

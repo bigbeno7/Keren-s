@@ -5,6 +5,7 @@ import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw } from "lucide-react"
 import { studioImage, uploadPhoto } from "./upload";
 import { composeStudio, dataUrlToBlob } from "./compose";
 import { resizeImage } from "./resize";
+import { VoiceNotes } from "./VoiceNotes";
 import { btnPrimary, btnGhost } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -16,7 +17,7 @@ const MODES: { id: Mode; icon: typeof Sparkles; title: string; text: string; tim
   { id: "ai_model", icon: UserRound, title: "על דוגמנית", text: "הדמיה של הפריט על דוגמנית, בלבוש צנוע. הדמיה בלבד — כדאי להשאיר גם תמונה אמיתית.", time: "OpenAI · כחצי דקה" },
 ];
 
-export function StudioSheet({ src, onDone, onClose }: { src: string; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
+export function StudioSheet({ src, notes, onNotes, onDone, onClose }: { src: string; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function StudioSheet({ src, onDone, onClose }: { src: string; onDone: (pa
     setResult(null);
     setBusy("make");
     try {
-      const img = await studioImage(src, m);
+      const img = await studioImage(src, m, m === "clean" ? "" : notes);
       let blob = img;
       if (m === "clean") {
         const u = URL.createObjectURL(img);
@@ -103,6 +104,8 @@ export function StudioSheet({ src, onDone, onClose }: { src: string; onDone: (pa
 
         {!result && (
           <div className="mx-auto mt-5 max-w-sm space-y-2.5">
+            <VoiceNotes value={notes} onChange={onNotes} disabled={!!busy} />
+            <p className="px-1 pt-2 text-[0.78rem] text-taupe">ההנחיות חלות על סטודיו AI ועל דוגמנית.</p>
             {MODES.map(({ id, icon: Icon, title, text, time }) => (
               <button
                 key={id}

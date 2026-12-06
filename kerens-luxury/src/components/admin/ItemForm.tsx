@@ -18,6 +18,7 @@ export function ItemForm({ item }: { item?: Item }) {
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [studio, setStudio] = useState<string | null>(null);
+  const [styleNotes, setStyleNotes] = useState("");
   const [saving, startSave] = useTransition();
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
@@ -92,7 +93,11 @@ export function ItemForm({ item }: { item?: Item }) {
             <ImagePlus strokeWidth={1.4} className="h-5 w-5" /> מהגלריה
           </button>
         </div>
-        {images.length > 0 && <p className="mt-2 text-[0.75rem] text-taupe">✦ על תמונה = צילום סטודיו: רקע נקי, סטודיו AI או על דוגמנית</p>}
+        {images.length > 0 && (
+          <button type="button" onClick={() => setStudio(images[0])} disabled={uploading > 0} className={cn(btnPrimary, "mt-2 w-full bg-champagne text-espresso")}>
+            <Sparkles strokeWidth={1.4} className="h-5 w-5" /> צילום סטודיו / על דוגמנית
+          </button>
+        )}
         <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
       </Card>
@@ -147,6 +152,8 @@ export function ItemForm({ item }: { item?: Item }) {
       {studio && (
         <StudioSheet
           src={studio}
+          notes={styleNotes}
+          onNotes={setStyleNotes}
           onClose={() => setStudio(null)}
           onDone={(path, replace) => {
             setImages((im) => {

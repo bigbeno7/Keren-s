@@ -13,8 +13,14 @@ export async function uploadPhoto(full: Blob, thumb: Blob): Promise<string> {
   return path;
 }
 
-export async function studioImage(path: string, mode: string): Promise<Blob> {
-  const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode }) });
+export async function studioImage(path: string, mode: string, notes = ""): Promise<Blob> {
+  const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode, notes }) });
   if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) throw await fail(r);
   return r.blob();
+}
+
+export async function transcribeAudio(audio: Blob): Promise<string> {
+  const r = await fetch("/admin/api/transcribe", { method: "POST", headers: { "Content-Type": audio.type || "audio/webm" }, body: audio });
+  if (!r.ok) throw await fail(r);
+  return ((await r.json()) as { text: string }).text;
 }
