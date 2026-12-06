@@ -116,6 +116,11 @@ A phone-first management app for Keren, at `https://kerensluxury.com/admin`
 - **Settings** — payment link/note, show or hide the sample pieces.
 
 Storage: D1 (`DB`, `kerens-db`) for data, KV (`MEDIA`) for photos. Both are
-created automatically on the first deploy. Login needs a Worker secret:
-Workers & Pages → keren-s → Settings → Variables and Secrets → Add →
-Type *Secret*, Name `ADMIN_PASSWORD`. Locally put it in `.dev.vars`.
+created automatically on the first deploy.
+
+Password: a starting password is set through `ADMIN_PASSWORD_HASH` in
+`wrangler.jsonc` (salted PBKDF2 hash only — the password itself is never in the
+repo). Keren changes it in the app (Settings → החלפת סיסמה); that hash is kept
+in D1 and wins. An `ADMIN_PASSWORD` Worker secret also works. Session cookies
+are signed with a random key stored in D1. Locally, put `ADMIN_PASSWORD` in
+`.dev.vars`.

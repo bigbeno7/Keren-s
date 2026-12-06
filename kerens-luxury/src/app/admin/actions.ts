@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin, signIn, signOut } from "@/server/auth";
+import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { putPhoto, deletePhoto } from "@/server/media";
 import {
   saveItem, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
@@ -169,4 +169,11 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
   }
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+export async function changePasswordAction(fd: FormData): Promise<Result> {
+  await requireAdmin();
+  const next = str(fd.get("next"), 200);
+  if (next !== str(fd.get("confirm"), 200)) return { ok: false, error: "הסיסמאות החדשות לא זהות" };
+  return changePassword(str(fd.get("current"), 200), next);
 }

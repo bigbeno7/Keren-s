@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { isAdmin, adminPassword } from "@/server/auth";
+import { isAdmin, adminConfigured } from "@/server/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { LoginForm } from "./LoginForm";
 
@@ -7,7 +7,7 @@ export const metadata = { title: "כניסה" };
 
 export default async function LoginPage() {
   if (await isAdmin()) redirect("/admin");
-  const configured = !!(await adminPassword());
+  const configured = await adminConfigured();
   return (
     <div className="flex min-h-svh flex-col items-center justify-center px-6 pb-16">
       <Wordmark size="lg" />
