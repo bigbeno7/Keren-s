@@ -77,3 +77,26 @@ The boutique is now a **rental** boutique. All rental numbers live in `src/confi
 | "Send request on WhatsApp" | Opens `wa.me` once `brand.whatsappIntl` is set; until then shows a preview and sends nothing |
 | `/terms` rental terms page | Draft wording — needs Keren's confirmation and legal review |
 | Payment, real bookings, admin, AI studio, Instagram/Facebook publishing | Not implemented (Phase B/C) |
+
+## Deploying to Cloudflare Workers
+
+The app runs on Cloudflare Workers through the OpenNext adapter (`@opennextjs/cloudflare`).
+Config: `wrangler.jsonc`, `open-next.config.ts`, `public/_headers`.
+
+```bash
+npm run cf:preview   # build + run locally in the Workers runtime (http://localhost:8787)
+npm run cf:deploy    # build + deploy (needs `npx wrangler login` first)
+```
+
+**From the Cloudflare dashboard (no terminal):** Workers & Pages → Create → Import a repository →
+`Keren-s`, branch `claude/luxury-fashion-boutique-rtl-e8clyw`, then:
+
+| Setting | Value |
+|---|---|
+| Project name | `kerens-luxury` (must match `name` in `wrangler.jsonc`) |
+| Root directory | `kerens-luxury` |
+| Build command | `npx opennextjs-cloudflare build` |
+| Deploy command | `npx opennextjs-cloudflare deploy` |
+
+Image optimisation uses the Cloudflare Images binding (`IMAGES`, free tier 5,000 unique transformations/month).
+The site stays `noindex`; to make it private, put it behind Cloudflare Access (Zero Trust → Access → Applications).

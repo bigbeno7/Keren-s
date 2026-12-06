@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Workers config for the KEREN'S prototype (Next.js via OpenNext).
+  "name": "kerens-luxury",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "kerens-luxury" }
+  ],
+  // next/image optimisation through Cloudflare Images (free tier: 5,000 unique transformations / month)
+  "images": { "binding": "IMAGES" },
+  "observability": { "enabled": true }
+}
