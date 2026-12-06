@@ -12,7 +12,8 @@ import { ConditionMark } from "../ConditionMark";
 import { WishButton } from "../WishButton";
 import { useStore } from "../Store";
 import { categories, designers } from "@/data/catalog";
-import { products, newArrivals, getProduct } from "@/data/products";
+import { getProduct } from "@/data/products";
+import { useCatalog } from "@/components/Catalog";
 import { formatPrice, cn } from "@/lib/format";
 import { brand } from "@/config/brand";
 
@@ -58,8 +59,9 @@ export function DesignerMarquee() {
 
 /* ───────── New arrivals rail ───────── */
 export function NewArrivals() {
+  const products = useCatalog();
   const rail = useRef<HTMLDivElement>(null);
-  const items = newArrivals();
+  const items = [...products].sort((a, b) => a.addedDaysAgo - b.addedDaysAgo).slice(0, 8);
   const scroll = (dir: 1 | -1) => {
     const el = rail.current;
     if (!el) return;
@@ -110,6 +112,7 @@ export function NewArrivals() {
 
 /* ───────── Category mosaic ───────── */
 export function CategoryMosaic() {
+  const products = useCatalog();
   const count = (id: string) => products.filter((p) => p.category === id).length;
   const layout = [
     "col-span-2 md:col-span-7 md:row-span-2 aspect-[4/5] md:aspect-auto",
@@ -301,6 +304,7 @@ export function Spotlight() {
 
 /* ───────── Maisons index with cursor-following preview ───────── */
 export function Maisons() {
+  const products = useCatalog();
   const featured = designers.filter((d) => products.some((p) => p.designer === d.slug)).slice(0, 12);
   const [hover, setHover] = useState<string | null>(null);
   const x = useMotionValue(0);

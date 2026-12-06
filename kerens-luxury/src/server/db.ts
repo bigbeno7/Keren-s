@@ -1,0 +1,100 @@
+import "server-only";
+import { getEnv } from "./env";
+
+/**
+ * Schema is created lazily on first use (idempotent `IF NOT EXISTS`), so a
+ * fresh D1 database works without a separate migration step on deploy.
+ * Bump SCHEMA_VERSION and append statements to evolve it.
+ */
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS items (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    designer TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'ready-to-wear',
+    size TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '',
+    rental_price INTEGER NOT NULL DEFAULT 0,
+    value INTEGER NOT NULL DEFAULT 0,
+    condition TEXT NOT NULL DEFAULT 'excellent',
+    description TEXT NOT NULL DEFAULT '',
+    images TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS customers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS customers_phone ON customers(phone)`,
+  `CREATE TABLE IF NOT EXISTS rentals (
+    id TEXT PRIMARY KEY,
+    number INTEGER NOT NULL,
+    customer_id TEXT NOT NULL,
+    event_date TEXT NOT NULL,
+    pickup_date TEXT NOT NULL,
+    return_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'confirmed',
+    payment_status TEXT NOT NULL DEFAULT 'unpaid',
+    total INTEGER NOT NULL DEFAULT 0,
+    paid INTEGER NOT NULL DEFAULT 0,
+    deposit_held INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'admin',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rentals_dates ON rentals(pickup_date, return_date)`,
+  `CREATE TABLE IF NOT EXISTS rental_items (
+    rental_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    price INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (rental_id, item_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
+];
+
+let ready: Promise<void> | null = null;
+
+export async function db(): Promise<D1Database> {
+  const env = await getEnv();
+  if (!ready) {
+    ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).then(() => undefined);
+    ready.catch(() => { ready = null; });
+  }
+  await ready;
+  return env.DB;
+}
+
+export async function all<T>(sql: string, ...params: unknown[]): Promise<T[]> {
+  const d = await db();
+  const r = await d.prepare(sql).bind(...params).all<T>();
+  return r.results ?? [];
+}
+
+export async function first<T>(sql: string, ...params: unknown[]): Promise<T | null> {
+  const d = await db();
+  return (await d.prepare(sql).bind(...params).first<T>()) ?? null;
+}
+
+export async function run(sql: string, ...params: unknown[]) {
+  const d = await db();
+  return d.prepare(sql).bind(...params).run();
+}
+
+export const now = () => new Date().toISOString();
+
+/** Short, URL-safe random id (no ambiguous characters). */
+export function newId(len = 10) {
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (b) => abc[b % abc.length]).join("");
+}

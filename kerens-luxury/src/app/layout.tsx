@@ -1,10 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Frank_Ruhl_Libre, Assistant, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
-import { StoreProvider } from "@/components/Store";
-import { Header } from "@/components/Header";
-import { MobileMenu, SearchOverlay, BagDrawer, Toasts } from "@/components/Overlays";
-import { Footer } from "@/components/Footer";
 import { brand } from "@/config/brand";
 
 const frank = Frank_Ruhl_Libre({ subsets: ["hebrew", "latin"], weight: ["300", "400", "500"], variable: "--font-frank", display: "swap" });
@@ -28,20 +24,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="he" dir="rtl" className={`${frank.variable} ${assistant.variable} ${cormorant.variable}`}>
-      <body>
-          <StoreProvider>
-            <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:right-2 focus:z-[100] focus:bg-espresso focus:px-4 focus:py-2 focus:text-ivory">
-              דילוג לתוכן
-            </a>
-            <Header />
-            <MobileMenu />
-            <SearchOverlay />
-            <BagDrawer />
-            <main id="main">{children}</main>
-            <Footer />
-            <Toasts />
-          </StoreProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

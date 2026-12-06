@@ -49,6 +49,10 @@ export interface Product {
   conditionNotesHe: string;
   storyHe: string;
   images: string[];
+  /** True for pieces Keren uploaded in the admin app (vs. sample inventory) */
+  live?: boolean;
+  /** Live pieces: date ranges [pickup, return] already reserved */
+  held?: [string, string][];
   /** Days since it joined the boutique — drives "new arrivals" sort */
   addedDaysAgo: number;
   featured?: boolean;

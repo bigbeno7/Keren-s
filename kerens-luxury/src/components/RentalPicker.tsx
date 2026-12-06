@@ -16,7 +16,7 @@ export function RentalPicker({ p }: { p?: Product }) {
   useEffect(() => setMin(addDays(todayISO(), 1)), []);
 
   const past = !!(eventDate && min && eventDate < min);
-  const booked = !!(p && eventDate && !past && isBooked(p, eventDate));
+  const booked = !!(p && eventDate && !past && isBooked(p, eventDate, extraDays));
 
   return (
     <div className="space-y-5">

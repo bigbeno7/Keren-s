@@ -1,0 +1,172 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin, signIn, signOut } from "@/server/auth";
+import { putPhoto, deletePhoto } from "@/server/media";
+import {
+  saveItem, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
+  findCustomerByPhone, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+} from "@/server/repo";
+
+export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+
+const int = (v: FormDataEntryValue | null) => Math.max(0, Math.round(Number(String(v ?? "").replace(/[^\d.]/g, "")) || 0));
+const str = (v: FormDataEntryValue | null, max = 2000) => String(v ?? "").trim().slice(0, max);
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+/* ───────────── Auth ───────────── */
+export async function loginAction(_: unknown, fd: FormData): Promise<Result> {
+  const r = await signIn(str(fd.get("password"), 200));
+  if (!r.ok) return r;
+  redirect("/admin");
+}
+export async function logoutAction() {
+  await signOut();
+  redirect("/admin/login");
+}
+
+/* ───────────── Photos ───────────── */
+/** Upload one photo: `full` (≤1600px) + `thumb` (≤640px), both resized on the phone. */
+export async function uploadPhotoAction(fd: FormData): Promise<Result<string>> {
+  await requireAdmin();
+  const full = fd.get("full");
+  const thumb = fd.get("thumb");
+  if (!(full instanceof File) || !(thumb instanceof File)) return { ok: false, error: "לא התקבלה תמונה" };
+  try {
+    const path = await putPhoto(full, "full");
+    await putPhoto(thumb, "thumb", path.replace(/^\/media\//, ""));
+    return { ok: true, data: path };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "שגיאה בהעלאה" };
+  }
+}
+
+/* ───────────── Items ───────────── */
+export async function saveItemAction(id: string | null, fd: FormData): Promise<Result<string>> {
+  await requireAdmin();
+  const images = (() => { try { return (JSON.parse(str(fd.get("images"), 20000)) as string[]).filter((s) => /^\/media\/p\/[a-z0-9]+$/.test(s)); } catch { return []; } })();
+  const v: ItemInput = {
+    title: str(fd.get("title"), 200),
+    designer: str(fd.get("designer"), 100),
+    category: str(fd.get("category"), 40),
+    size: str(fd.get("size"), 40),
+    color: str(fd.get("color"), 60),
+    rental_price: int(fd.get("rental_price")),
+    value: int(fd.get("value")),
+    condition: str(fd.get("condition"), 40),
+    description: str(fd.get("description"), 3000),
+    images,
+    status: (["draft", "published", "archived"].includes(str(fd.get("status"))) ? str(fd.get("status")) : "draft") as ItemInput["status"],
+  };
+  if (!v.title) return { ok: false, error: "חסר שם לפריט" };
+  if (v.status === "published" && !v.images.length) return { ok: false, error: "כדי לפרסם צריך לפחות תמונה אחת" };
+  if (v.status === "published" && !v.rental_price) return { ok: false, error: "כדי לפרסם צריך מחיר השכרה" };
+  // Remove photos that were taken off the item.
+  if (id) {
+    const before = await getItem(id);
+    const removed = (before?.images ?? []).filter((p) => !v.images.includes(p));
+    await Promise.all(removed.map(deletePhoto));
+  }
+  const nid = await saveItem(id, v);
+  revalidatePath("/", "layout");
+  return { ok: true, data: nid };
+}
+
+/* ───────────── Customers ───────────── */
+export async function saveCustomerAction(id: string | null, fd: FormData): Promise<Result<string>> {
+  await requireAdmin();
+  const v: CustomerInput = {
+    name: str(fd.get("name"), 120),
+    phone: str(fd.get("phone"), 30),
+    email: str(fd.get("email"), 120),
+    notes: str(fd.get("notes"), 2000),
+  };
+  if (!v.name) return { ok: false, error: "חסר שם" };
+  if (!id && v.phone) {
+    const dup = await findCustomerByPhone(v.phone);
+    if (dup) return { ok: false, error: `כבר קיימת לקוחה עם הטלפון הזה: ${dup.name}` };
+  }
+  const nid = await saveCustomer(id, v);
+  revalidatePath("/admin", "layout");
+  return { ok: true, data: nid };
+}
+
+/* ───────────── Rentals ───────────── */
+export async function checkConflictsAction(itemIds: string[], pickup: string, ret: string, exceptRental?: string) {
+  await requireAdmin();
+  if (!isDate(pickup) || !isDate(ret)) return [];
+  return conflicts(itemIds, pickup, ret, exceptRental);
+}
+
+export async function createRentalAction(input: {
+  customer_id: string;
+  event_date: string;
+  pickup_date: string;
+  return_date: string;
+  lines: { item_id: string; price: number }[];
+  total: number;
+  notes: string;
+}): Promise<Result<string>> {
+  await requireAdmin();
+  const { customer_id, event_date, pickup_date, return_date } = input;
+  if (!customer_id) return { ok: false, error: "בחרי לקוחה" };
+  if (!input.lines.length) return { ok: false, error: "בחרי לפחות פריט אחד" };
+  if (![event_date, pickup_date, return_date].every(isDate)) return { ok: false, error: "תאריכים לא תקינים" };
+  if (pickup_date > return_date) return { ok: false, error: "תאריך האיסוף אחרי תאריך ההחזרה" };
+  const c = await conflicts(input.lines.map((l) => l.item_id), pickup_date, return_date);
+  if (c.length) return { ok: false, error: `חלק מהפריטים כבר משוריינים בתאריכים האלה (השכרה #${c[0].number})` };
+  const { id } = await createRental({
+    customer_id, event_date, pickup_date, return_date,
+    status: "confirmed",
+    total: Math.max(0, Math.round(input.total)),
+    notes: input.notes.slice(0, 2000),
+    lines: input.lines.map((l) => ({ item_id: l.item_id, price: Math.max(0, Math.round(l.price)) })),
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, data: id };
+}
+
+const STATUSES: RentalStatus[] = ["request", "confirmed", "picked_up", "returned", "cancelled"];
+const PAYMENTS: PaymentStatus[] = ["unpaid", "requested", "paid"];
+
+export async function updateRentalAction(
+  id: string,
+  patch: { status?: RentalStatus; payment_status?: PaymentStatus; paid?: number; deposit_held?: boolean; notes?: string; total?: number },
+): Promise<Result> {
+  await requireAdmin();
+  const r = await getRental(id);
+  if (!r) return { ok: false, error: "ההשכרה לא נמצאה" };
+  const p: Parameters<typeof updateRental>[1] = {};
+  if (patch.status && STATUSES.includes(patch.status)) {
+    // Confirming a website request: make sure nothing else took those dates meanwhile.
+    if (r.status === "request" && patch.status === "confirmed") {
+      const c = await conflicts(r.lines.map((l) => l.item_id), r.pickup_date, r.return_date, r.id);
+      if (c.length) return { ok: false, error: `יש התנגשות עם השכרה #${c[0].number}` };
+    }
+    p.status = patch.status;
+  }
+  if (patch.payment_status && PAYMENTS.includes(patch.payment_status)) p.payment_status = patch.payment_status;
+  if (typeof patch.paid === "number") p.paid = Math.max(0, Math.round(patch.paid));
+  if (typeof patch.total === "number") p.total = Math.max(0, Math.round(patch.total));
+  if (typeof patch.deposit_held === "boolean") p.deposit_held = patch.deposit_held ? 1 : 0;
+  if (typeof patch.notes === "string") p.notes = patch.notes.slice(0, 2000);
+  await updateRental(id, p);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/* ───────────── Settings ───────────── */
+export async function saveSettingsAction(fd: FormData): Promise<Result> {
+  await requireAdmin();
+  for (const k of SETTING_KEYS) {
+    const v = fd.get(k);
+    if (v === null) continue;
+    let s = str(v, 1000);
+    if (k === "payment_link" && s && !/^https:\/\//.test(s)) return { ok: false, error: "קישור התשלום צריך להתחיל ב-https://" };
+    if (k === "show_samples") s = s === "1" ? "1" : "0";
+    await setSetting(k as SettingKey, s);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

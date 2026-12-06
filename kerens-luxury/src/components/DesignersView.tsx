@@ -6,13 +6,14 @@ import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Search } from "lucide-react";
 import { designers } from "@/data/catalog";
-import { products } from "@/data/products";
+import { useCatalog } from "@/components/Catalog";
 import { Reveal } from "./Reveal";
 import { cn } from "@/lib/format";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
 export function DesignersView() {
+  const products = useCatalog();
   const [q, setQ] = useState("");
   const withCounts = useMemo(
     () =>

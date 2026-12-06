@@ -8,12 +8,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { X, ArrowLeft, Search, MessageCircle } from "lucide-react";
 import { useStore } from "./Store";
 import { navLinks } from "./Header";
-import { products } from "@/data/products";
+import { useCatalog } from "@/components/Catalog";
 import { designers, getDesigner, getCategory } from "@/data/catalog";
 import { formatPrice } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
 import { brand, rental } from "@/config/brand";
 import { RentalPicker } from "./RentalPicker";
+import { submitSiteRequest } from "@/app/(site)/actions";
 import { isBooked, requestTotals, whatsappLink, whatsappMessage } from "@/lib/rental";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -101,6 +102,7 @@ export function MobileMenu() {
 const suggestions = ["Chanel", "תיק ערב", "מעיל", "פנינים", "The Row", "וינטג׳"];
 
 export function SearchOverlay() {
+  const products = useCatalog();
   const { searchOpen, setSearchOpen } = useStore();
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -239,21 +241,32 @@ export function SearchOverlay() {
 
 /* ───────────────────────── Rental request drawer ───────────────────────── */
 export function BagDrawer() {
+  const products = useCatalog();
   const { bagOpen, setBagOpen, bag, removeFromBag, notify, eventDate, extraDays } = useStore();
   const close = () => setBagOpen(false);
   useEscape(bagOpen, close);
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [agree, setAgree] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const items = bag.map((id) => products.find((p) => p.id === id)).filter(Boolean) as typeof products;
   const t = requestTotals(items, extraDays);
-  const conflicts = eventDate ? items.filter((p) => isBooked(p, eventDate)) : [];
-  const ready = items.length > 0 && !!eventDate && conflicts.length === 0 && agree;
+  const conflicts = eventDate ? items.filter((p) => isBooked(p, eventDate, extraDays)) : [];
+  const hasLive = items.some((p) => p.live);
+  const phoneOk = /^0\d{8,9}$/.test(phone.replace(/\D/g, ""));
+  const ready = items.length > 0 && !!eventDate && conflicts.length === 0 && agree && (!hasLive || (phoneOk && !!name.trim()));
 
   const send = () => {
     if (!eventDate) return notify("חסר תאריך אירוע", "בחרי תאריך כדי שנוכל לבדוק זמינות.");
     if (conflicts.length) return notify("יש פריט שמשוריין בתאריך הזה", "הסירי אותו או בחרי תאריך אחר.");
+    if (hasLive && (!name.trim() || !phoneOk)) return notify("נא למלא שם וטלפון", "כדי שקרן תוכל לחזור אלייך.");
     if (!agree) return notify("נא לאשר את תקנון ההשכרה");
+    if (hasLive) {
+      // Save the request in Keren's app (fire-and-forget, so WhatsApp still opens on iOS).
+      submitSiteRequest({ productIds: items.map((p) => p.id), eventDate, extraDays, name: name.trim(), phone })
+        .then((r) => { if (!r.ok) notify("לא הצלחנו לשמור את הבקשה", r.error); })
+        .catch(() => notify("לא הצלחנו לשמור את הבקשה", "ההודעה בוואטסאפ עדיין תגיע לקרן."));
+    }
     const text = whatsappMessage(items, eventDate, extraDays, name.trim());
     const link = whatsappLink(text);
     if (link) window.open(link, "_blank", "noopener");
@@ -313,7 +326,7 @@ export function BagDrawer() {
                             <DesignerName slug={p.designer} className="text-lg leading-tight" />
                             <p className="text-[0.85rem] text-mocha">{p.nameHe}</p>
                             {p.size && <p className="text-[0.78rem] text-taupe">מידה: <bdi>{p.size}</bdi></p>}
-                            {eventDate && isBooked(p, eventDate) && <p className="text-[0.78rem] text-[#9a6650]">משוריין בתאריך שבחרת</p>}
+                            {eventDate && isBooked(p, eventDate, extraDays) && <p className="text-[0.78rem] text-[#9a6650]">משוריין בתאריך שבחרת</p>}
                             <div className="mt-auto flex items-end justify-between">
                               <span className="tabular-nums">{formatPrice(p.rentalPrice)}</span>
                               <button type="button" onClick={() => removeFromBag(p.id)} className="link-luxe text-[0.78rem] text-mocha">הסרה</button>
@@ -327,8 +340,14 @@ export function BagDrawer() {
                     <RentalPicker />
                 <label className="mt-6 block">
                   <span className="sr-only">שם מלא</span>
-                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="שם מלא (לא חובה)" autoComplete="name" className="h-11 w-full border-b border-espresso/25 bg-transparent text-[0.92rem] focus:border-espresso focus:outline-none" />
+                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder={hasLive ? "שם מלא *" : "שם מלא (לא חובה)"} autoComplete="name" className="h-11 w-full border-b border-espresso/25 bg-transparent text-[0.92rem] focus:border-espresso focus:outline-none" />
                 </label>
+                {hasLive && (
+                  <label className="mt-3 block">
+                    <span className="sr-only">טלפון</span>
+                    <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="טלפון *" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" className="h-11 w-full border-b border-espresso/25 bg-transparent text-right text-[0.92rem] focus:border-espresso focus:outline-none" />
+                  </label>
+                )}
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-[0.82rem] text-mocha">
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#2a1d15]" />
                   <span>קראתי ואני מסכימה ל<Link href="/terms" onClick={close} className="link-luxe text-espresso">תקנון ההשכרה</Link>, כולל ביטול בתוך {rental.freeCancelHours} שעות.</span>

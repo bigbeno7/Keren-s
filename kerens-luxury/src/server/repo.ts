@@ -1,0 +1,251 @@
+import "server-only";
+import { all, first, run, now, newId, db } from "./db";
+
+/* ───────────── Types ───────────── */
+export type ItemStatus = "draft" | "published" | "archived";
+export interface Item {
+  id: string;
+  title: string;
+  designer: string;
+  category: string;
+  size: string;
+  color: string;
+  rental_price: number;
+  value: number;
+  condition: string;
+  description: string;
+  images: string[];
+  status: ItemStatus;
+  created_at: string;
+  updated_at: string;
+}
+type ItemRow = Omit<Item, "images"> & { images: string };
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  created_at: string;
+}
+
+export type RentalStatus = "request" | "confirmed" | "picked_up" | "returned" | "cancelled";
+export type PaymentStatus = "unpaid" | "requested" | "paid";
+export interface Rental {
+  id: string;
+  number: number;
+  customer_id: string;
+  event_date: string;
+  pickup_date: string;
+  return_date: string;
+  status: RentalStatus;
+  payment_status: PaymentStatus;
+  total: number;
+  paid: number;
+  deposit_held: number;
+  source: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+export interface RentalLine { rental_id: string; item_id: string; price: number }
+export interface RentalFull extends Rental {
+  customer: Customer | null;
+  lines: (RentalLine & { item: Item | null })[];
+}
+
+const toItem = (r: ItemRow): Item => ({ ...r, images: safeJSON(r.images) });
+function safeJSON(s: string): string[] {
+  try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
+/* ───────────── Items ───────────── */
+export async function listItems(status?: ItemStatus) {
+  const rows = status
+    ? await all<ItemRow>("SELECT * FROM items WHERE status = ? ORDER BY created_at DESC", status)
+    : await all<ItemRow>("SELECT * FROM items WHERE status != 'archived' ORDER BY created_at DESC");
+  return rows.map(toItem);
+}
+export async function listAllItems() {
+  return (await all<ItemRow>("SELECT * FROM items ORDER BY created_at DESC")).map(toItem);
+}
+export async function getItem(id: string) {
+  const r = await first<ItemRow>("SELECT * FROM items WHERE id = ?", id);
+  return r ? toItem(r) : null;
+}
+export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at">;
+export async function saveItem(id: string | null, v: ItemInput) {
+  const t = now();
+  if (id) {
+    await run(
+      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, status=?, updated_at=? WHERE id=?`,
+      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), v.status, t, id,
+    );
+    return id;
+  }
+  const nid = newId(8);
+  await run(
+    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, status, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), v.status, t, t,
+  );
+  return nid;
+}
+
+/* ───────────── Customers ───────────── */
+export const normPhone = (p: string) => {
+  const d = p.replace(/\D/g, "");
+  if (d.startsWith("972")) return "0" + d.slice(3);
+  return d;
+};
+export async function listCustomers(q = "") {
+  const like = `%${q.trim()}%`;
+  return q.trim()
+    ? all<Customer>("SELECT * FROM customers WHERE name LIKE ? OR phone LIKE ? ORDER BY name", like, `%${normPhone(q) || q}%`)
+    : all<Customer>("SELECT * FROM customers ORDER BY created_at DESC");
+}
+export async function getCustomer(id: string) {
+  return first<Customer>("SELECT * FROM customers WHERE id = ?", id);
+}
+export async function findCustomerByPhone(phone: string) {
+  const p = normPhone(phone);
+  return p ? first<Customer>("SELECT * FROM customers WHERE phone = ?", p) : null;
+}
+export type CustomerInput = Pick<Customer, "name" | "phone" | "email" | "notes">;
+export async function saveCustomer(id: string | null, v: CustomerInput) {
+  const phone = normPhone(v.phone);
+  if (id) {
+    await run("UPDATE customers SET name=?, phone=?, email=?, notes=? WHERE id=?", v.name, phone, v.email, v.notes, id);
+    return id;
+  }
+  const nid = newId(8);
+  await run("INSERT INTO customers (id, name, phone, email, notes, created_at) VALUES (?,?,?,?,?,?)", nid, v.name, phone, v.email, v.notes, now());
+  return nid;
+}
+
+/* ───────────── Rentals ───────────── */
+async function hydrate(rows: Rental[]): Promise<RentalFull[]> {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const ph = ids.map(() => "?").join(",");
+  const lines = await all<RentalLine>(`SELECT * FROM rental_items WHERE rental_id IN (${ph})`, ...ids);
+  const itemIds = [...new Set(lines.map((l) => l.item_id))];
+  const items = itemIds.length
+    ? (await all<ItemRow>(`SELECT * FROM items WHERE id IN (${itemIds.map(() => "?").join(",")})`, ...itemIds)).map(toItem)
+    : [];
+  const custIds = [...new Set(rows.map((r) => r.customer_id))];
+  const custs = await all<Customer>(`SELECT * FROM customers WHERE id IN (${custIds.map(() => "?").join(",")})`, ...custIds);
+  return rows.map((r) => ({
+    ...r,
+    customer: custs.find((c) => c.id === r.customer_id) ?? null,
+    lines: lines.filter((l) => l.rental_id === r.id).map((l) => ({ ...l, item: items.find((i) => i.id === l.item_id) ?? null })),
+  }));
+}
+
+export async function listRentals(filter: "active" | "request" | "done" | "all" = "active") {
+  const where = {
+    active: "status IN ('confirmed','picked_up')",
+    request: "status = 'request'",
+    done: "status IN ('returned','cancelled')",
+    all: "1=1",
+  }[filter];
+  const order = filter === "done" ? "event_date DESC" : "pickup_date ASC";
+  return hydrate(await all<Rental>(`SELECT * FROM rentals WHERE ${where} ORDER BY ${order} LIMIT 200`));
+}
+export async function rentalsForCustomer(customerId: string) {
+  return hydrate(await all<Rental>("SELECT * FROM rentals WHERE customer_id = ? ORDER BY event_date DESC", customerId));
+}
+export async function rentalsForItem(itemId: string) {
+  return hydrate(await all<Rental>(
+    "SELECT r.* FROM rentals r JOIN rental_items ri ON ri.rental_id = r.id WHERE ri.item_id = ? AND r.status != 'cancelled' ORDER BY r.event_date DESC",
+    itemId,
+  ));
+}
+export async function getRental(id: string) {
+  const r = await first<Rental>("SELECT * FROM rentals WHERE id = ?", id);
+  return r ? (await hydrate([r]))[0] : null;
+}
+
+/** Rentals that hold any of these items over [pickup, return] (inclusive). */
+export async function conflicts(itemIds: string[], pickup: string, ret: string, exceptRental?: string) {
+  if (!itemIds.length) return [] as { item_id: string; rental_id: string; number: number }[];
+  return all<{ item_id: string; rental_id: string; number: number }>(
+    `SELECT ri.item_id, r.id AS rental_id, r.number FROM rental_items ri JOIN rentals r ON r.id = ri.rental_id
+     WHERE ri.item_id IN (${itemIds.map(() => "?").join(",")})
+       AND r.status IN ('request','confirmed','picked_up')
+       AND r.pickup_date <= ? AND r.return_date >= ? AND r.id != ?`,
+    ...itemIds, ret, pickup, exceptRental ?? "",
+  );
+}
+
+/** Dates (pickup..return) on which an item is held — used by the public calendar. */
+export async function heldRanges(itemId: string) {
+  return all<{ pickup_date: string; return_date: string }>(
+    `SELECT r.pickup_date, r.return_date FROM rentals r JOIN rental_items ri ON ri.rental_id = r.id
+     WHERE ri.item_id = ? AND r.status IN ('request','confirmed','picked_up') AND r.return_date >= date('now')`,
+    itemId,
+  );
+}
+
+export interface RentalInput {
+  customer_id: string;
+  event_date: string;
+  pickup_date: string;
+  return_date: string;
+  status: RentalStatus;
+  total: number;
+  notes: string;
+  source?: string;
+  lines: { item_id: string; price: number }[];
+}
+export async function createRental(v: RentalInput) {
+  const d = await db();
+  const id = newId(10);
+  const t = now();
+  const n = (await first<{ n: number }>("SELECT COALESCE(MAX(number), 1000) + 1 AS n FROM rentals"))!.n;
+  await d.batch([
+    d.prepare(
+      `INSERT INTO rentals (id, number, customer_id, event_date, pickup_date, return_date, status, payment_status, total, paid, deposit_held, source, notes, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,'unpaid',?,0,0,?,?,?,?)`,
+    ).bind(id, n, v.customer_id, v.event_date, v.pickup_date, v.return_date, v.status, v.total, v.source ?? "admin", v.notes, t, t),
+    ...v.lines.map((l) => d.prepare("INSERT INTO rental_items (rental_id, item_id, price) VALUES (?,?,?)").bind(id, l.item_id, l.price)),
+  ]);
+  return { id, number: n };
+}
+export async function updateRental(id: string, patch: Partial<Pick<Rental, "status" | "payment_status" | "paid" | "deposit_held" | "notes" | "total">>) {
+  const keys = Object.keys(patch) as (keyof typeof patch)[];
+  if (!keys.length) return;
+  await run(`UPDATE rentals SET ${keys.map((k) => `${k}=?`).join(", ")}, updated_at=? WHERE id=?`, ...keys.map((k) => patch[k]), now(), id);
+}
+
+/* ───────────── Dashboard ───────────── */
+export async function dashboard(today: string, tomorrow: string) {
+  const [pickups, returns, requests, unpaid, counts] = await Promise.all([
+    all<Rental>("SELECT * FROM rentals WHERE status = 'confirmed' AND pickup_date BETWEEN ? AND ? ORDER BY pickup_date", today, tomorrow),
+    all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date <= ? ORDER BY return_date", tomorrow),
+    all<Rental>("SELECT * FROM rentals WHERE status = 'request' ORDER BY created_at DESC"),
+    all<Rental>("SELECT * FROM rentals WHERE status IN ('confirmed','picked_up') AND payment_status != 'paid' ORDER BY pickup_date"),
+    first<{ items: number; published: number; customers: number; active: number }>(
+      `SELECT (SELECT COUNT(*) FROM items WHERE status != 'archived') AS items,
+              (SELECT COUNT(*) FROM items WHERE status = 'published') AS published,
+              (SELECT COUNT(*) FROM customers) AS customers,
+              (SELECT COUNT(*) FROM rentals WHERE status IN ('confirmed','picked_up')) AS active`,
+    ),
+  ]);
+  const [p, r, q, u] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid)]);
+  return { pickups: p, returns: r, requests: q, unpaid: u, counts: counts! };
+}
+
+/* ───────────── Settings ───────────── */
+export const SETTING_KEYS = ["payment_link", "payment_note", "show_samples"] as const;
+export type SettingKey = (typeof SETTING_KEYS)[number];
+export async function getSettings(): Promise<Record<SettingKey, string>> {
+  const rows = await all<{ key: string; value: string }>("SELECT * FROM settings");
+  const out = { payment_link: "", payment_note: "", show_samples: "1" } as Record<SettingKey, string>;
+  for (const r of rows) if ((SETTING_KEYS as readonly string[]).includes(r.key)) out[r.key as SettingKey] = r.value;
+  return out;
+}
+export async function setSetting(key: SettingKey, value: string) {
+  await run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+}

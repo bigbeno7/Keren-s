@@ -1,0 +1,42 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { Customer } from "@/server/repo";
+import { saveCustomerAction } from "@/app/admin/actions";
+import { Card, Field, inputCls, btnPrimary, btnGhost } from "./ui";
+import { cn } from "@/lib/format";
+
+/** Used as a page and inline (new rental). `onSaved` switches to inline mode. */
+export function CustomerForm({ customer, onSaved }: { customer?: Customer; onSaved?: (id: string, name: string, phone: string) => void }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  function submit(fd: FormData) {
+    setError(null);
+    start(async () => {
+      const r = await saveCustomerAction(customer?.id ?? null, fd);
+      if (!r.ok) { setError(r.error); return; }
+      if (onSaved) { onSaved(r.data!, String(fd.get("name")), String(fd.get("phone"))); return; }
+      router.push(`/admin/customers/${r.data}`);
+      router.refresh();
+    });
+  }
+  return (
+    <form action={submit} className="space-y-4">
+      <Card className="space-y-4">
+        <Field label="שם מלא *"><input name="name" defaultValue={customer?.name} required autoComplete="off" className={inputCls} /></Field>
+        <Field label="טלפון"><input name="phone" defaultValue={customer?.phone} type="tel" inputMode="tel" dir="ltr" placeholder="050-0000000" className={cn(inputCls, "text-right")} /></Field>
+        {!onSaved && <Field label="אימייל"><input name="email" defaultValue={customer?.email} type="email" dir="ltr" className={cn(inputCls, "text-right")} /></Field>}
+        <Field label="הערות" hint="מידות, העדפות, אירועים קרובים">
+          <textarea name="notes" defaultValue={customer?.notes} rows={onSaved ? 2 : 3} className={cn(inputCls, "h-auto py-3")} />
+        </Field>
+      </Card>
+      {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
+      <div className="flex gap-3">
+        <button type="submit" disabled={pending} className={cn(btnPrimary, "flex-1")}>{pending ? "שומרת…" : "שמירה"}</button>
+        {!onSaved && <button type="button" onClick={() => router.back()} className={btnGhost}>ביטול</button>}
+      </div>
+    </form>
+  );
+}

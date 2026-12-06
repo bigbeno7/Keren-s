@@ -1,0 +1,58 @@
+import "server-only";
+import type { CategoryId, ConditionId, Product } from "@/data/types";
+import { products as samples } from "@/data/products";
+import { categories, conditions, designerSlug } from "@/data/catalog";
+import { all } from "./db";
+import { listItems, getSettings, type Item } from "./repo";
+
+const CATS = categories.map((c) => c.id) as string[];
+const CONDS = conditions.map((c) => c.id) as string[];
+
+export function itemToProduct(it: Item, held: [string, string][] = []): Product {
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(it.created_at)) / 86_400_000));
+  return {
+    id: `KR-${it.id.toUpperCase()}`,
+    slug: `item-${it.id}`,
+    designer: designerSlug(it.designer),
+    nameHe: it.title,
+    category: (CATS.includes(it.category) ? it.category : "ready-to-wear") as CategoryId,
+    condition: (CONDS.includes(it.condition) ? it.condition : "excellent") as ConditionId,
+    rentalPrice: it.rental_price,
+    price: 0, // the piece's value stays private (admin only)
+    year: "",
+    colorHe: it.color,
+    materialHe: "",
+    size: it.size || undefined,
+    includesHe: [],
+    conditionNotesHe: "",
+    storyHe: it.description,
+    images: it.images.length ? it.images : ["/images/story-rack.jpg"],
+    addedDaysAgo: days,
+    live: true,
+    held,
+  };
+}
+
+/**
+ * The public catalog: Keren's published pieces first, then (optionally) the
+ * sample inventory. Falls back to samples only if the database is unavailable.
+ */
+export async function getCatalog(): Promise<Product[]> {
+  try {
+    const [items, settings, ranges] = await Promise.all([
+      listItems("published"),
+      getSettings(),
+      all<{ item_id: string; pickup_date: string; return_date: string }>(
+        `SELECT ri.item_id, r.pickup_date, r.return_date FROM rentals r JOIN rental_items ri ON ri.rental_id = r.id
+         WHERE r.status IN ('request','confirmed','picked_up') AND r.return_date >= date('now')`,
+      ),
+    ]);
+    const live = items.map((it) =>
+      itemToProduct(it, ranges.filter((r) => r.item_id === it.id).map((r) => [r.pickup_date, r.return_date] as [string, string])),
+    );
+    return settings.show_samples === "0" ? live : [...live, ...samples];
+  } catch (e) {
+    console.error("catalog: database unavailable, showing samples", e);
+    return samples;
+  }
+}

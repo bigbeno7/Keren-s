@@ -1,23 +1,22 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { products, getProduct } from "@/data/products";
 import { getDesigner } from "@/data/catalog";
 import { ProductView } from "@/components/product/ProductView";
+import { getCatalog } from "@/server/catalog";
 
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
-}
+type Props = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const p = getProduct(slug);
+  const p = (await getCatalog()).find((x) => x.slug === slug);
   if (!p) return {};
   return { title: `${getDesigner(p.designer).name} — ${p.nameHe}`, description: p.storyHe };
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const p = getProduct(slug);
+  const products = await getCatalog();
+  const p = products.find((x) => x.slug === slug);
   if (!p) notFound();
   const related = [
     ...products.filter((x) => x.id !== p.id && x.designer === p.designer),

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useStore } from "./Store";
-import { products } from "@/data/products";
+import { useCatalog } from "@/components/Catalog";
 import { ProductCard } from "./ProductCard";
 
 export function WishlistView() {
+  const products = useCatalog();
   const { wishlist } = useStore();
   const items = products.filter((p) => wishlist.includes(p.id));
   return (

@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { SlidersHorizontal, X, ChevronDown, Check, Rows2, Grid2x2 } from "lucide-react";
-import { products } from "@/data/products";
+import { useCatalog } from "@/components/Catalog";
 import { categories, conditions, designers, getCategory, getDesigner } from "@/data/catalog";
 import type { CategoryId, ConditionId } from "@/data/types";
 import { ProductCard } from "../ProductCard";
@@ -29,6 +29,7 @@ const sorts = [
 const list = (v: string | null) => (v ? v.split(",").filter(Boolean) : []);
 
 export function CollectionView() {
+  const products = useCatalog();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();

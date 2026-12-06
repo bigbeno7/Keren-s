@@ -179,7 +179,7 @@ function Accordion({ title, children, defaultOpen = false }: { title: string; ch
 }
 
 export function ProductView({ p, related }: { p: Product; related: Product[] }) {
-  const { addToBag, inBag, setBagOpen, notify, eventDate } = useStore();
+  const { addToBag, inBag, setBagOpen, notify, eventDate, extraDays } = useStore();
   const d = getDesigner(p.designer);
   const c = getCondition(p.condition);
   const cat = getCategory(p.category);
@@ -195,7 +195,7 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
     return () => io.disconnect();
   }, []);
 
-  const booked = !!eventDate && isBooked(p, eventDate);
+  const booked = !!eventDate && isBooked(p, eventDate, extraDays);
   const add = () => {
     if (!added) {
       if (booked) {
@@ -203,7 +203,7 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
         return;
       }
       addToBag(p.id);
-      notify("נוסף לבקשת ההשכרה", "פריט לדוגמה · אינו זמין להשכרה");
+      notify("נוסף לבקשת ההשכרה", p.live ? "בחרי תאריך ושלחי את הבקשה לקרן." : "פריט לדוגמה · אינו זמין להשכרה");
     }
     setBagOpen(true);
   };
@@ -212,9 +212,9 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
   const specs: [string, React.ReactNode][] = [
     ["בית אופנה", <bdi key="d" dir="ltr" className="latin text-[1.05rem]">{d.name}</bdi>],
     ...(p.modelEn ? ([["דגם", <bdi key="m" dir="ltr" className="latin text-[1.05rem]">{p.modelEn}</bdi>]] as [string, React.ReactNode][]) : []),
-    ["שנה", <bdi key="y">{p.year}</bdi>],
-    ["צבע", p.colorHe],
-    ["חומר", p.materialHe],
+    ...(p.year ? ([["שנה", <bdi key="y">{p.year}</bdi>]] as [string, React.ReactNode][]) : []),
+    ...(p.colorHe ? ([["צבע", p.colorHe]] as [string, React.ReactNode][]) : []),
+    ...(p.materialHe ? ([["חומר", p.materialHe]] as [string, React.ReactNode][]) : []),
     ...(p.size ? ([["מידה", <bdi key="s" dir="ltr">{p.size}</bdi>]] as [string, React.ReactNode][]) : []),
     ...(p.measurementsHe ? ([["מידות", p.measurementsHe]] as [string, React.ReactNode][]) : []),
     ["מספר פריט", <bdi key="id" dir="ltr" className="latin">{p.id}</bdi>],
@@ -241,9 +241,11 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
         <div className="px-6 lg:col-span-5 lg:px-0">
           <div className="lg:sticky lg:top-[120px]">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease }}>
-              <p className="inline-flex items-center gap-2 bg-cream px-3 py-1.5 text-[0.75rem] text-mocha">
-                <Info strokeWidth={1.25} className="h-3.5 w-3.5" /> פריט לדוגמה · אב-טיפוס · אינו זמין להשכרה
-              </p>
+              {!p.live && (
+                <p className="inline-flex items-center gap-2 bg-cream px-3 py-1.5 text-[0.75rem] text-mocha">
+                  <Info strokeWidth={1.25} className="h-3.5 w-3.5" /> פריט לדוגמה · אב-טיפוס · אינו זמין להשכרה
+                </p>
+              )}
               <Link href={`/collection?designer=${d.slug}`} className="mt-6 block">
                 <DesignerName slug={p.designer} className="text-[2.4rem] leading-none md:text-[2.8rem]" />
               </Link>
@@ -323,8 +325,8 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 </Accordion>
                 <Accordion title="אותנטיות">
                   <p>בשירות הסופי, כל פריט ייבדק פיזית לפני העלאתו לאתר: חומרים, תפרים, חותמות, מספרים סידוריים ואביזרי מתכת.</p>
-                  <p className="mt-3 text-espresso">שימו לב: זהו פריט לדוגמה באב-טיפוס עיצובי. הוא לא נבדק ואינו מוצע להשכרה.</p>
-                  <p className="mt-3">שווי הפריט: <bdi className="tabular-nums">{formatPrice(p.price)}</bdi></p>
+                  {!p.live && <p className="mt-3 text-espresso">שימו לב: זהו פריט לדוגמה באב-טיפוס עיצובי. הוא לא נבדק ואינו מוצע להשכרה.</p>}
+                  {!p.live && <p className="mt-3">שווי הפריט: <bdi className="tabular-nums">{formatPrice(p.price)}</bdi></p>}
                 </Accordion>
                 <Accordion title="איסוף, החזרה וביטול">
                   <ul className="list-inside list-disc space-y-1.5 marker:text-champagne">

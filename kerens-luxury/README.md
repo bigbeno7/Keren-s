@@ -100,3 +100,22 @@ npm run cf:deploy    # build + deploy (needs `npx wrangler login` first)
 
 Image optimisation uses the Cloudflare Images binding (`IMAGES`, free tier 5,000 unique transformations/month).
 The site stays `noindex`; to make it private, put it behind Cloudflare Access (Zero Trust → Access → Applications).
+
+## Admin app (`/admin`)
+
+A phone-first management app for Keren, at `https://kerensluxury.com/admin`
+(installable: Safari → Share → Add to Home Screen).
+
+- **Items** — take/upload photos (resized on the phone), rental price, status
+  draft / published / archived. Published items appear on the site immediately.
+- **Customers** — add, search, call / WhatsApp, rental history.
+- **Rentals** — new rental with live conflict check, website requests,
+  confirm → picked up → returned, deposit, WhatsApp reminders and
+  payment requests (WhatsApp message with the amount and the payment link from
+  Settings; marking as paid is manual — no payment processing).
+- **Settings** — payment link/note, show or hide the sample pieces.
+
+Storage: D1 (`DB`, `kerens-db`) for data, KV (`MEDIA`) for photos. Both are
+created automatically on the first deploy. Login needs a Worker secret:
+Workers & Pages → keren-s → Settings → Variables and Secrets → Add →
+Type *Secret*, Name `ADMIN_PASSWORD`. Locally put it in `.dev.vars`.

@@ -14,5 +14,10 @@
   ],
   // next/image optimisation through Cloudflare Images (free tier: 5,000 unique transformations / month)
   "images": { "binding": "IMAGES" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Data for the admin app. No IDs needed: Wrangler creates these on the first
+  // deploy (automatic provisioning) and reuses them on every later deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "kerens-db" }],
+  // Photos uploaded from Keren's phone (resized in the browser before upload).
+  "kv_namespaces": [{ "binding": "MEDIA" }]
 }

@@ -98,6 +98,14 @@ export const designers: Designer[] = [
   { slug: "vintage-archive", name: "Archive", originHe: "אירופה", founded: 1920, noteHe: "פריטים עתיקים ללא חתימת בית, שנבחרו בזכות האומנות." },
 ];
 
-export const getDesigner = (slug: string) => designers.find((d) => d.slug === slug)!;
+/** Known maison, or a generic entry for a free-text designer typed in the admin app. */
+export const getDesigner = (slug: string): Designer =>
+  designers.find((d) => d.slug === slug) ?? { slug, name: slug || "—", originHe: "", founded: 0, noteHe: "" };
+
+/** Match a free-text designer name ("chanel", "Chanel ", "Dior") to a known slug. */
+export const designerSlug = (name: string) => {
+  const n = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return designers.find((d) => d.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === n || d.slug.replace(/-/g, "") === n)?.slug ?? name.trim();
+};
 export const getCondition = (id: ConditionId) => conditions.find((c) => c.id === id)!;
 export const getCategory = (id: CategoryId) => categories.find((c) => c.id === id)!;

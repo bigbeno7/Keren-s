@@ -1,0 +1,58 @@
+import { requireAdmin } from "@/server/auth";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MessageCircle, Phone } from "lucide-react";
+import { getCustomer, rentalsForCustomer } from "@/server/repo";
+import { CustomerForm } from "@/components/admin/CustomerForm";
+import { Card, Chip, PageTitle, btnGhost, AddButton } from "@/components/admin/ui";
+import { rentalStatus, paymentStatus } from "@/components/admin/labels";
+import { waTo } from "@/components/admin/wa";
+import { formatDate } from "@/lib/rental";
+import { formatPrice } from "@/lib/format";
+
+export const metadata = { title: "לקוחה" };
+
+export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
+  const { id } = await params;
+  const [c, rentals] = await Promise.all([getCustomer(id), rentalsForCustomer(id)]);
+  if (!c) notFound();
+  const wa = c.phone ? waTo(c.phone, `היי ${c.name.split(" ")[0]}, כאן קרן מ-KEREN’S 🤍`) : null;
+  const spent = rentals.filter((r) => r.status !== "cancelled").reduce((s, r) => s + r.paid, 0);
+  return (
+    <>
+      <PageTitle title={c.name} sub={`${rentals.length} השכרות · שולם ${formatPrice(spent)}`} action={<AddButton href={`/admin/rentals/new?customer=${c.id}`} label="השכרה" />} />
+      {c.phone && (
+        <div className="mb-5 grid grid-cols-2 gap-2">
+          <a href={`tel:${c.phone}`} className={btnGhost}><Phone strokeWidth={1.4} className="h-4 w-4" /> חיוג</a>
+          {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={btnGhost}><MessageCircle strokeWidth={1.4} className="h-4 w-4" /> וואטסאפ</a>}
+        </div>
+      )}
+      <h2 className="mb-3 text-[1.1rem]">השכרות</h2>
+      {rentals.length === 0 ? (
+        <p className="mb-8 text-[0.88rem] text-taupe">עוד אין השכרות.</p>
+      ) : (
+        <ul className="mb-8 space-y-2">
+          {rentals.map((r) => (
+            <li key={r.id}>
+              <Link href={`/admin/rentals/${r.id}`}>
+                <Card className="py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[0.92rem]">#{r.number} · {formatDate(r.event_date)}</span>
+                    <Chip tone={rentalStatus[r.status].tone}>{rentalStatus[r.status].he}</Chip>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[0.8rem] text-taupe">
+                    <span className="line-clamp-1">{r.lines.map((l) => l.item?.title).filter(Boolean).join(", ")}</span>
+                    <Chip tone={paymentStatus[r.payment_status].tone}>{paymentStatus[r.payment_status].he}</Chip>
+                  </div>
+                </Card>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h2 className="mb-3 text-[1.1rem]">פרטים</h2>
+      <CustomerForm customer={c} />
+    </>
+  );
+}

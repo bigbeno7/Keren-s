@@ -30,7 +30,13 @@ export const returnDate = (event: string) => addDays(event, 1);
  * PROTOTYPE availability: deterministic fake bookings so the calendar behaves
  * believably in the demo. Replaced by real bookings once there is a backend.
  */
-export function isBooked(p: Product, event: string) {
+export function isBooked(p: Product, event: string, extraDays = 0) {
+  if (p.live) {
+    // Real reservations: the customer would hold the piece from pickup to return.
+    const from = pickupDate(event, extraDays);
+    const to = returnDate(event);
+    return (p.held ?? []).some(([a, b]) => a <= to && b >= from);
+  }
   const day = Math.floor(fromISO(event).getTime() / 86_400_000);
   const n = Number(p.id.replace(/\D/g, ""));
   return (day * 7 + n * 13) % 9 === 0;
