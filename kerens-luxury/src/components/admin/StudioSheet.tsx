@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw, Copy } from "lucide-react";
+import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw, Copy, Download } from "lucide-react";
 import { studioImage, uploadPhoto, type Editorial } from "./upload";
 import { composeStudio, dataUrlToBlob } from "./compose";
 import { resizeImage } from "./resize";
@@ -54,6 +54,29 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Save to the phone: the share sheet ("Save Image" → Photos) where supported, else a download. */
+  async function saveToPhone() {
+    if (!result) return;
+    setError(null);
+    const blob = await dataUrlToBlob(result);
+    const file = new File([blob], `kerens-${mode ?? "studio"}-${new Date().toISOString().slice(0, 10)}.jpg`, { type: blob.type || "image/jpeg" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   async function save(replace: boolean) {
@@ -161,6 +184,9 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
             </button>
             <button type="button" disabled={!!busy} onClick={() => save(false)} className={btnGhost}>להוסיף כתמונה</button>
           </div>
+          <button type="button" disabled={!!busy} onClick={saveToPhone} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-espresso/15 bg-white py-2.5 text-[0.9rem] text-espresso">
+            <Download strokeWidth={1.5} className="h-4 w-4" /> שמירה בטלפון
+          </button>
           <button type="button" disabled={!!busy} onClick={() => { setResult(null); setError(null); setEditorial(null); }} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.88rem] text-mocha">
             <RotateCcw strokeWidth={1.5} className="h-4 w-4" /> לנסות סגנון אחר / שוב
           </button>
