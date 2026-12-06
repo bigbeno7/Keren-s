@@ -3,6 +3,7 @@ import type { Product } from "./types";
 /**
  * SAMPLE INVENTORY — fictional demo pieces for the design prototype.
  * Names, prices, years and condition notes are illustrative only.
+ * `price` is the piece's value; the rental price is derived in `rentFor`.
  * Photography: Unsplash (Unsplash License), self-hosted in /public/images.
  */
 const gallery = (key: string) => [`/images/${key}.jpg`, `/images/${key}-d1.jpg`, `/images/${key}-d2.jpg`];
@@ -11,7 +12,7 @@ const DUST = "שקית אבק מקורית";
 const BOX = "קופסה מקורית";
 const CARD = "כרטיס בית האופנה";
 
-type Seed = Omit<Product, "id" | "images" | "slug"> & { key: string; slug: string };
+type Seed = Omit<Product, "id" | "images" | "slug" | "rentalPrice"> & { key: string; slug: string };
 
 const seeds: Seed[] = [
   {
@@ -291,8 +292,12 @@ const seeds: Seed[] = [
   },
 ];
 
+/** Sample rental price: ~6% of the piece's value, rounded to 50 ₪, 150–1,500 ₪. */
+const rentFor = (value: number) => Math.min(1500, Math.max(150, Math.round((value * 0.06) / 50) * 50));
+
 export const products: Product[] = seeds.map(({ key, ...rest }, i) => ({
   ...rest,
+  rentalPrice: rentFor(rest.price),
   id: `K-${String(1001 + i)}`,
   images: gallery(key),
 }));

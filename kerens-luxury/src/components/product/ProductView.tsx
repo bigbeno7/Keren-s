@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronDown, X, ArrowLeft, ArrowRight, ShieldCheck, Truck, MessageCircle, Expand, Info } from "lucide-react";
+import { ChevronDown, X, ArrowLeft, ArrowRight, Sparkles, CalendarCheck, MessageCircle, Expand, Info } from "lucide-react";
 import type { Product } from "@/data/types";
 import { getCategory, getCondition, getDesigner, conditions } from "@/data/catalog";
 import { formatPrice, cn } from "@/lib/format";
@@ -14,6 +14,9 @@ import { DesignerName } from "../DesignerName";
 import { ConditionMark } from "../ConditionMark";
 import { ProductCard } from "../ProductCard";
 import { Reveal } from "../Reveal";
+import { RentalPicker } from "../RentalPicker";
+import { rental } from "@/config/brand";
+import { isBooked } from "@/lib/rental";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -176,7 +179,7 @@ function Accordion({ title, children, defaultOpen = false }: { title: string; ch
 }
 
 export function ProductView({ p, related }: { p: Product; related: Product[] }) {
-  const { addToBag, inBag, setBagOpen, notify } = useStore();
+  const { addToBag, inBag, setBagOpen, notify, eventDate } = useStore();
   const d = getDesigner(p.designer);
   const c = getCondition(p.condition);
   const cat = getCategory(p.category);
@@ -192,13 +195,19 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
     return () => io.disconnect();
   }, []);
 
+  const booked = !!eventDate && isBooked(p, eventDate);
   const add = () => {
     if (!added) {
+      if (booked) {
+        notify("הפריט משוריין בתאריך הזה", "בחרי תאריך אחר כדי להוסיף אותו לבקשה.");
+        return;
+      }
       addToBag(p.id);
-      notify("נוסף לסל", "פריט לדוגמה · אינו זמין לרכישה");
+      notify("נוסף לבקשת ההשכרה", "פריט לדוגמה · אינו זמין להשכרה");
     }
     setBagOpen(true);
   };
+  const cta = added ? "בבקשה · צפייה" : "הוספה לבקשת השכרה";
 
   const specs: [string, React.ReactNode][] = [
     ["בית אופנה", <bdi key="d" dir="ltr" className="latin text-[1.05rem]">{d.name}</bdi>],
@@ -233,7 +242,7 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
           <div className="lg:sticky lg:top-[120px]">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease }}>
               <p className="inline-flex items-center gap-2 bg-cream px-3 py-1.5 text-[0.75rem] text-mocha">
-                <Info strokeWidth={1.25} className="h-3.5 w-3.5" /> פריט לדוגמה · אב-טיפוס · אינו זמין לרכישה
+                <Info strokeWidth={1.25} className="h-3.5 w-3.5" /> פריט לדוגמה · אב-טיפוס · אינו זמין להשכרה
               </p>
               <Link href={`/collection?designer=${d.slug}`} className="mt-6 block">
                 <DesignerName slug={p.designer} className="text-[2.4rem] leading-none md:text-[2.8rem]" />
@@ -242,10 +251,8 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
 
               <div className="mt-6 flex items-end justify-between border-b border-espresso/10 pb-6">
                 <div>
-                  <p className="display text-[2rem] tabular-nums">{formatPrice(p.price)}</p>
-                  {p.estimatedRetail && (
-                    <p className="mt-1 text-[0.8rem] text-taupe">מחיר קטלוגי משוער בחנות: <span className="tabular-nums">{formatPrice(p.estimatedRetail)}</span></p>
-                  )}
+                  <p className="display text-[2rem] tabular-nums">{formatPrice(p.rentalPrice)}</p>
+                  <p className="mt-1 text-[0.8rem] text-taupe">השכרה לאירוע אחד · איסוף ערב לפני, החזרה למחרת</p>
                 </div>
                 <ConditionMark id={p.condition} long className="text-[0.88rem]" />
               </div>
@@ -257,23 +264,27 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 </div>
               )}
 
+              <div className="mt-6">
+                <RentalPicker p={p} />
+              </div>
+
               <div ref={buyRef} className="mt-6 flex gap-3">
-                <button type="button" onClick={add} className="btn-primary flex-1">
-                  {added ? "בסל · צפייה בסל" : "הוספה לסל"}
+                <button type="button" onClick={add} disabled={booked && !added} className="btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-40">
+                  {cta}
                 </button>
                 <WishButton id={p.id} name={p.nameHe} variant="inline" />
               </div>
               <button
                 type="button"
-                onClick={() => notify("שיחה עם סטייליסטית — בקרוב", "בגרסה הסופית: קישור ישיר לווטסאפ של הבוטיק.")}
+                onClick={() => notify("שיחה עם קרן — בקרוב", "בגרסה הסופית: קישור ישיר לווטסאפ של הבוטיק.")}
                 className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 border border-espresso/20 text-[0.9rem] transition-colors hover:border-espresso"
               >
-                <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שאלה על הפריט? דברי איתנו
+                <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שאלה על מידה או התאמה? דברי איתנו
               </button>
 
               <ul className="mt-6 space-y-2 text-[0.85rem] text-mocha">
-                <li className="flex items-center gap-3"><Truck strokeWidth={1.1} className="h-4 w-4" /> משלוח מבוטח עד הבית או איסוף מהשואורום</li>
-                <li className="flex items-center gap-3"><ShieldCheck strokeWidth={1.1} className="h-4 w-4" /> תהליך אימות מקצועי (בשירות הסופי)</li>
+                <li className="flex items-center gap-3"><CalendarCheck strokeWidth={1.1} className="h-4 w-4" /> ביטול מלא בתוך {rental.freeCancelHours} שעות מהשריון</li>
+                <li className="flex items-center gap-3"><Sparkles strokeWidth={1.1} className="h-4 w-4" /> ניקוי מקצועי בין השכרה להשכרה — אין צורך לכבס</li>
               </ul>
 
               <p className="mt-8 text-[1.02rem] leading-[1.9] text-mocha">{p.storyHe}</p>
@@ -311,11 +322,17 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 </Accordion>
                 <Accordion title="אותנטיות">
                   <p>בשירות הסופי, כל פריט ייבדק פיזית לפני העלאתו לאתר: חומרים, תפרים, חותמות, מספרים סידוריים ואביזרי מתכת.</p>
-                  <p className="mt-3 text-espresso">שימו לב: זהו פריט לדוגמה באב-טיפוס עיצובי. הוא לא נבדק ואינו מוצע למכירה.</p>
+                  <p className="mt-3 text-espresso">שימו לב: זהו פריט לדוגמה באב-טיפוס עיצובי. הוא לא נבדק ואינו מוצע להשכרה.</p>
+                  <p className="mt-3">שווי הפריט: <bdi className="tabular-nums">{formatPrice(p.price)}</bdi></p>
                 </Accordion>
-                <Accordion title="משלוחים והחזרות">
-                  <p>משלוח מבוטח עד הבית בתוך 2–4 ימי עסקים, או איסוף מהשואורום בתל אביב בתיאום מראש. אפשרות להחזרה בתוך 14 יום בהתאם לחוק הגנת הצרכן.</p>
-                  <p className="mt-3 text-[0.82rem] text-taupe">(נוסח לדוגמה — מדיניות סופית תיקבע בהמשך)</p>
+                <Accordion title="איסוף, החזרה וביטול">
+                  <ul className="list-inside list-disc space-y-1.5 marker:text-champagne">
+                    <li>איסוף מהסטודיו ערב לפני האירוע או ביום האירוע. כל יום מוקדם נוסף: <bdi>{formatPrice(rental.extraDayFee)}</bdi>.</li>
+                    <li>החזרה למחרת האירוע בין השעות <bdi dir="ltr">{rental.returnWindowHe}</bdi>. בבקשה לא לכבס — הניקוי עלינו.</li>
+                    <li>בעת האיסוף נלקחת מסגרת ביטחון בגובה סכום ההשכרה, שמשתחררת עם ההחזרה.</li>
+                    <li>ביטול בתוך {rental.freeCancelHours} שעות מהשריון — החזר מלא.</li>
+                  </ul>
+                  <Link href="/terms" className="link-luxe mt-4 inline-block text-espresso">לתקנון ההשכרה המלא</Link>
                 </Accordion>
               </div>
 
@@ -362,9 +379,9 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
           >
             <div className="min-w-0 flex-1">
               <DesignerName slug={p.designer} className="block truncate text-[1.05rem] leading-tight" />
-              <p className="text-[0.88rem] tabular-nums">{formatPrice(p.price)}</p>
+              <p className="text-[0.88rem] tabular-nums">{formatPrice(p.rentalPrice)} · השכרה</p>
             </div>
-            <button type="button" onClick={add} className="btn-primary min-h-[46px] px-6">{added ? "צפייה בסל" : "הוספה לסל"}</button>
+            <button type="button" onClick={add} disabled={booked && !added} className="btn-primary min-h-[46px] px-6 disabled:opacity-40">{added ? "צפייה בבקשה" : "שריון"}</button>
           </motion.div>
         )}
       </AnimatePresence>

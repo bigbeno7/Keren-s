@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { X, ArrowLeft, Search, Lock } from "lucide-react";
+import { X, ArrowLeft, Search, MessageCircle } from "lucide-react";
 import { useStore } from "./Store";
 import { navLinks } from "./Header";
 import { products } from "@/data/products";
 import { designers, getDesigner, getCategory } from "@/data/catalog";
 import { formatPrice } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
-import { brand } from "@/config/brand";
+import { brand, rental } from "@/config/brand";
+import { RentalPicker } from "./RentalPicker";
+import { isBooked, requestTotals, whatsappLink, whatsappMessage } from "@/lib/rental";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -30,7 +32,7 @@ export function MobileMenu() {
   const { menuOpen, setMenuOpen, notify } = useStore();
   const close = () => setMenuOpen(false);
   useEscape(menuOpen, close);
-  const items = [...navLinks, { href: "/sell", he: "מכרי איתנו", en: "Consign" }];
+  const items = [...navLinks, { href: "/terms", he: "תקנון השכרה", en: "Rental Terms" }, { href: "/sell", he: "השכירי דרכנו", en: "Lend with us" }];
 
   return (
     <AnimatePresence>
@@ -208,7 +210,7 @@ export function SearchOverlay() {
                             </div>
                             <DesignerName slug={p.designer} className="mt-2 block text-base" />
                             <p className="line-clamp-1 text-[0.8rem] text-mocha">{p.nameHe}</p>
-                            <p className="text-[0.82rem] tabular-nums">{formatPrice(p.price)}</p>
+                            <p className="text-[0.82rem] tabular-nums">{formatPrice(p.rentalPrice)} · השכרה</p>
                           </Link>
                         </motion.li>
                       ))}
@@ -235,13 +237,28 @@ export function SearchOverlay() {
   );
 }
 
-/* ───────────────────────── Bag drawer ───────────────────────── */
+/* ───────────────────────── Rental request drawer ───────────────────────── */
 export function BagDrawer() {
-  const { bagOpen, setBagOpen, bag, removeFromBag, notify } = useStore();
+  const { bagOpen, setBagOpen, bag, removeFromBag, notify, eventDate, extraDays } = useStore();
   const close = () => setBagOpen(false);
   useEscape(bagOpen, close);
+  const [name, setName] = useState("");
+  const [agree, setAgree] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
   const items = bag.map((id) => products.find((p) => p.id === id)).filter(Boolean) as typeof products;
-  const subtotal = items.reduce((s, p) => s + p.price, 0);
+  const t = requestTotals(items, extraDays);
+  const conflicts = eventDate ? items.filter((p) => isBooked(p, eventDate)) : [];
+  const ready = items.length > 0 && !!eventDate && conflicts.length === 0 && agree;
+
+  const send = () => {
+    if (!eventDate) return notify("חסר תאריך אירוע", "בחרי תאריך כדי שנוכל לבדוק זמינות.");
+    if (conflicts.length) return notify("יש פריט שמשוריין בתאריך הזה", "הסירי אותו או בחרי תאריך אחר.");
+    if (!agree) return notify("נא לאשר את תקנון ההשכרה");
+    const text = whatsappMessage(items, eventDate, extraDays, name.trim());
+    const link = whatsappLink(text);
+    if (link) window.open(link, "_blank", "noopener");
+    else setPreview(text);
+  };
 
   return (
     <AnimatePresence>
@@ -252,7 +269,7 @@ export function BagDrawer() {
           <motion.aside
             role="dialog"
             aria-modal="true"
-            aria-label="סל הקניות"
+            aria-label="בקשת השכרה"
             initial={{ x: "-100%" }}
             animate={{ x: 0 }}
             exit={{ x: "-100%" }}
@@ -261,10 +278,10 @@ export function BagDrawer() {
           >
             <div className="flex items-center justify-between border-b border-espresso/10 px-6 py-5">
               <div>
-                <h2 className="display text-2xl">הסל שלך</h2>
-                <p className="text-[0.8rem] text-taupe">{items.length === 0 ? "ריק לעת עתה" : `${items.length} ${items.length === 1 ? "פריט" : "פריטים"} · כל פריט יחיד במינו`}</p>
+                <h2 className="display text-2xl">בקשת השכרה</h2>
+                <p className="text-[0.8rem] text-taupe">{items.length === 0 ? "ריקה לעת עתה" : `${items.length} ${items.length === 1 ? "פריט" : "פריטים"} · תשובה מקרן בוואטסאפ`}</p>
               </div>
-              <button type="button" onClick={close} aria-label="סגירת הסל" className="grid h-11 w-11 place-items-center -me-3">
+              <button type="button" onClick={close} aria-label="סגירה" className="grid h-11 w-11 place-items-center -me-3">
                 <X strokeWidth={1.25} className="h-5 w-5" />
               </button>
             </div>
@@ -272,49 +289,67 @@ export function BagDrawer() {
             <div className="flex-1 overflow-y-auto px-6">
               {items.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center">
-                  <p className="display text-[1.6rem]">הסל מחכה לפריט הראשון</p>
-                  <p className="mt-2 max-w-[18rem] text-sm text-mocha">כל פריט בבוטיק קיים בעותק אחד בלבד. כשמשהו מדבר אלייך — אל תחכי יותר מדי.</p>
+                  <p className="display text-[1.6rem]">עוד לא בחרת פריט</p>
+                  <p className="mt-2 max-w-[18rem] text-sm text-mocha">כל פריט קיים בעותק אחד בלבד, ולכן כדאי לשריין מוקדם לתאריך שלך.</p>
                   <Link href="/collection" onClick={close} className="btn-outline mt-8">לגלות את הקולקציה</Link>
                 </div>
+              ) : preview ? (
+                <div className="py-6">
+                  <p className="display text-[1.5rem]">ההודעה מוכנה</p>
+                  <p className="mt-2 text-[0.85rem] text-mocha">באתר האמיתי הכפתור פותח וואטסאפ עם ההודעה הזו לקרן. באב-הטיפוס מספר הוואטסאפ עוד לא הוגדר, ולכן שום דבר לא נשלח.</p>
+                  <pre dir="rtl" className="mt-5 whitespace-pre-wrap bg-cream p-4 font-[inherit] text-[0.85rem] leading-[1.8]">{preview}</pre>
+                  <button type="button" onClick={() => setPreview(null)} className="btn-outline mt-5 w-full">חזרה לבקשה</button>
+                </div>
               ) : (
-                <ul className="divide-y divide-espresso/10">
-                  <AnimatePresence initial={false}>
-                    {items.map((p) => (
-                      <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="flex gap-4 py-5">
-                        <Link href={`/product/${p.slug}`} onClick={close} className="relative h-[120px] w-24 shrink-0 overflow-hidden bg-cream">
-                          <Image src={p.images[0]} alt={p.nameHe} fill sizes="96px" className="grade object-cover" />
-                        </Link>
-                        <div className="flex flex-1 flex-col">
-                          <DesignerName slug={p.designer} className="text-lg leading-tight" />
-                          <p className="text-[0.85rem] text-mocha">{p.nameHe}</p>
-                          {p.size && <p className="text-[0.78rem] text-taupe">מידה: <bdi>{p.size}</bdi></p>}
-                          <div className="mt-auto flex items-end justify-between">
-                            <span className="tabular-nums">{formatPrice(p.price)}</span>
-                            <button type="button" onClick={() => removeFromBag(p.id)} className="link-luxe text-[0.78rem] text-mocha">הסרה</button>
+                <>
+                  <ul className="divide-y divide-espresso/10">
+                    <AnimatePresence initial={false}>
+                      {items.map((p) => (
+                        <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="flex gap-4 py-5">
+                          <Link href={`/product/${p.slug}`} onClick={close} className="relative h-[120px] w-24 shrink-0 overflow-hidden bg-cream">
+                            <Image src={p.images[0]} alt={p.nameHe} fill sizes="96px" className="grade object-cover" />
+                          </Link>
+                          <div className="flex flex-1 flex-col">
+                            <DesignerName slug={p.designer} className="text-lg leading-tight" />
+                            <p className="text-[0.85rem] text-mocha">{p.nameHe}</p>
+                            {p.size && <p className="text-[0.78rem] text-taupe">מידה: <bdi>{p.size}</bdi></p>}
+                            {eventDate && isBooked(p, eventDate) && <p className="text-[0.78rem] text-[#9a6650]">משוריין בתאריך שבחרת</p>}
+                            <div className="mt-auto flex items-end justify-between">
+                              <span className="tabular-nums">{formatPrice(p.rentalPrice)}</span>
+                              <button type="button" onClick={() => removeFromBag(p.id)} className="link-luxe text-[0.78rem] text-mocha">הסרה</button>
+                            </div>
                           </div>
-                        </div>
-                      </motion.li>
-                    ))}
-                  </AnimatePresence>
-                </ul>
+                        </motion.li>
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+                  <div className="border-t border-espresso/10 py-6">
+                    <RentalPicker />
+                <label className="mt-6 block">
+                  <span className="sr-only">שם מלא</span>
+                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="שם מלא (לא חובה)" autoComplete="name" className="h-11 w-full border-b border-espresso/25 bg-transparent text-[0.92rem] focus:border-espresso focus:outline-none" />
+                </label>
+                <label className="mt-4 flex cursor-pointer items-start gap-3 text-[0.82rem] text-mocha">
+                  <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#2a1d15]" />
+                  <span>קראתי ואני מסכימה ל<Link href="/terms" onClick={close} className="link-luxe text-espresso">תקנון ההשכרה</Link>, כולל ביטול בתוך {rental.freeCancelHours} שעות.</span>
+                </label>
+                  </div>
+                </>
               )}
             </div>
 
-            {items.length > 0 && (
-              <div className="border-t border-espresso/10 px-6 pt-5 safe-bottom">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-mocha">סכום ביניים</span>
-                  <span className="display text-2xl tabular-nums">{formatPrice(subtotal)}</span>
-                </div>
-                <p className="mt-1 text-[0.78rem] text-taupe">משלוח מבוטח עד הבית ללא עלות · אפשרות לאיסוף מהשואורום</p>
-                <button
-                  type="button"
-                  className="btn-primary mt-5 w-full"
-                  onClick={() => notify("תשלום אינו פעיל באב-הטיפוס", "בגרסה הסופית כאן יופיע תהליך רכישה מאובטח.")}
-                >
-                  <Lock strokeWidth={1.25} className="h-4 w-4" /> מעבר לתשלום מאובטח
+            {items.length > 0 && !preview && (
+              <div className="border-t border-espresso/10 px-6 pt-4 safe-bottom">
+                <dl className="space-y-1 text-[0.88rem]">
+                  <div className="hidden justify-between sm:flex"><dt className="text-mocha">השכרה</dt><dd className="tabular-nums">{formatPrice(t.rent)}</dd></div>
+                  {t.extras > 0 && <div className="hidden justify-between sm:flex"><dt className="text-mocha">ימים נוספים</dt><dd className="tabular-nums">{formatPrice(t.extras)}</dd></div>}
+                  <div className="flex items-baseline justify-between sm:pt-1"><dt>סה״כ לתשלום מראש</dt><dd className="display text-2xl tabular-nums">{formatPrice(t.total)}</dd></div>
+                </dl>
+                <p className="mt-0.5 text-[0.72rem] text-taupe">ובעת האיסוף: מסגרת ביטחון בגובה {formatPrice(t.hold)}, שמשתחררת עם ההחזרה.</p>
+                <button type="button" onClick={send} aria-disabled={!ready} className={`btn-primary mt-3 w-full ${ready ? "" : "opacity-50"}`}>
+                  <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שליחת בקשה בוואטסאפ
                 </button>
-                <p className="mt-3 text-center text-[0.72rem] text-taupe">אב-טיפוס · לא יתבצע חיוב</p>
+                <p className="mt-2 text-center text-[0.72rem] text-taupe">אב-טיפוס · לא יתבצע חיוב ולא נשלחת הודעה</p>
               </div>
             )}
           </motion.aside>

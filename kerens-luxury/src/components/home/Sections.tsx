@@ -275,17 +275,17 @@ export function Spotlight() {
               <span>מידה <bdi>{p.size}</bdi></span>
               <span>שנת <bdi>{p.year}</bdi></span>
             </div>
-            <p className="display mt-8 text-[1.8rem] tabular-nums">{formatPrice(p.price)}</p>
+            <p className="display mt-8 text-[1.8rem] tabular-nums">{formatPrice(p.rentalPrice)} <span className="text-[1rem] text-taupe">להשכרה</span></p>
             <div className="mt-6 flex gap-3">
               <button
                 type="button"
                 className="btn-primary flex-1"
                 onClick={() => {
-                  if (!inBag(p.id)) { addToBag(p.id); notify("נוסף לסל", "פריט לדוגמה · אינו זמין לרכישה"); }
+                  if (!inBag(p.id)) { addToBag(p.id); notify("נוסף לבקשת ההשכרה", "בחרי תאריך אירוע כדי לבדוק זמינות."); }
                   setBagOpen(true);
                 }}
               >
-                {inBag(p.id) ? "צפייה בסל" : "הוספה לסל"}
+                {inBag(p.id) ? "צפייה בבקשה" : "שריון לאירוע"}
               </button>
               <WishButton id={p.id} name={p.nameHe} variant="inline" />
             </div>
@@ -380,10 +380,10 @@ export function Maisons() {
 /* ───────── Trust & authenticity ───────── */
 export function Trust() {
   const pillars = [
-    { icon: ShieldCheck, he: "אימות בידי מומחים", en: "Authentication", text: "כל פריט עובר בדיקה פיזית של חומרים, תפרים, חותמות ומספרים סידוריים לפני שהוא מגיע לבוטיק." },
-    { icon: ScanSearch, he: "שקיפות מלאה במצב", en: "Condition", text: "דירוג בארבע דרגות, תיאור מילולי מדויק וצילומי תקריב של כל סימן — בלי הפתעות." },
-    { icon: PackageCheck, he: "משלוח מבוטח ועטוף", en: "White-Glove Delivery", text: "אריזה בבד כותנה וקופסה חתומה. משלוח מבוטח עד הדלת או איסוף מהשואורום בתיאום." },
-    { icon: Recycle, he: "מכירה בקונסיגנציה", en: "Consignment", text: "יש לך פריט שמחכה לפרק הבא? נצלם, נתמחר ונמצא לו בית חדש — את רק צריכה להחליט." },
+    { icon: ShieldCheck, he: "מקורי ונבדק", en: "Authentication", text: "כל פריט עובר בדיקה פיזית של חומרים, תפרים, חותמות ומספרים סידוריים לפני שהוא נכנס לבוטיק." },
+    { icon: ScanSearch, he: "מה שרואים — זה מה שמקבלים", en: "Real Photos", text: "לצד צילומי הסטודיו, כל פריט מצולם גם כמו שהוא, עם מידות מדויקות — בלי הפתעות ביום האירוע." },
+    { icon: PackageCheck, he: "נקי, מגוהץ ומוכן", en: "Ready to Wear", text: "ניקוי מקצועי בין השכרה להשכרה. אוספים ערב לפני האירוע, מחזירים למחרת — בלי לכבס." },
+    { icon: Recycle, he: "השכירי דרכנו", en: "Lend with us", text: "יש לך פריט יוקרה שרוב הזמן תלוי בארון? נצלם, נשכיר ונדאג לו — ואת מקבלת חלק מכל השכרה." },
   ];
   return (
     <section id="authenticity" className="bg-cream py-20 md:py-32" aria-labelledby="trust-title">
@@ -417,16 +417,16 @@ export function ConsignBand() {
         </div>
         <div className="flex flex-col justify-center bg-linen px-6 py-16 md:px-16 md:py-28 lg:px-24">
           <Reveal>
-            <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>Consign with us</p>
+            <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>Lend with us</p>
             <h2 id="sell-title" className="display mt-4 text-[2.4rem] md:text-[3.3rem]">
               לכל פריט
               <br />
               <span className="italic text-mocha">מגיע פרק שני.</span>
             </h2>
             <p className="mt-6 max-w-md leading-[1.9] text-mocha">
-              ספרי לנו על הפריט שלך — נחזור אלייך עם הערכת מחיר, נצלם אותו באולפן ונדאג לכל השאר. את מקבלת תשלום ברגע שהוא מוצא בית חדש.
+              ספרי לנו על הפריט שלך — נצלם אותו בסטודיו, נשכיר אותו לאירועים ונדאג לניקוי ולשמירה. את מקבלת חלק מכל השכרה.
             </p>
-            <Link href="/sell" className="btn-primary mt-10">להתחיל למכור</Link>
+            <Link href="/sell" className="btn-primary mt-10">להשכיר דרכנו</Link>
           </Reveal>
         </div>
       </div>

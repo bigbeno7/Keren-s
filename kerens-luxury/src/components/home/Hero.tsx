@@ -74,7 +74,7 @@ export function Hero() {
             transition={{ duration: 1.2, delay: 1.1, ease }}
             className="max-w-[26rem] text-[1.02rem] leading-relaxed text-ivory/85 md:text-[1.08rem]"
           >
-            בוטיק פרטי לאופנת יוקרה יד שנייה. כל פריט נבחר בידי קרן, נבדק בקפידה — ומחכה לפרק הבא שלו.
+            בוטיק פרטי להשכרת פריטי יוקרה: שמלות ערב, ג׳קטים, תיקים ותכשיטים לאירוע הבא שלך. כל פריט נבחר בידי קרן ומגיע נקי ומוכן.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 16 }}

@@ -13,10 +13,10 @@ import { cn } from "@/lib/format";
 const ease = [0.22, 1, 0.36, 1] as const;
 
 const priceBuckets = [
-  { id: "u3", he: "עד 3,000 ₪", test: (n: number) => n <= 3000 },
-  { id: "3-8", he: "3,000–8,000 ₪", test: (n: number) => n > 3000 && n <= 8000 },
-  { id: "8-15", he: "8,000–15,000 ₪", test: (n: number) => n > 8000 && n <= 15000 },
-  { id: "o15", he: "מעל 15,000 ₪", test: (n: number) => n > 15000 },
+  { id: "u3", he: "עד 300 ₪", test: (n: number) => n <= 300 },
+  { id: "3-6", he: "300–600 ₪", test: (n: number) => n > 300 && n <= 600 },
+  { id: "6-10", he: "600–1,000 ₪", test: (n: number) => n > 600 && n <= 1000 },
+  { id: "o10", he: "מעל 1,000 ₪", test: (n: number) => n > 1000 },
 ];
 
 const sorts = [
@@ -76,11 +76,11 @@ export function CollectionView() {
       (p) =>
         (!designerSel.length || designerSel.includes(p.designer)) &&
         (!conditionSel.length || conditionSel.includes(p.condition)) &&
-        (!priceSel.length || priceBuckets.some((b) => priceSel.includes(b.id) && b.test(p.price))),
+        (!priceSel.length || priceBuckets.some((b) => priceSel.includes(b.id) && b.test(p.rentalPrice))),
     );
     if (sort === "new") r.sort((a, b) => a.addedDaysAgo - b.addedDaysAgo);
-    if (sort === "price-asc") r.sort((a, b) => a.price - b.price);
-    if (sort === "price-desc") r.sort((a, b) => b.price - a.price);
+    if (sort === "price-asc") r.sort((a, b) => a.rentalPrice - b.rentalPrice);
+    if (sort === "price-desc") r.sort((a, b) => b.rentalPrice - a.rentalPrice);
     return r;
   }, [base, designerSel, conditionSel, priceSel, sort]);
 
@@ -118,11 +118,11 @@ export function CollectionView() {
           ))}
         </ul>
       </FacetGroup>
-      <FacetGroup title="טווח מחירים" count={priceSel.length} defaultOpen>
+      <FacetGroup title="מחיר השכרה" count={priceSel.length} defaultOpen>
         <ul className="space-y-0.5">
           {priceBuckets.map((b) => (
             <li key={b.id}>
-              <CheckRow checked={priceSel.includes(b.id)} onChange={() => toggleIn("price", priceSel, b.id)} count={base.filter((p) => b.test(p.price)).length}>
+              <CheckRow checked={priceSel.includes(b.id)} onChange={() => toggleIn("price", priceSel, b.id)} count={base.filter((p) => b.test(p.rentalPrice)).length}>
                 {b.he}
               </CheckRow>
             </li>

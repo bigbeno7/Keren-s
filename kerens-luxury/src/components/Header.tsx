@@ -137,7 +137,7 @@ export function Header() {
               <Heart strokeWidth={1.25} className="h-[19px] w-[19px]" />
               {count(wishlist.length)}
             </Link>
-            <button type="button" className={iconBtn} aria-label={`סל קניות, ${bag.length} פריטים`} onClick={() => setBagOpen(true)}>
+            <button type="button" className={iconBtn} aria-label={`בקשת השכרה, ${bag.length} פריטים`} onClick={() => setBagOpen(true)}>
               <ShoppingBag strokeWidth={1.25} className="h-[19px] w-[19px]" />
               {count(bag.length)}
             </button>

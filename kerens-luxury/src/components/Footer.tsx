@@ -82,9 +82,9 @@ const cols = [
   {
     title: "שירות",
     links: [
-      { he: "מכרי איתנו", href: "/sell" },
+      { he: "השכירי דרכנו", href: "/sell" },
       { he: "תהליך האימות", href: "/#authenticity" },
-      { he: "משלוחים והחזרות", href: "#demo" },
+      { he: "תקנון השכרה", href: "/terms" },
       { he: "קביעת פגישה בשואורום", href: "#demo" },
     ],
   },

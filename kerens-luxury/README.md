@@ -63,3 +63,17 @@ All photography follows a strict modest-fashion standard: covered shoulders, arm
 Model photography (Unsplash License): Marian Oleksyn (hero), amin naderloei (campaign), Brunxs, Laura Chouette, David Todd McCarty, Nassim Boughazi, Margo Evardson, Brynden, Esra Korkmaz.
 
 Photographs are from [Unsplash](https://unsplash.com) under the Unsplash License, self-hosted for speed. Product images are illustrative and do not depict the named designers’ actual products. Designer names are used for illustration only and imply no affiliation.
+
+## Rental model (Phase A)
+
+The boutique is now a **rental** boutique. All rental numbers live in `src/config/brand.ts` → `rental`.
+
+| Piece | Status |
+|---|---|
+| Rental price per item (`rentalPrice`, sample ≈ 6% of value, 150–1,500 ₪) | Demo data |
+| Event-date picker, pickup option (evening before / +1–3 days at 100 ₪/day), pickup & return dates | Functional (client-side) |
+| Availability check | **Fake** — deterministic sample bookings in `src/lib/rental.ts → isBooked` |
+| Rental request drawer (totals, security hold, terms consent) | Functional |
+| "Send request on WhatsApp" | Opens `wa.me` once `brand.whatsappIntl` is set; until then shows a preview and sends nothing |
+| `/terms` rental terms page | Draft wording — needs Keren's confirmation and legal review |
+| Payment, real bookings, admin, AI studio, Instagram/Facebook publishing | Not implemented (Phase B/C) |

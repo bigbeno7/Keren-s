@@ -35,7 +35,10 @@ export interface Product {
   modelEn?: string;
   category: CategoryId;
   condition: ConditionId;
-  price: number; // ILS
+  /** Rental price per booking (one event), ILS */
+  rentalPrice: number;
+  /** Replacement value of the piece, ILS — context and damage policy only */
+  price: number;
   estimatedRetail?: number; // ILS, for context only
   year: string;
   colorHe: string;

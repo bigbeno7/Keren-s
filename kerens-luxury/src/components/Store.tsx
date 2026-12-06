@@ -22,6 +22,11 @@ interface StoreState {
   setSearchOpen: (v: boolean) => void;
   menuOpen: boolean;
   setMenuOpen: (v: boolean) => void;
+  /** Rental request: one event date + extra pickup days for the whole request */
+  eventDate: string;
+  setEventDate: (v: string) => void;
+  extraDays: number;
+  setExtraDays: (v: number) => void;
 }
 
 const Ctx = createContext<StoreState | null>(null);
@@ -50,13 +55,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [bagOpen, setBagOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [eventDate, setEventDate] = useState("");
+  const [extraDays, setExtraDays] = useState(0);
   const tid = useRef(0);
 
   useEffect(() => {
     setWishlist(read("kerens:wishlist"));
     setBag(read("kerens:bag"));
+    try {
+      const r = JSON.parse(localStorage.getItem("kerens:rental") || "{}");
+      if (typeof r.eventDate === "string") setEventDate(r.eventDate);
+      if (typeof r.extraDays === "number") setExtraDays(r.extraDays);
+    } catch { /* ignore */ }
     setHydrated(true);
   }, []);
+  useEffect(() => {
+    if (!hydrated) return;
+    try { localStorage.setItem("kerens:rental", JSON.stringify({ eventDate, extraDays })); } catch { /* private mode */ }
+  }, [eventDate, extraDays, hydrated]);
   useEffect(() => { if (hydrated) write("kerens:wishlist", wishlist); }, [wishlist, hydrated]);
   useEffect(() => { if (hydrated) write("kerens:bag", bag); }, [bag, hydrated]);
 
@@ -92,7 +108,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     removeFromBag: (id) => setBag((b) => b.filter((x) => x !== id)),
     inBag: (id) => bag.includes(id),
     bagOpen, setBagOpen, searchOpen, setSearchOpen, menuOpen, setMenuOpen,
-  }), [wishlist, bag, toasts, notify, dismiss, toggleWish, bagOpen, searchOpen, menuOpen]);
+    eventDate, setEventDate, extraDays, setExtraDays,
+  }), [wishlist, bag, toasts, notify, dismiss, toggleWish, bagOpen, searchOpen, menuOpen, eventDate, extraDays]);
 
   return (
     <MotionConfig reducedMotion="user">

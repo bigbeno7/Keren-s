@@ -7,18 +7,42 @@ export const brand = {
   /** Plain ASCII form for metadata / alt text */
   nameAscii: "KEREN'S",
   taglineHe: "פריטי יוקרה. סיפור חדש.",
-  descriptorEn: "Pre-Owned Luxury",
-  descriptorHe: "בוטיק יד שנייה של בתי אופנה",
+  descriptorEn: "Luxury Rental",
+  descriptorHe: "בוטיק השכרה של בתי אופנה",
   cityEn: "Tel Aviv",
   established: "MMXXVI",
   instagramHandle: "@kerens.boutique",
   email: "hello@kerens.example",
   phone: "03-000-0000",
   whatsapp: "050-000-0000",
+  /**
+   * WhatsApp number in international format, digits only (e.g. "972501234567").
+   * Leave empty in the prototype: booking requests are then shown as a preview
+   * instead of opening WhatsApp.
+   */
+  whatsappIntl: "",
   showroomHe: "שואורום פרטי בתל אביב · בתיאום מראש",
+} as const;
+
+/**
+ * Rental terms — the single source for every number shown on the site
+ * (product page, rental request, /terms). DRAFT values, pending Keren's
+ * confirmation and legal review.
+ */
+export const rental = {
+  /** Fee per extra day when picking up earlier than the evening before */
+  extraDayFee: 100,
+  maxExtraDays: 3,
+  /** Full refund if cancelled within this many hours of booking */
+  freeCancelHours: 24,
+  /** Cancelling at least this many days before the event → store credit */
+  creditMinDays: 7,
+  creditValidityMonths: 12,
+  returnWindowHe: "10:00–12:00",
+  zipperFee: 100,
 } as const;
 
 export const prototypeNoticeShort = "אב-טיפוס עיצובי · כל הפריטים לדוגמה בלבד";
 
 export const prototypeNotice =
-  "אב-טיפוס עיצובי · כל הפריטים, המחירים והתמונות הם לדוגמה בלבד ואינם זמינים לרכישה";
+  "אב-טיפוס עיצובי · כל הפריטים, המחירים והתמונות הם לדוגמה בלבד ואינם זמינים להשכרה";

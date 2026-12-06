@@ -10,9 +10,9 @@ import { cn } from "@/lib/format";
 
 const steps = [
   { n: "01", he: "מספרות לנו", text: "ממלאות טופס קצר עם פרטי הפריט ותמונות מהטלפון." },
-  { n: "02", he: "הערכה אישית", text: "קרן חוזרת אלייך תוך 48 שעות עם הערכת מחיר ושיחה." },
-  { n: "03", he: "צילום ואימות", text: "אנחנו אוספות, בודקות ומצלמות את הפריט באולפן." },
-  { n: "04", he: "בית חדש", text: "ברגע שהפריט נמכר — התשלום מועבר אלייך." },
+  { n: "02", he: "הצעה אישית", text: "קרן חוזרת אלייך תוך 48 שעות עם הצעת מחיר השכרה וחלוקת הכנסות." },
+  { n: "03", he: "צילום ואימות", text: "אנחנו אוספות, בודקות ומצלמות את הפריט בסטודיו." },
+  { n: "04", he: "הכנסה מכל השכרה", text: "על כל השכרה את מקבלת את חלקך, והפריט חוזר אלייך מתי שתרצי." },
 ];
 
 const field = "h-14 w-full border-b border-espresso/25 bg-transparent transition-colors focus:border-espresso focus:outline-none";
@@ -40,14 +40,14 @@ export function SellView() {
           <Image src="/images/story-atelier.jpg" alt="בגדים תלויים על מתלה עץ בסטודיו מואר" fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="grade object-cover" />
         </div>
         <div className="flex flex-col justify-center px-6 py-14 md:px-16 lg:px-20">
-          <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>Consign with KEREN’S</p>
+          <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>Lend with KEREN’S</p>
           <h1 className="display mt-4 text-[2.9rem] md:text-[4.6rem]">
-            מכרי איתנו.
+            השכירי דרכנו.
             <br />
             <span className="italic text-mocha">בלי להתעסק.</span>
           </h1>
           <p className="mt-6 max-w-md text-[1.05rem] leading-[1.9] text-mocha">
-            לפריטים שאהבת מגיע פרק שני. אנחנו דואגות לצילום, לתמחור, לאימות ולמשלוח — את רק בוחרת מה מוכן להמשיך הלאה.
+            פריט יוקרה שתלוי בארון יכול לעבוד בשבילך. אנחנו דואגות לצילום, להשכרה, לניקוי ולשמירה — את רק בוחרת מה לשתף.
           </p>
           <ol className="mt-10 grid gap-6 sm:grid-cols-2">
             {steps.map((s) => (
@@ -108,7 +108,7 @@ export function SellView() {
                   </label>
                 </div>
                 {Object.keys(errors).length > 0 && <p className="mt-6 text-[0.88rem] text-[#9a6650]" role="alert">נא למלא את השדות המסומנים בכוכבית.</p>}
-                <button type="submit" className="btn-primary mt-10 w-full md:w-auto">שליחה להערכה</button>
+                <button type="submit" className="btn-primary mt-10 w-full md:w-auto">שליחה לקרן</button>
               </motion.form>
             )}
           </AnimatePresence>
