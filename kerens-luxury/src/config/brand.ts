@@ -9,6 +9,7 @@ export const brand = {
   taglineHe: "פריטי יוקרה. סיפור חדש.",
   descriptorEn: "Luxury Rental",
   descriptorHe: "בוטיק השכרה של בתי אופנה",
+  siteUrl: "https://kerensluxury.com",
   cityEn: "Tel Aviv",
   established: "MMXXVI",
   instagramHandle: "@kerens.boutique",

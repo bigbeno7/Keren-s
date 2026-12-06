@@ -12,6 +12,7 @@ const assistant = Assistant({ subsets: ["hebrew", "latin"], weight: ["300", "400
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-cormorant", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(brand.siteUrl),
   title: { default: `${brand.nameAscii} — ${brand.taglineHe}`, template: `%s · ${brand.nameAscii}` },
   description: "בוטיק ישראלי להשכרת פריטי יוקרה: שמלות ערב, ג׳קטים, תיקים ותכשיטים של בתי האופנה הגדולים, לכל אירוע. אב-טיפוס עיצובי.",
   robots: { index: false, follow: false },
