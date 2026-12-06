@@ -6,9 +6,9 @@ export const brand = {
   name: "KEREN’S",
   /** Plain ASCII form for metadata / alt text */
   nameAscii: "KEREN'S",
-  taglineHe: "פריטי יוקרה. סיפור חדש.",
+  taglineHe: "הלוק של האירוע. בהשכרה.",
   descriptorEn: "Luxury Rental",
-  descriptorHe: "בוטיק השכרה של בתי אופנה",
+  descriptorHe: "השכרת שמלות ערב ופריטי יוקרה לאירועים",
   siteUrl: "https://kerensluxury.com",
   cityEn: "Tel Aviv",
   established: "MMXXVI",
@@ -43,7 +43,7 @@ export const rental = {
   zipperFee: 100,
 } as const;
 
-export const prototypeNoticeShort = "אב-טיפוס עיצובי · כל הפריטים לדוגמה בלבד";
+export const prototypeNoticeShort = "חלק מהפריטים באתר הם לדוגמה בלבד";
 
 export const prototypeNotice =
-  "אב-טיפוס עיצובי · כל הפריטים, המחירים והתמונות הם לדוגמה בלבד ואינם זמינים להשכרה";
+  "חלק מהפריטים באתר מוצגים לדוגמה בלבד ואינם זמינים להשכרה";

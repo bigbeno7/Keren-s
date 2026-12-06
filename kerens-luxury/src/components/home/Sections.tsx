@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { motion, useScroll, useTransform, AnimatePresence, useMotionValue, useSpring } from "motion/react";
-import { ArrowLeft, ArrowRight, ShieldCheck, ScanSearch, PackageCheck, Recycle } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldCheck, ScanSearch, PackageCheck, Sparkles } from "lucide-react";
 import { Reveal } from "../Reveal";
 import { ProductCard } from "../ProductCard";
 import { DesignerName } from "../DesignerName";
@@ -15,7 +15,7 @@ import { categories, designers } from "@/data/catalog";
 import { getProduct } from "@/data/products";
 import { useCatalog } from "@/components/Catalog";
 import { formatPrice, cn } from "@/lib/format";
-import { brand } from "@/config/brand";
+import { brand, rental } from "@/config/brand";
 
 /* Chapter heading — "פרק 01" editorial numbering */
 export function Chapter({ n, en, title, children, light = false }: { n: string; en: string; title: React.ReactNode; children?: React.ReactNode; light?: boolean }) {
@@ -48,7 +48,7 @@ export function DesignerMarquee() {
     </div>
   );
   return (
-    <section aria-label="בתי האופנה בבוטיק" className="overflow-hidden border-b border-espresso/10 bg-ivory py-6 md:py-8">
+    <section aria-label="בתי האופנה להשכרה" className="overflow-hidden border-b border-espresso/10 bg-ivory py-6 md:py-8">
       <div dir="ltr" className="flex w-max animate-marquee text-espresso/85 hover:[animation-play-state:paused]">
         {row}
         {row}
@@ -71,7 +71,7 @@ export function NewArrivals() {
   return (
     <section className="py-20 md:py-32" aria-labelledby="new-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
-        <Chapter n="01" en="New Arrivals" title={<span id="new-title">הגיעו השבוע</span>}>
+        <Chapter n="01" en="New Arrivals" title={<span id="new-title">חדש להשכרה</span>}>
           <div className="flex items-center gap-6">
             <Link href="/collection?sort=new" className="link-luxe inline-flex items-center gap-2 text-[0.92rem]">
               לכל החידושים <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
@@ -110,6 +110,49 @@ export function NewArrivals() {
   );
 }
 
+/* ───────── How renting works ───────── */
+export function HowItWorks() {
+  const steps = [
+    { n: "01", he: "בוחרות לוק ותאריך", text: "בוחרות פריט, מזינות את תאריך האירוע ורואות מיד אם הוא פנוי." },
+    { n: "02", he: "משריינות בוואטסאפ", text: "הבקשה נשלחת לקרן בוואטסאפ. אחרי אישור ותשלום — הפריט שמור לך." },
+    { n: "03", he: "מדידה בשואורום", text: "רוצה למדוד קודם? קובעות מדידה בשואורום בתל אביב, בתיאום מראש." },
+    { n: "04", he: "אוספות, לובשות, מחזירות", text: `איסוף ערב לפני האירוע והחזרה למחרת בין ${rental.returnWindowHe}. בלי לכבס — הניקוי עלינו.` },
+  ];
+  return (
+    <section id="how" className="scroll-mt-24 border-y border-espresso/10 bg-linen py-20 md:py-28" aria-labelledby="how-title">
+      <div className="mx-auto max-w-[1600px] px-6 md:px-12">
+        <Chapter n="02" en="How it works" title={<span id="how-title">איך משכירים</span>}>
+          <Link href="/terms" className="link-luxe inline-flex items-center gap-2 text-[0.92rem]">
+            תקנון ההשכרה <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
+          </Link>
+        </Chapter>
+        <div role="list" className="mt-12 grid gap-px bg-espresso/10 sm:grid-cols-2 lg:grid-cols-4 md:mt-16">
+          {steps.map((s, i) => (
+            <Reveal key={s.n} delay={i * 0.08} className="bg-linen p-7 md:p-9">
+              <div role="listitem">
+                <span className="latin text-[2.4rem] leading-none text-champagne">{s.n}</span>
+                <h3 className="display mt-5 text-[1.55rem]">{s.he}</h3>
+                <p className="mt-2 leading-[1.85] text-mocha">{s.text}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+          <Link href="/collection" className="btn-primary">לבחור לוק לאירוע</Link>
+          <a
+            href={`https://wa.me/${brand.whatsappIntl}?text=${encodeURIComponent("היי קרן, אשמח לקבוע מדידה בשואורום")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-outline"
+          >
+            קביעת מדידה בוואטסאפ
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ───────── Category mosaic ───────── */
 export function CategoryMosaic() {
   const products = useCatalog();
@@ -124,7 +167,7 @@ export function CategoryMosaic() {
   return (
     <section className="bg-cream py-20 md:py-32" aria-labelledby="cat-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
-        <Chapter n="02" en="The Boutique" title={<span id="cat-title">לטייל בין המדפים</span>} />
+        <Chapter n="03" en="The Wardrobe" title={<span id="cat-title">מה לובשים לאירוע</span>} />
         <div className="mt-12 grid grid-cols-2 gap-3 md:mt-16 md:grid-cols-12 md:gap-5">
           {categories.map((c, i) => (
             <Reveal key={c.id} delay={i * 0.06} className={cn("relative", layout[i])}>
@@ -178,39 +221,39 @@ export function Story() {
         <div className="lg:col-span-5 lg:col-start-1 lg:row-start-1">
           <Reveal>
             <p className="flex items-center gap-3 text-[0.78rem] text-taupe">
-              <span className="eyebrow-he">פרק 03</span>
+              <span className="eyebrow-he">פרק 04</span>
               <span className="h-px w-8 bg-espresso/20" />
               <span className="eyebrow" dir="ltr">Our Story</span>
             </p>
             <h2 id="story-title" className="display mt-5 text-[2.6rem] md:text-[3.8rem]">
-              ארון פרטי,
+              ארון של ערבים
               <br />
-              <span className="italic text-mocha">שנאסף בסבלנות.</span>
+              <span className="italic text-mocha">מיוחדים.</span>
             </h2>
           </Reveal>
           <Reveal delay={0.1}>
             <div className="mt-8 space-y-5 text-[1.05rem] leading-[1.9] text-mocha">
               <p>
-                <bdi className="latin text-espresso">{brand.name}</bdi> נולד מתוך אהבה לבגדים שיש להם עבר — מעיל שנלבש בערב אחד בפריז, תיק שעבר מיד ליד באהבה,
-                עגילים שחיכו במגירה לרגע הנכון.
+                <bdi className="latin text-espresso">{brand.name}</bdi> נולד מתוך רעיון פשוט: לא צריך לקנות שמלה של בית אופנה בשביל ערב אחד. חתונה, בר מצווה, חינה או ערב
+                גאלה — בוחרים את הלוק, לובשים אותו בערב הגדול ומחזירים למחרת.
               </p>
-              <p>אנחנו מחפשות, בודקות ובוחרות כל פריט בעצמנו. רק את מה שהיינו לובשות בעצמנו, רק במצב שהיינו גאות להעביר הלאה.</p>
+              <p>קרן בוחרת כל פריט בעצמה, לפי כללי לבוש צנוע: כתפיים ומרפקים מכוסים, אורך מתחת לברך, בלי שקיפות. כל פריט נבדק, עובר ניקוי מקצועי ומגיע מגוהץ ומוכן.</p>
             </div>
           </Reveal>
           <Reveal delay={0.2}>
             <blockquote className="mt-10 border-s border-champagne ps-6">
-              <p className="display text-[1.6rem] italic leading-snug md:text-[1.9rem]">״יוקרה אמיתית לא נגמרת אצל הבעלים הראשונים.״</p>
+              <p className="display text-[1.6rem] italic leading-snug md:text-[1.9rem]">״לא צריך לקנות שמלה כדי להרגיש בה הכי יפה.״</p>
               <footer className="mt-4 flex items-center gap-3 text-[0.85rem] text-taupe">
-                <span className="display text-xl text-espresso">קרן</span> · מייסדת ואוצרת
+                <span className="display text-xl text-espresso">קרן</span> · מייסדת
               </footer>
             </blockquote>
           </Reveal>
           <Reveal delay={0.3}>
             <dl className="mt-12 grid grid-cols-3 gap-4 border-t border-espresso/10 pt-8">
               {[
-                ["1", "עותק מכל פריט"],
-                ["48", "נקודות בדיקה"],
-                ["4", "דרגות מצב שקופות"],
+                ["1", "ערב לפני — איסוף"],
+                [String(rental.freeCancelHours), "שעות לביטול מלא"],
+                ["0", "כביסה — הניקוי עלינו"],
               ].map(([n, l]) => (
                 <div key={l}>
                   <dt className="sr-only">{l}</dt>
@@ -240,13 +283,13 @@ export function Campaign() {
       <div className="grain absolute inset-0" />
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 text-center">
         <Reveal>
-          <p className="eyebrow text-ivory/70" dir="ltr">Seconde Vie</p>
+          <p className="eyebrow text-ivory/70" dir="ltr">One Evening</p>
           <p className="display mx-auto mt-6 max-w-4xl text-[2.05rem] leading-[1.2] md:text-[4.4rem]">
-            הפריטים היפים ביותר כבר נוצרו.
+            שמלה של בית אופנה.
             <br />
-            <span className="italic text-champagne-soft">אנחנו רק מוצאות להם בית חדש.</span>
+            <span className="italic text-champagne-soft">לערב אחד, במחיר של השכרה.</span>
           </p>
-          <Link href="/collection" className="btn-outline btn-outline-light mt-10 border-ivory/60">לקולקציה המלאה</Link>
+          <Link href="/collection" className="btn-outline btn-outline-light mt-10 border-ivory/60">לכל הפריטים להשכרה</Link>
         </Reveal>
       </div>
     </section>
@@ -255,7 +298,9 @@ export function Campaign() {
 
 /* ───────── Keren's pick — spotlight ───────── */
 export function Spotlight() {
-  const p = getProduct("chanel-tweed-ruffle-coat")!;
+  const products = useCatalog();
+  const live = products.filter((x) => x.live);
+  const p = live.find((x) => x.featured) ?? [...live].sort((a, b) => b.rentalPrice - a.rentalPrice)[0] ?? getProduct("chanel-tweed-ruffle-coat")!;
   const { addToBag, inBag, setBagOpen, notify } = useStore();
   return (
     <section className="py-20 md:py-32" aria-labelledby="pick-title">
@@ -272,11 +317,11 @@ export function Spotlight() {
           <div className="mt-8 border-t border-espresso/10 pt-8">
             <DesignerName slug={p.designer} className="text-[2rem] leading-none" />
             <p className="mt-2 text-lg text-mocha">{p.nameHe}</p>
-            <p className="mt-6 leading-[1.9] text-mocha">{p.storyHe}</p>
+            <p className="mt-6 line-clamp-6 leading-[1.9] text-mocha">{p.storyHe}</p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.9rem] text-taupe">
               <ConditionMark id={p.condition} long />
-              <span>מידה <bdi>{p.size}</bdi></span>
-              <span>שנת <bdi>{p.year}</bdi></span>
+              {p.size && <span>מידה <bdi>{p.size}</bdi></span>}
+              {p.year && <span>שנת <bdi>{p.year}</bdi></span>}
             </div>
             <p className="display mt-8 text-[1.8rem] tabular-nums">{formatPrice(p.rentalPrice)} <span className="text-[1rem] text-taupe">להשכרה</span></p>
             <div className="mt-6 flex gap-3">
@@ -317,7 +362,7 @@ export function Maisons() {
   return (
     <section className="bg-espresso py-20 text-ivory md:py-32" aria-labelledby="maisons-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
-        <Chapter light n="04" en="The Maisons" title={<span id="maisons-title">בתי האופנה</span>}>
+        <Chapter light n="05" en="The Maisons" title={<span id="maisons-title">בתי האופנה</span>}>
           <Link href="/designers" className="link-luxe inline-flex items-center gap-2 text-[0.92rem] text-ivory/85">
             לכל בתי האופנה מא׳ עד ת׳ <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
           </Link>
@@ -384,15 +429,15 @@ export function Maisons() {
 /* ───────── Trust & authenticity ───────── */
 export function Trust() {
   const pillars = [
-    { icon: ShieldCheck, he: "מקורי ונבדק", en: "Authentication", text: "כל פריט עובר בדיקה פיזית של חומרים, תפרים, חותמות ומספרים סידוריים לפני שהוא נכנס לבוטיק." },
+    { icon: ShieldCheck, he: "מקורי ונבדק", en: "Authentication", text: "כל פריט עובר בדיקה פיזית של חומרים, תפרים, חותמות ומספרים סידוריים לפני שהוא עולה להשכרה." },
     { icon: ScanSearch, he: "מה שרואים — זה מה שמקבלים", en: "Real Photos", text: "לצד צילומי הסטודיו, כל פריט מצולם גם כמו שהוא, עם מידות מדויקות — בלי הפתעות ביום האירוע." },
     { icon: PackageCheck, he: "נקי, מגוהץ ומוכן", en: "Ready to Wear", text: "ניקוי מקצועי בין השכרה להשכרה. אוספים ערב לפני האירוע, מחזירים למחרת — בלי לכבס." },
-    { icon: Recycle, he: "השכירי דרכנו", en: "Lend with us", text: "יש לך פריט יוקרה שרוב הזמן תלוי בארון? נצלם, נשכיר ונדאג לו — ואת מקבלת חלק מכל השכרה." },
+    { icon: Sparkles, he: "צנוע ומהודר", en: "Modest by design", text: "כתפיים ומרפקים מכוסים, אורך מתחת לברך, בלי שקיפות ובלי צמוד. כשצריך — נציע שכבה מתאימה מתחת." },
   ];
   return (
     <section id="authenticity" className="bg-cream py-20 md:py-32" aria-labelledby="trust-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
-        <Chapter n="05" en="Our Promise" title={<span id="trust-title">ההבטחה שלנו</span>} />
+        <Chapter n="06" en="Our Promise" title={<span id="trust-title">ההבטחה שלנו</span>} />
         <div className="mt-14 grid gap-px bg-espresso/10 sm:grid-cols-2 lg:grid-cols-4 md:mt-20">
           {pillars.map((p, i) => (
             <Reveal key={p.he} delay={i * 0.08} className="bg-cream p-8 md:p-10">
@@ -403,9 +448,6 @@ export function Trust() {
             </Reveal>
           ))}
         </div>
-        <p className="mt-8 text-center text-[0.8rem] text-taupe">
-          באב-הטיפוס: התיאורים מציגים את השירות המתוכנן. הפריטים באתר הם לדוגמה בלבד ולא עברו אימות.
-        </p>
       </div>
     </section>
   );
@@ -430,7 +472,7 @@ export function ConsignBand() {
             <p className="mt-6 max-w-md leading-[1.9] text-mocha">
               ספרי לנו על הפריט שלך — נצלם אותו בסטודיו, נשכיר אותו לאירועים ונדאג לניקוי ולשמירה. את מקבלת חלק מכל השכרה.
             </p>
-            <Link href="/sell" className="btn-primary mt-10">להשכיר דרכנו</Link>
+            <Link href="/lend" className="btn-primary mt-10">להשכיר דרכנו</Link>
           </Reveal>
         </div>
       </div>

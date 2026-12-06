@@ -5,7 +5,7 @@ import { saveSettingsAction } from "@/app/admin/actions";
 import { Card, Field, inputCls, btnPrimary } from "./ui";
 import { cn } from "@/lib/format";
 
-export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; show_samples: string } }) {
+export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; samples_on: string } }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -26,8 +26,8 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
         </Field>
       </Card>
       <Card>
-        <Field label="פריטים לדוגמה באתר" hint="כשיש מספיק פריטים אמיתיים — מסתירים את הדוגמאות">
-          <select name="show_samples" defaultValue={settings.show_samples} className={inputCls}>
+        <Field label="פריטים לדוגמה באתר" hint="ברירת המחדל: רק הפריטים שלך. הדוגמאות מוצגות אוטומטית רק כשאין אף פריט מפורסם.">
+          <select name="samples_on" defaultValue={settings.samples_on} className={inputCls}>
             <option value="1">להציג גם פריטים לדוגמה</option>
             <option value="0">להציג רק את הפריטים שלי</option>
           </select>

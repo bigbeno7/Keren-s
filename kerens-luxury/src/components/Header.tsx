@@ -4,17 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, Heart, ShoppingBag, User } from "lucide-react";
+import { Search, Heart, CalendarHeart, User } from "lucide-react";
+import { useCatalog } from "./Catalog";
 import { Wordmark } from "./Wordmark";
 import { useStore } from "./Store";
 import { cn } from "@/lib/format";
 import { prototypeNotice, prototypeNoticeShort } from "@/config/brand";
 
 export const navLinks = [
-  { href: "/collection?sort=new", he: "חדש בבוטיק", en: "New In" },
+  { href: "/collection?category=ready-to-wear", he: "שמלות וביגוד", en: "Dresses" },
+  { href: "/collection?sort=new", he: "חדש להשכרה", en: "New In" },
   { href: "/collection?category=bags", he: "תיקים", en: "Handbags" },
-  { href: "/collection?category=ready-to-wear", he: "ביגוד", en: "Ready-to-Wear" },
-  { href: "/collection?category=shoes", he: "נעליים", en: "Shoes" },
+  { href: "/#how", he: "איך זה עובד", en: "How it works" },
   { href: "/collection?category=jewelry", he: "תכשיטים", en: "Jewellery" },
   { href: "/designers", he: "בתי אופנה", en: "Maisons" },
 ];
@@ -32,6 +33,7 @@ export function Header() {
   const pathname = usePathname();
   const { wishlist, bag, setBagOpen, setSearchOpen, menuOpen, setMenuOpen, notify } = useStore();
   const [scrolled, setScrolled] = useState(false);
+  const hasSamples = useCatalog().some((p) => !p.live);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export function Header() {
     <header className="fixed inset-x-0 top-0 z-50">
       {/* Prototype notice — collapses once the visitor starts scrolling */}
       <AnimatePresence initial={false}>
-        {!scrolled && (
+        {!scrolled && hasSamples && (
           <motion.div
             initial={{ height: 0 }}
             animate={{ height: "auto" }}
@@ -138,7 +140,7 @@ export function Header() {
               {count(wishlist.length)}
             </Link>
             <button type="button" className={iconBtn} aria-label={`בקשת השכרה, ${bag.length} פריטים`} onClick={() => setBagOpen(true)}>
-              <ShoppingBag strokeWidth={1.25} className="h-[19px] w-[19px]" />
+              <CalendarHeart strokeWidth={1.25} className="h-[19px] w-[19px]" />
               {count(bag.length)}
             </button>
           </div>

@@ -35,7 +35,7 @@ export function Hero() {
         >
           <Image
             src="/images/hero-atelier.jpg"
-            alt="אישה בסוודר גולף שחור ומעיל שירלינג בגוון שמנת, מול דלתות עץ עתיקות"
+            alt="אישה בלבוש ערב צנוע ומהודר, מול דלתות עץ עתיקות"
             fill
             priority
             sizes="100vw"
@@ -61,9 +61,9 @@ export function Hero() {
         </motion.p>
 
         <h1 className="display text-[3.35rem] leading-[1.02] sm:text-[4.5rem] md:text-[6.2rem] lg:text-[7.6rem]">
-          <Line delay={0.35}>פריטי יוקרה.</Line>
+          <Line delay={0.35}>הלוק של האירוע.</Line>
           <Line delay={0.55}>
-            <span className="italic text-champagne-soft">סיפור</span> חדש.
+            <span className="italic text-champagne-soft">בהשכרה.</span>
           </Line>
         </h1>
 
@@ -74,7 +74,7 @@ export function Hero() {
             transition={{ duration: 1.2, delay: 1.1, ease }}
             className="max-w-[26rem] text-[1.02rem] leading-relaxed text-ivory/85 md:text-[1.08rem]"
           >
-            בוטיק פרטי להשכרת פריטי יוקרה: שמלות ערב, ג׳קטים, תיקים ותכשיטים לאירוע הבא שלך. כל פריט נבחר בידי קרן ומגיע נקי ומוכן.
+            שמלות ערב ופריטי יוקרה מבתי האופנה הגדולים — בהשכרה לערב אחד. צנוע ומהודר, נקי ומגוהץ: אוספים ערב לפני, מחזירים למחרת.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -83,10 +83,10 @@ export function Hero() {
             className="flex gap-3"
           >
             <Link href="/collection" className="btn-primary flex-[1.4] bg-ivory px-4 text-espresso hover:bg-champagne-soft md:flex-none md:px-8">
-              לגלות את הקולקציה
+              לבחור לוק לאירוע
             </Link>
-            <Link href="/sell" className="btn-outline btn-outline-light flex-1 border-ivory/60 px-4 md:flex-none md:px-8">
-              מכרי איתנו
+            <Link href="/#how" className="btn-outline btn-outline-light flex-1 border-ivory/60 px-4 md:flex-none md:px-8">
+              איך זה עובד
             </Link>
           </motion.div>
         </div>

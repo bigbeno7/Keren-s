@@ -34,8 +34,8 @@ export function itemToProduct(it: Item, held: [string, string][] = []): Product 
 }
 
 /**
- * The public catalog: Keren's published pieces first, then (optionally) the
- * sample inventory. Falls back to samples only if the database is unavailable.
+ * The public catalog: Keren's published pieces (plus the sample inventory only if
+ * enabled in Settings, or while nothing is published). Falls back to samples only if the database is unavailable.
  */
 export async function getCatalog(): Promise<Product[]> {
   try {
@@ -50,7 +50,9 @@ export async function getCatalog(): Promise<Product[]> {
     const live = items.map((it) =>
       itemToProduct(it, ranges.filter((r) => r.item_id === it.id).map((r) => [r.pickup_date, r.return_date] as [string, string])),
     );
-    return settings.show_samples === "0" ? live : [...live, ...samples];
+    // Samples only when Keren asks for them, or while nothing real is published yet.
+    if (!live.length) return samples;
+    return settings.samples_on === "1" ? [...live, ...samples] : live;
   } catch (e) {
     console.error("catalog: database unavailable, showing samples", e);
     return samples;

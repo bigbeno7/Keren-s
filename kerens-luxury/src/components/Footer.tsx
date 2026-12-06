@@ -70,11 +70,11 @@ export function Newsletter({ tone = "dark" }: { tone?: "dark" | "light" }) {
 
 const cols = [
   {
-    title: "הבוטיק",
+    title: "להשכרה",
     links: [
-      { he: "חדש בבוטיק", href: "/collection?sort=new" },
+      { he: "שמלות וביגוד", href: "/collection?category=ready-to-wear" },
+      { he: "חדש להשכרה", href: "/collection?sort=new" },
       { he: "תיקים", href: "/collection?category=bags" },
-      { he: "ביגוד", href: "/collection?category=ready-to-wear" },
       { he: "תכשיטים", href: "/collection?category=jewelry" },
       { he: "בתי אופנה", href: "/designers" },
     ],
@@ -82,10 +82,10 @@ const cols = [
   {
     title: "שירות",
     links: [
-      { he: "השכירי דרכנו", href: "/sell" },
-      { he: "תהליך האימות", href: "/#authenticity" },
+      { he: "איך זה עובד", href: "/#how" },
+      { he: "השכירי דרכנו", href: "/lend" },
       { he: "תקנון השכרה", href: "/terms" },
-      { he: "קביעת פגישה בשואורום", href: "#demo" },
+      { he: "קביעת מדידה בשואורום", href: `https://wa.me/${brand.whatsappIntl}?text=${encodeURIComponent("היי קרן, אשמח לקבוע מדידה בשואורום")}` },
     ],
   },
   {
@@ -108,7 +108,7 @@ export function Footer() {
           <div className="lg:col-span-5">
             <p className="eyebrow text-champagne">The Letter</p>
             <h2 className="display mt-4 text-[2.2rem] md:text-[2.8rem]">מכתב חודשי מקרן</h2>
-            <p className="mt-3 max-w-md text-ivory/65">הצצה ראשונה לפריטים לפני שהם עולים לאתר, סיפורים מאחורי בתי האופנה, והזמנות לערבי שואורום פרטיים.</p>
+            <p className="mt-3 max-w-md text-ivory/65">הצצה ראשונה לשמלות חדשות לפני שהן עולות לאתר, רעיונות ללוקים לאירועים, והזמנות לערבי מדידה בשואורום.</p>
             <div id="letter" className="mt-8 max-w-md scroll-mt-32"><Newsletter /></div>
           </div>
           <nav aria-label="קישורי תחתית" className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-6 lg:col-start-7">
@@ -118,7 +118,9 @@ export function Footer() {
                 <ul className="mt-5 space-y-3 text-[0.95rem]">
                   {c.links.map((l) => (
                     <li key={l.he}>
-                      {l.href === "#demo" ? (
+                      {l.href.startsWith("https://") ? (
+                        <a href={l.href} target="_blank" rel="noopener noreferrer" className="link-luxe text-ivory/85 hover:text-ivory">{l.he}</a>
+                      ) : l.href === "#demo" ? (
                         <button type="button" className="link-luxe text-ivory/85 hover:text-ivory" onClick={() => notify(`${l.he} — בקרוב`, "העמוד הזה ייכתב בשלב הבא של הפרויקט.")}>
                           {l.he}
                         </button>
@@ -145,7 +147,7 @@ export function Footer() {
 
       <div className="border-t border-ivory/10">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-6 py-6 text-[0.75rem] text-ivory/45 md:flex-row md:items-center md:justify-between md:px-12">
-          <p>© 2026 <bdi>{brand.name}</bdi> · אב-טיפוס עיצובי. כל הפריטים לדוגמה בלבד.</p>
+          <p>© 2026 <bdi>{brand.name}</bdi> · {brand.descriptorHe}</p>
           <p>
             צילום: <bdi dir="ltr">Unsplash</bdi> (רישיון <bdi dir="ltr">Unsplash</bdi>) · שמות בתי האופנה מוזכרים לצורכי המחשה בלבד ואינם מעידים על שיתוף פעולה.
           </p>

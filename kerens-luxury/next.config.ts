@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   },
   // Allow opening the dev server from a phone on the same Wi‑Fi network.
   allowedDevOrigins: ["*.local", "192.168.*.*", "10.*.*.*"],
+  async redirects() {
+    return [{ source: "/sell", destination: "/lend", permanent: true }];
+  },
   experimental: {
     // Phone photos are resized in the browser, but leave headroom for several at once.
     serverActions: { bodySizeLimit: "12mb" },

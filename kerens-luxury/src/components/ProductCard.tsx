@@ -33,7 +33,7 @@ export function ProductCard({ p, priority = false, sizes, className }: { p: Prod
           />
           {isNew && (
             <span className="absolute top-3 right-3 bg-ivory/85 px-2.5 py-1 text-[0.68rem] tracking-[0.08em] backdrop-blur-sm">
-              חדש בבוטיק
+              חדש להשכרה
             </span>
           )}
         </div>

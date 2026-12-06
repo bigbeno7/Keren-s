@@ -20,7 +20,7 @@ const priceBuckets = [
 ];
 
 const sorts = [
-  { id: "curated", he: "בחירת האוצרת" },
+  { id: "curated", he: "הבחירה של קרן" },
   { id: "new", he: "החדשים ביותר" },
   { id: "price-asc", he: "מחיר: מהנמוך לגבוה" },
   { id: "price-desc", he: "מחיר: מהגבוה לנמוך" },
@@ -92,7 +92,7 @@ export function CollectionView() {
 
   const activeCount = designerSel.length + conditionSel.length + priceSel.length;
   const cat = category ? getCategory(category) : null;
-  const title = q ? <>תוצאות עבור <bdi>„{q}”</bdi></> : cat ? cat.he : sort === "new" ? "חדש בבוטיק" : "הקולקציה";
+  const title = q ? <>תוצאות עבור <bdi>„{q}”</bdi></> : cat ? cat.he : sort === "new" ? "חדש להשכרה" : "להשכרה לאירוע";
   const enTitle = q ? "Search" : cat ? cat.en : sort === "new" ? "New Arrivals" : "The Collection";
 
   const Filters = (
@@ -144,8 +144,7 @@ export function CollectionView() {
           {title}
         </motion.h1>
         <p className="mt-3 max-w-xl text-mocha">
-          {cat ? cat.descriptionHe : "פריטים יחידים במינם מבתי האופנה הגדולים, נבחרו אחד־אחד."}
-          <span className="text-taupe"> · מלאי לדוגמה</span>
+          {cat ? cat.descriptionHe : "שמלות ערב ופריטי יוקרה מבתי האופנה הגדולים, להשכרה לערב אחד. בוחרים תאריך, בודקים זמינות ומשריינים."}
         </p>
       </header>
 
@@ -274,7 +273,7 @@ export function CollectionView() {
             {results.length === 0 ? (
               <div className="flex flex-col items-center py-24 text-center">
                 <p className="display text-3xl">לא נמצאו פריטים</p>
-                <p className="mt-3 max-w-sm text-mocha">אולי כדאי להרחיב את הסינון? פריטים חדשים מגיעים לבוטיק בכל שבוע.</p>
+                <p className="mt-3 max-w-sm text-mocha">אולי כדאי להרחיב את הסינון? פריטים חדשים מצטרפים להשכרה בכל שבוע.</p>
                 <button type="button" onClick={clearAll} className="btn-outline mt-8">ניקוי הסינון</button>
               </div>
             ) : (

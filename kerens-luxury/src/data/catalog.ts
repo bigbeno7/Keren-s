@@ -2,38 +2,38 @@ import type { Category, Condition, ConditionId, CategoryId, Designer } from "./t
 
 export const categories: Category[] = [
   {
+    id: "ready-to-wear",
+    he: "שמלות וביגוד",
+    en: "Dresses & Ready-to-Wear",
+    descriptionHe: "שמלות ערב, ז׳קטים ומעילים לאירוע — צנועים ומהודרים",
+    image: "/images/rtw-trench.jpg",
+  },
+  {
     id: "bags",
     he: "תיקים",
     en: "Handbags",
-    descriptionHe: "האייקונים של בתי האופנה, נבחרו אחד־אחד",
+    descriptionHe: "התיק שמשלים את הלוק — לערב אחד",
     image: "/images/bag-croc.jpg",
-  },
-  {
-    id: "ready-to-wear",
-    he: "ביגוד",
-    en: "Ready-to-Wear",
-    descriptionHe: "מעילים, שמלות ותפירה שלא יוצאים מהאופנה",
-    image: "/images/rtw-trench.jpg",
   },
   {
     id: "shoes",
     he: "נעליים",
     en: "Shoes",
-    descriptionHe: "עקבים, נעלי ערב וקלאסיקות יומיומיות",
+    descriptionHe: "נעלי ערב ועקבים שמתאימים לשמלה",
     image: "/images/shoe-suede.jpg",
   },
   {
     id: "jewelry",
     he: "תכשיטים",
     en: "Fine Jewellery",
-    descriptionHe: "פנינים, זהב ותכשיטים עם היסטוריה",
+    descriptionHe: "פנינים, זהב ויהלומים לרגע הגדול",
     image: "/images/jw-earrings.jpg",
   },
   {
     id: "accessories",
     he: "אקססוריז",
     en: "Accessories",
-    descriptionHe: "שעונים, משקפי שמש והפרטים הקטנים שמשלימים",
+    descriptionHe: "הפרטים הקטנים שמשלימים את הלוק",
     image: "/images/acc-sunglasses.jpg",
   },
 ];

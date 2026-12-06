@@ -149,7 +149,7 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
     if (v === null) continue;
     let s = str(v, 1000);
     if (k === "payment_link" && s && !/^https:\/\//.test(s)) return { ok: false, error: "קישור התשלום צריך להתחיל ב-https://" };
-    if (k === "show_samples") s = s === "1" ? "1" : "0";
+    if (k === "samples_on") s = s === "1" ? "1" : "0";
     await setSetting(k as SettingKey, s);
   }
   revalidatePath("/", "layout");

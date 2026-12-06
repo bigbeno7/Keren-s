@@ -238,11 +238,11 @@ export async function dashboard(today: string, tomorrow: string) {
 }
 
 /* ───────────── Settings ───────────── */
-export const SETTING_KEYS = ["payment_link", "payment_note", "show_samples"] as const;
+export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export async function getSettings(): Promise<Record<SettingKey, string>> {
   const rows = await all<{ key: string; value: string }>("SELECT * FROM settings");
-  const out = { payment_link: "", payment_note: "", show_samples: "1" } as Record<SettingKey, string>;
+  const out = { payment_link: "", payment_note: "", samples_on: "0" } as Record<SettingKey, string>;
   for (const r of rows) if ((SETTING_KEYS as readonly string[]).includes(r.key)) out[r.key as SettingKey] = r.value;
   return out;
 }

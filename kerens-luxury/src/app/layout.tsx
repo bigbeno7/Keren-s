@@ -10,7 +10,7 @@ const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500"
 export const metadata: Metadata = {
   metadataBase: new URL(brand.siteUrl),
   title: { default: `${brand.nameAscii} — ${brand.taglineHe}`, template: `%s · ${brand.nameAscii}` },
-  description: "בוטיק ישראלי להשכרת פריטי יוקרה: שמלות ערב, ג׳קטים, תיקים ותכשיטים של בתי האופנה הגדולים, לכל אירוע. אב-טיפוס עיצובי.",
+  description: "השכרת שמלות ערב ופריטי יוקרה לאירועים, מבתי האופנה הגדולים. לבוש צנוע ומהודר, נקי ומוכן — איסוף ערב לפני, החזרה למחרת.",
   robots: { index: false, follow: false },
 };
 

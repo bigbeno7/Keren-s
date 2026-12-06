@@ -19,12 +19,13 @@ export function DesignersView() {
     () =>
       designers
         .map((d) => ({ ...d, items: products.filter((p) => p.designer === d.slug) }))
+        .filter((d) => d.items.length > 0)
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [],
+    [products],
   );
   const filtered = withCounts.filter((d) => d.name.toLowerCase().includes(q.trim().toLowerCase()));
   const letters = Array.from(new Set(filtered.map((d) => d.name[0].toUpperCase())));
-  const featured = withCounts.filter((d) => ["chanel", "the-row", "bottega-veneta"].includes(d.slug));
+  const featured = [...withCounts].sort((a, b) => b.items.length - a.items.length).slice(0, 3);
 
   return (
     <div className="pt-[calc(64px+34px)] md:pt-[calc(76px+34px)]">
@@ -33,7 +34,7 @@ export function DesignersView() {
         <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease }} className="display mt-3 text-[2.9rem] md:text-[5rem]">
           בתי האופנה
         </motion.h1>
-        <p className="mt-3 max-w-xl text-mocha">מהבתים ההיסטוריים של פריז ועד הקולות השקטים של ניו יורק — כל המעצבים שתמצאי אצלנו.</p>
+        <p className="mt-3 max-w-xl text-mocha">מהבתים ההיסטוריים של פריז ועד הקולות השקטים של ניו יורק — כל בתי האופנה שאפשר להשכיר אצלנו.</p>
       </header>
 
       {/* Featured maisons */}
