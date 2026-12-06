@@ -16,7 +16,7 @@ const KEEP =
 
 const PROMPTS = {
   ai_studio: `Turn this snapshot into a professional luxury e-commerce studio photograph of the same garment. Remove every person, hand, arm and body part, the hanger hook held by hand, and the whole background. Show the garment front-facing on an invisible ghost mannequin, centred, filling most of a 4:5 portrait frame, on a seamless warm ivory (#F4EEE5) studio backdrop with soft, even, diffused lighting and a subtle natural shadow beneath. ${KEEP}`,
-  ai_model: `Create an elegant, editorial luxury fashion photograph of a woman wearing this exact garment, full length, standing naturally, on a seamless warm ivory (#F4EEE5) studio backdrop with soft diffused lighting, 4:5 portrait frame. The styling must be modest: shoulders, upper arms and elbows covered, hemline well below the knee, nothing sheer and nothing tight. If the garment itself has shorter sleeves or a shorter hem, layer it over a plain fitted ivory long-sleeve high-neck top and a plain straight ankle-length skirt in a matching neutral tone, keeping the garment itself unchanged. Natural, refined look, minimal jewellery. ${KEEP}`,
+  ai_model: `Create an elegant, editorial luxury fashion photograph of a woman wearing this exact garment, full length, standing naturally, on a seamless warm ivory (#F4EEE5) studio backdrop with soft diffused lighting, 4:5 portrait frame. The styling must be modest: shoulders, upper arms and elbows covered, hemline well below the knee, no sheer fabric on the body and nothing tight. Sheer or opaque tights/stockings on the legs are allowed and welcome when requested. If the garment itself has shorter sleeves or a shorter hem, layer it over a plain fitted ivory long-sleeve high-neck top and a plain straight ankle-length skirt in a matching neutral tone, keeping the garment itself unchanged. Natural, refined look, minimal jewellery. ${KEEP}`,
 } as const;
 export type AIMode = keyof typeof PROMPTS;
 
@@ -54,7 +54,7 @@ export function buildPrompt(mode: AIMode, notes = "") {
   return `${PROMPTS[mode]}
 
 Styling direction from the boutique owner (may be written in Hebrew — follow it for pose, setting, accessories, shoes, bag, what to pair the garment with, hair or head covering, mood and framing): "${n}".
-These directions never override the two fixed rules above: the garment itself stays exactly as photographed, and the styling stays modest.`;
+These directions never override the two fixed rules above: the garment itself stays exactly as photographed, and the styling stays modest (sheer tights are fine).`;
 }
 
 export async function aiStudioBytes(path: string, mode: AIMode, notes = "") {
