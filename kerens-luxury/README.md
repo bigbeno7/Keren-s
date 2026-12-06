@@ -140,3 +140,8 @@ are signed with a random key stored in D1. Locally, put `ADMIN_PASSWORD` in
   what to pair the piece with, head covering, pose, mood. The recording is
   transcribed (`gpt-4o-transcribe`, Hebrew) and added to the AI prompt; it never
   overrides "garment unchanged" and "modest styling".
+- **Automatic description** — "כתיבת תיאור אוטומטי" in the item form sends up to
+  3 thumbnails + the filled fields (and anything typed in the description box, as
+  Keren's verified notes) to the OpenAI Responses API (`src/server/describe.ts`,
+  tries `gpt-6.2-sol` → `gpt-5.6-sol` → `gpt-4.1`). It returns Hebrew copy in a quiet-luxury
+  editorial voice, fills an empty title/colour, and never invents collection, year or fabric.

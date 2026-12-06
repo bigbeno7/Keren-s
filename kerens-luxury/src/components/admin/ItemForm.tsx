@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles } from "lucide-react";
+import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2 } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
 import { saveItemAction } from "@/app/admin/actions";
@@ -19,6 +19,40 @@ export function ItemForm({ item }: { item?: Item }) {
   const [error, setError] = useState<string | null>(null);
   const [studio, setStudio] = useState<string | null>(null);
   const [styleNotes, setStyleNotes] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const [writing, setWriting] = useState(false);
+  const [prevDesc, setPrevDesc] = useState<string | null>(null);
+  const [descError, setDescError] = useState<string | null>(null);
+
+  /** AI copy: reads the form, sends photos + fields; whatever is in the description box counts as Keren's notes. */
+  async function writeDescription() {
+    const f = form.current;
+    if (!f) return;
+    const val = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "").trim();
+    const desc = f.elements.namedItem("description") as HTMLTextAreaElement;
+    setDescError(null);
+    setWriting(true);
+    try {
+      const cat = categories.find((c) => c.id === val("category"));
+      const r = await fetch("/admin/api/describe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ images, title: val("title"), designer: val("designer"), category: cat?.he ?? "", size: val("size"), color: val("color"), notes: desc.value }),
+      });
+      const j = (await r.json().catch(() => null)) as { description?: string; title?: string; color?: string; error?: string } | null;
+      if (!r.ok || !j?.description) throw new Error(j?.error ?? `השרת לא הגיב כמו שצריך (קוד ${r.status})`);
+      setPrevDesc(desc.value);
+      desc.value = j.description;
+      const t = f.elements.namedItem("title") as HTMLInputElement;
+      if (!t.value.trim() && j.title) t.value = j.title;
+      const c = f.elements.namedItem("color") as HTMLInputElement;
+      if (!c.value.trim() && j.color) c.value = j.color;
+    } catch (e) {
+      setDescError(e instanceof Error ? e.message : "כתיבת התיאור לא הצליחה");
+    } finally {
+      setWriting(false);
+    }
+  }
   const [saving, startSave] = useTransition();
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
@@ -55,7 +89,7 @@ export function ItemForm({ item }: { item?: Item }) {
   }
 
   return (
-    <form action={submit} className="space-y-5">
+    <form ref={form} action={submit} className="space-y-5">
       <Card>
         <p className="mb-3 text-[0.82rem] text-mocha">תמונות · הראשונה היא התמונה הראשית באתר</p>
         <div className="grid grid-cols-3 gap-2">
@@ -134,9 +168,21 @@ export function ItemForm({ item }: { item?: Item }) {
             {conditions.map((c) => <option key={c.id} value={c.id}>{c.he}</option>)}
           </select>
         </Field>
-        <Field label="תיאור לאתר">
-          <textarea name="description" defaultValue={item?.description} rows={4} placeholder="בד, גזרה, למה היא מיוחדת, לאיזה אירוע מתאימה…" className={cn(inputCls, "h-auto py-3 leading-relaxed")} />
+        <Field label="תיאור לאתר" hint="אפשר לכתוב כמה מילים או פרטים מהתווית, ולבקש מה-AI לנסח מהם תיאור מלא.">
+          <textarea name="description" defaultValue={item?.description} rows={6} disabled={writing} placeholder="בד, גזרה, למה היא מיוחדת, לאיזה אירוע מתאימה…" className={cn(inputCls, "h-auto py-3 leading-relaxed")} />
         </Field>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={writeDescription} disabled={writing || !images.length || uploading > 0} className={cn(btnGhost, "flex-1 border-champagne/60")}>
+            {writing ? <><Loader2 className="h-4 w-4 animate-spin" /> כותבת תיאור…</> : <><Sparkles strokeWidth={1.4} className="h-4 w-4 text-champagne" /> כתיבת תיאור אוטומטי</>}
+          </button>
+          {prevDesc !== null && !writing && (
+            <button type="button" onClick={() => { const d = form.current?.elements.namedItem("description") as HTMLTextAreaElement; d.value = prevDesc; setPrevDesc(null); }} className="inline-flex items-center gap-1 text-[0.82rem] text-taupe">
+              <Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול
+            </button>
+          )}
+        </div>
+        {!images.length && <p className="text-[0.75rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
+        {descError && <p role="alert" className="text-[0.85rem] text-[#7a3a24]">{descError}</p>}
       </Card>
 
       <Card>
