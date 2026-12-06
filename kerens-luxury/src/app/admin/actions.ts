@@ -30,7 +30,9 @@ export async function logoutAction() {
 /* ───────────── Items ───────────── */
 export async function saveItemAction(id: string | null, fd: FormData): Promise<Result<string>> {
   await requireAdmin();
-  const images = (() => { try { return (JSON.parse(str(fd.get("images"), 20000)) as string[]).filter((s) => /^\/media\/p\/[a-z0-9]+$/.test(s)); } catch { return []; } })();
+  const paths = (k: string) => { try { return (JSON.parse(str(fd.get(k), 20000)) as string[]).filter((s) => /^\/media\/p\/[a-z0-9]+$/.test(s)); } catch { return []; } };
+  const images = paths("images");
+  const info_images = paths("info_images").slice(0, 12);
   const v: ItemInput = {
     title: str(fd.get("title"), 200),
     designer: str(fd.get("designer"), 100),
@@ -42,6 +44,7 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
     condition: str(fd.get("condition"), 40),
     description: str(fd.get("description"), 3000),
     images,
+    info_images,
     status: (["draft", "published", "archived"].includes(str(fd.get("status"))) ? str(fd.get("status")) : "draft") as ItemInput["status"],
   };
   if (!v.title) return { ok: false, error: "חסר שם לפריט" };
@@ -50,7 +53,8 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
   // Remove photos that were taken off the item.
   if (id) {
     const before = await getItem(id);
-    const removed = (before?.images ?? []).filter((p) => !v.images.includes(p));
+    const kept = [...v.images, ...v.info_images];
+    const removed = [...(before?.images ?? []), ...(before?.info_images ?? [])].filter((p) => !kept.includes(p));
     await Promise.all(removed.map(deletePhoto));
   }
   const nid = await saveItem(id, v);

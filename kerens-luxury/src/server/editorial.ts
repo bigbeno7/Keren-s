@@ -1,7 +1,7 @@
 import "server-only";
 import { getPhoto } from "./media";
 import { openaiKey, StudioError, MODEST } from "./studio";
-import { TEXT_MODELS, outputText } from "./describe";
+import { TEXT_MODELS, outputText, dataUrls } from "./describe";
 
 /**
  * "Fashion editorial" art direction for the on-model shot: a text model studies the
@@ -47,17 +47,19 @@ const SCHEMA = {
 
 export interface Editorial { style: string; inspiration: string; styling: string; message: string }
 
-export async function artDirection(path: string, notes: string, facts = ""): Promise<{ prompt: string; note: Editorial }> {
+export async function artDirection(path: string, notes: string, facts = "", infoPaths: string[] = []): Promise<{ prompt: string; note: Editorial }> {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const k = path.replace(/^\/media\//, "");
   const got = (await getPhoto(`${k}-t`)) ?? (await getPhoto(k));
   if (!got?.value) throw new StudioError("התמונה לא נמצאה");
   const image = `data:${got.metadata?.type ?? "image/jpeg"};base64,${Buffer.from(got.value).toString("base64")}`;
+  const info = await dataUrls(infoPaths.slice(0, 3), true);
   const n = notes.replace(/\s+/g, " ").trim().slice(0, 1500);
   const text = [
     "Design the fashion editorial image for this garment.",
     facts && `Verified details from the boutique: ${facts}`,
+    info.length ? `The first image is the garment. The next ${info.length} are reference photos (labels, care tags, close-ups) — use them only to read facts (house, fabric, details); they are not to be reproduced.` : "",
     n ? `The owner's styling directions: "${n}"` : "No styling directions from the owner — make every choice yourself.",
   ].filter(Boolean).join("\n");
 
@@ -69,7 +71,7 @@ export async function artDirection(path: string, notes: string, facts = ""): Pro
       body: JSON.stringify({
         model,
         instructions: DIRECTOR,
-        input: [{ role: "user", content: [{ type: "input_text", text }, { type: "input_image", image_url: image }] }],
+        input: [{ role: "user", content: [{ type: "input_text", text }, { type: "input_image", image_url: image }, ...info.map((u) => ({ type: "input_image", image_url: u }))] }],
         text: { format: { type: "json_schema", name: "editorial", strict: true, schema: SCHEMA } },
       }),
     });

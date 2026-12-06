@@ -12,21 +12,39 @@ const VOICE = `את עורכת אופנה בכירה (ברוח Vogue Paris), ה�
 חוקים:
 - אל תמציאי עובדות. קולקציה, שנה, שם דגם, מעצב אמנותי או הרכב בד — רק אם הם מופיעים בפרטים שקיבלת. אם משהו נראה בתמונה אבל לא מאומת, נסחי בזהירות ("נראה", "בתחושה של").
 - אל תזכירי מחירים, מצב הפריט או מבצעים.
-- אל תתארי את הדוגמנית או את הרקע — רק את הבגד.`;
+- אל תתארי את הדוגמנית או את הרקע — רק את הבגד.
+- ייתכן שתקבלי גם "תמונות מידע": תוויות, תווית הרכב בד וכביסה, מידה, קבלה או צילומי פרטים מקרוב. הן לא מתפרסמות — הן מקור לעובדות. קראי מהן בדיוק מה שכתוב (בית האופנה, מידה, הרכב בד, ארץ ייצור), ושלבי בתיאור רק מה שבאמת רלוונטי ללקוחה. אל תעתיקי קודים פנימיים, מספרים סידוריים או פרטי יבואן.`;
+
+/** Photo paths → data URLs. `full`: the 1600px original (labels need to be legible), else the thumbnail. */
+export async function dataUrls(paths: string[], full = false) {
+  return (
+    await Promise.all(
+      paths.map(async (p) => {
+        const k = p.replace(/^\/media\//, "");
+        const got = full ? (await getPhoto(k)) ?? (await getPhoto(`${k}-t`)) : (await getPhoto(`${k}-t`)) ?? (await getPhoto(k));
+        return got?.value ? `data:${got.metadata?.type ?? "image/jpeg"};base64,${Buffer.from(got.value).toString("base64")}` : null;
+      }),
+    )
+  ).filter(Boolean) as string[];
+}
 
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["description", "title", "color"],
+  required: ["description", "title", "color", "designer", "size"],
   properties: {
     description: { type: "string", description: "תיאור לאתר: פסקה אחת של 60–110 מילים, ואחריה שורה שמתחילה ב'לשלב עם:' עם 2–3 הצעות סטיילינג בלי חגורה." },
     title: { type: "string", description: "שם קצר ומדויק לפריט בעברית (3–6 מילים), למשל 'שמלת טוויד משובצת עם שרוול קצר'." },
     color: { type: "string", description: "צבע או צבעוניות בכמה מילים בעברית." },
+    designer: { type: "string", description: "בית האופנה כפי שכתוב בתווית (למשל Dior), או מחרוזת ריקה אם לא נראה בבירור." },
+    size: { type: "string", description: "המידה כפי שכתובה בתווית (למשל FR 38), או מחרוזת ריקה אם לא נראית." },
   },
 } as const;
 
 export interface DescribeInput {
   images: string[];
+  /** Reference photos: labels, tags, close-ups */
+  info: string[];
   title: string;
   designer: string;
   category: string;
@@ -45,16 +63,9 @@ export function outputText(r: unknown): string {
 export async function describeItem(v: DescribeInput) {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי לכתוב תיאור אוטומטי צריך להוסיף מפתח OpenAI בהגדרות.");
-  const photos = (
-    await Promise.all(
-      v.images.slice(0, 3).map(async (p) => {
-        const k = p.replace(/^\/media\//, "");
-        const got = (await getPhoto(`${k}-t`)) ?? (await getPhoto(k));
-        return got?.value ? `data:${got.metadata?.type ?? "image/jpeg"};base64,${Buffer.from(got.value).toString("base64")}` : null;
-      }),
-    )
-  ).filter(Boolean) as string[];
-  if (!photos.length) throw new StudioError("כדי לכתוב תיאור צריך לפחות תמונה אחת.");
+  const photos = await dataUrls(v.images.slice(0, 3));
+  const info = await dataUrls(v.info.slice(0, 5), true);
+  if (!photos.length && !info.length) throw new StudioError("כדי לכתוב תיאור צריך לפחות תמונה אחת.");
 
   const facts = [
     v.designer && `מותג: ${v.designer}`,
@@ -71,8 +82,9 @@ export async function describeItem(v: DescribeInput) {
     input: [{
       role: "user",
       content: [
-        { type: "input_text", text: `כתבי תיאור לפריט שבתמונות.\n${facts || "אין פרטים נוספים."}` },
+        { type: "input_text", text: `כתבי תיאור לפריט שבתמונות.\n${facts || "אין פרטים נוספים."}${info.length ? `\n\n${photos.length} התמונות הראשונות הן הפריט. ${info.length} התמונות שאחריהן הן תמונות מידע (תוויות ופרטים) — לקריאת עובדות בלבד.` : ""}` },
         ...photos.map((url) => ({ type: "input_image", image_url: url })),
+        ...info.map((url) => ({ type: "input_image", image_url: url, detail: "high" })),
       ],
     }],
     text: { format: { type: "json_schema", name: "item_copy", strict: true, schema: SCHEMA } },
@@ -88,8 +100,8 @@ export async function describeItem(v: DescribeInput) {
     const json = (await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
     if (res.ok) {
       try {
-        const out = JSON.parse(outputText(json)) as { description: string; title: string; color: string };
-        return { description: out.description.trim(), title: out.title.trim(), color: out.color.trim() };
+        const out = JSON.parse(outputText(json)) as { description: string; title: string; color: string; designer: string; size: string };
+        return { description: out.description.trim(), title: out.title.trim(), color: out.color.trim(), designer: out.designer.trim(), size: out.size.trim() };
       } catch {
         throw new StudioError("התקבלה תשובה לא תקינה. נסי שוב.");
       }

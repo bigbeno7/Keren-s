@@ -72,12 +72,19 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS posts_item ON posts(item_id)`,
 ];
 
+/** Columns added after launch (ALTER fails harmlessly when the column already exists). */
+const COLUMNS = [
+  `ALTER TABLE items ADD COLUMN info_images TEXT NOT NULL DEFAULT '[]'`,
+];
+
 let ready: Promise<void> | null = null;
 
 export async function db(): Promise<D1Database> {
   const env = await getEnv();
   if (!ready) {
-    ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).then(() => undefined);
+    ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)))
+      .then(() => Promise.all(COLUMNS.map((c) => env.DB.prepare(c).run().catch(() => null)))) // "duplicate column" once added
+      .then(() => undefined);
     ready.catch(() => { ready = null; });
   }
   await ready;

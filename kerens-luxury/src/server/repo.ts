@@ -15,11 +15,13 @@ export interface Item {
   condition: string;
   description: string;
   images: string[];
+  /** Reference photos (labels, care tags, close-ups) — read by the AI, never shown on the site */
+  info_images: string[];
   status: ItemStatus;
   created_at: string;
   updated_at: string;
 }
-type ItemRow = Omit<Item, "images"> & { images: string };
+type ItemRow = Omit<Item, "images" | "info_images"> & { images: string; info_images?: string };
 
 export interface Customer {
   id: string;
@@ -55,7 +57,7 @@ export interface RentalFull extends Rental {
   lines: (RentalLine & { item: Item | null })[];
 }
 
-const toItem = (r: ItemRow): Item => ({ ...r, images: safeJSON(r.images) });
+const toItem = (r: ItemRow): Item => ({ ...r, images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]") });
 function safeJSON(s: string): string[] {
   try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; }
 }
@@ -79,16 +81,16 @@ export async function saveItem(id: string | null, v: ItemInput) {
   const t = now();
   if (id) {
     await run(
-      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, status=?, updated_at=? WHERE id=?`,
-      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), v.status, t, id,
+      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, info_images=?, status=?, updated_at=? WHERE id=?`,
+      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.status, t, id,
     );
     return id;
   }
   const nid = newId(8);
   await run(
-    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, status, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), v.status, t, t,
+    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, info_images, status, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.status, t, t,
   );
   return nid;
 }

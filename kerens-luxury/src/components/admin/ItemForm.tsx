@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2 } from "lucide-react";
+import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
 import { saveItemAction } from "@/app/admin/actions";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/format";
 export function ItemForm({ item }: { item?: Item }) {
   const router = useRouter();
   const [images, setImages] = useState<string[]>(item?.images ?? []);
+  const [info, setInfo] = useState<string[]>(item?.info_images ?? []);
+  const [infoUploading, setInfoUploading] = useState(0);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [studio, setStudio] = useState<string | null>(null);
@@ -37,9 +39,9 @@ export function ItemForm({ item }: { item?: Item }) {
       const r = await fetch("/admin/api/describe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images, title: val("title"), designer: val("designer"), category: cat?.he ?? "", size: val("size"), color: val("color"), notes: desc.value }),
+        body: JSON.stringify({ images, info, title: val("title"), designer: val("designer"), category: cat?.he ?? "", size: val("size"), color: val("color"), notes: desc.value }),
       });
-      const j = (await r.json().catch(() => null)) as { description?: string; title?: string; color?: string; error?: string } | null;
+      const j = (await r.json().catch(() => null)) as { description?: string; title?: string; color?: string; designer?: string; size?: string; error?: string } | null;
       if (!r.ok || !j?.description) throw new Error(j?.error ?? `השרת לא הגיב כמו שצריך (קוד ${r.status})`);
       setPrevDesc(desc.value);
       desc.value = j.description;
@@ -47,6 +49,10 @@ export function ItemForm({ item }: { item?: Item }) {
       if (!t.value.trim() && j.title) t.value = j.title;
       const c = f.elements.namedItem("color") as HTMLInputElement;
       if (!c.value.trim() && j.color) c.value = j.color;
+      for (const k of ["designer", "size"] as const) {
+        const el = f.elements.namedItem(k) as HTMLInputElement | null;
+        if (el && !el.value.trim() && j[k]) el.value = j[k]!;
+      }
     } catch (e) {
       setDescError(e instanceof Error ? e.message : "כתיבת התיאור לא הצליחה");
     } finally {
@@ -56,27 +62,33 @@ export function ItemForm({ item }: { item?: Item }) {
   const [saving, startSave] = useTransition();
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
+  const infoCamera = useRef<HTMLInputElement>(null);
+  const infoGallery = useRef<HTMLInputElement>(null);
 
-  async function addFiles(files: FileList | null) {
+  async function addFiles(files: FileList | null, kind: "site" | "info" = "site") {
     if (!files?.length) return;
     setError(null);
     const list = Array.from(files).slice(0, 12);
-    setUploading((n) => n + list.length);
+    const count = kind === "site" ? setUploading : setInfoUploading;
+    const add = kind === "site" ? setImages : setInfo;
+    count((n) => n + list.length);
     for (const f of list) {
       try {
-        const [full, thumb] = await Promise.all([resizeImage(f, 1600), resizeImage(f, 640, 0.8)]);
+        // Info photos are mostly labels: keep them sharper so the text stays legible.
+        const [full, thumb] = await Promise.all([resizeImage(f, kind === "info" ? 2000 : 1600, kind === "info" ? 0.92 : undefined), resizeImage(f, 640, 0.8)]);
         const path = await uploadPhoto(full, thumb);
-        setImages((im) => [...im, path]);
+        add((im) => [...im, path]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "שגיאה בהעלאת התמונה");
       } finally {
-        setUploading((n) => n - 1);
+        count((n) => n - 1);
       }
     }
   }
 
   function submit(fd: FormData) {
     fd.set("images", JSON.stringify(images));
+    fd.set("info_images", JSON.stringify(info));
     setError(null);
     startSave(async () => {
       let r;
@@ -136,6 +148,44 @@ export function ItemForm({ item }: { item?: Item }) {
         <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
       </Card>
 
+      <Card>
+        <div className="mb-3 flex items-start gap-2">
+          <FileSearch strokeWidth={1.4} className="mt-0.5 h-5 w-5 shrink-0 text-champagne" />
+          <div>
+            <p className="text-[0.95rem] text-espresso">תמונות מידע · לא מוצגות באתר</p>
+            <p className="mt-0.5 text-[0.78rem] leading-relaxed text-taupe">תווית המותג, תווית מידה והרכב בד, פרטים מקרוב, קבלה. ה-AI קורא מהן פרטים לתיאור ולצילום על הדוגמנית.</p>
+          </div>
+        </div>
+        {(info.length > 0 || infoUploading > 0) && (
+          <div className="mb-3 grid grid-cols-4 gap-2">
+            {info.map((src) => (
+              <div key={src} className="relative aspect-square overflow-hidden rounded-lg bg-cream">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`${src}?w=640`} alt="" className="h-full w-full object-cover" />
+                <button type="button" aria-label="מחיקת תמונת מידע" onClick={() => setInfo((im) => im.filter((x) => x !== src))} className="absolute bottom-1 left-1 grid h-7 w-7 place-items-center rounded-full bg-white/90">
+                  <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            {Array.from({ length: infoUploading }, (_, i) => (
+              <div key={`iu${i}`} className="grid aspect-square place-items-center rounded-lg bg-cream">
+                <Loader2 className="h-5 w-5 animate-spin text-taupe" />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => infoCamera.current?.click()} disabled={info.length >= 12} className={btnGhost}>
+            <Camera strokeWidth={1.4} className="h-5 w-5" /> צילום תווית
+          </button>
+          <button type="button" onClick={() => infoGallery.current?.click()} disabled={info.length >= 12} className={btnGhost}>
+            <ImagePlus strokeWidth={1.4} className="h-5 w-5" /> מהגלריה
+          </button>
+        </div>
+        <input ref={infoCamera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { addFiles(e.target.files, "info"); e.target.value = ""; }} />
+        <input ref={infoGallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files, "info"); e.target.value = ""; }} />
+      </Card>
+
       <Card className="space-y-4">
         <Field label="שם הפריט *">
           <input name="title" defaultValue={item?.title} required placeholder="למשל: שמלת ערב סאטן עם שרוול ארוך" className={inputCls} />
@@ -172,7 +222,7 @@ export function ItemForm({ item }: { item?: Item }) {
           <textarea name="description" defaultValue={item?.description} rows={6} disabled={writing} placeholder="בד, גזרה, למה היא מיוחדת, לאיזה אירוע מתאימה…" className={cn(inputCls, "h-auto py-3 leading-relaxed")} />
         </Field>
         <div className="flex items-center gap-3">
-          <button type="button" onClick={writeDescription} disabled={writing || !images.length || uploading > 0} className={cn(btnGhost, "flex-1 border-champagne/60")}>
+          <button type="button" onClick={writeDescription} disabled={writing || (!images.length && !info.length) || uploading > 0 || infoUploading > 0} className={cn(btnGhost, "flex-1 border-champagne/60")}>
             {writing ? <><Loader2 className="h-4 w-4 animate-spin" /> כותבת תיאור…</> : <><Sparkles strokeWidth={1.4} className="h-4 w-4 text-champagne" /> כתיבת תיאור אוטומטי</>}
           </button>
           {prevDesc !== null && !writing && (
@@ -181,7 +231,7 @@ export function ItemForm({ item }: { item?: Item }) {
             </button>
           )}
         </div>
-        {!images.length && <p className="text-[0.75rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
+        {!images.length && !info.length && <p className="text-[0.75rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
         {descError && <p role="alert" className="text-[0.85rem] text-[#7a3a24]">{descError}</p>}
       </Card>
 
@@ -198,6 +248,7 @@ export function ItemForm({ item }: { item?: Item }) {
       {studio && (
         <StudioSheet
           src={studio}
+          info={info}
           facts={() => {
             const f = form.current;
             const val = (n: string) => ((f?.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "").trim();

@@ -8,10 +8,13 @@ const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0
 export async function POST(req: Request) {
   if (!(await isAdmin())) return Response.json({ error: "צריך להתחבר מחדש" }, { status: 401 });
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const images = Array.isArray(b.images) ? (b.images as unknown[]).filter((p): p is string => typeof p === "string" && /^\/media\/p\/[a-z0-9]+$/.test(p)) : [];
+  const list = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter((p): p is string => typeof p === "string" && /^\/media\/p\/[a-z0-9]+$/.test(p)) : []);
+  const images = list(b.images);
+  const info = list(b.info);
   try {
     return Response.json(await describeItem({
       images,
+      info,
       title: s(b.title, 200), designer: s(b.designer, 100), category: s(b.category, 60),
       size: s(b.size, 40), color: s(b.color, 60), notes: s(b.notes, 2000),
     }));

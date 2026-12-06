@@ -17,7 +17,7 @@ const MODES: { id: Mode; icon: typeof Sparkles; title: string; text: string; tim
   { id: "ai_model", icon: UserRound, title: "הפקת אופנה על דוגמנית", text: "מנהל קריאייטיב AI מנתח את הפריט, בוחר דוגמנית, סטיילינג וסצנה שמתאימים לאופי שלו — ומסביר את הלוק. בלבוש צנוע. הדמיה בלבד — כדאי להשאיר גם תמונה אמיתית.", time: "OpenAI · כדקה" },
 ];
 
-export function StudioSheet({ src, facts, notes, onNotes, onDone, onClose }: { src: string; facts?: () => string; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
+export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose }: { src: string; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function StudioSheet({ src, facts, notes, onNotes, onDone, onClose }: { s
     setEditorial(null);
     setBusy("make");
     try {
-      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "ai_model" ? facts?.() ?? "" : "");
+      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "ai_model" ? facts?.() ?? "" : "", m === "ai_model" ? info ?? [] : []);
       setEditorial(out.editorial);
       const img = out.blob;
       let blob = img;
