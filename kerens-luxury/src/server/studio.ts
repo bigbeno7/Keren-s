@@ -21,10 +21,9 @@ const PROMPTS = {
 export type AIMode = keyof typeof PROMPTS;
 
 const keyOf = (path: string) => path.replace(/^\/media\//, "");
-const toDataUrl = (bytes: ArrayBuffer, type: string) => `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
 
-/** Background removed → transparent PNG (data URL). */
-export async function cutout(path: string) {
+/** Background removed → transparent PNG bytes. */
+export async function cutoutBytes(path: string) {
   const got = await getPhoto(keyOf(path));
   if (!got?.value) throw new Error("התמונה לא נמצאה");
   const env = await getEnv();
@@ -35,7 +34,7 @@ export async function cutout(path: string) {
     .output({ format: "image/png" });
   const res = out.response();
   if (!res.ok) throw new Error(`segment ${res.status}`);
-  return toDataUrl(await res.arrayBuffer(), "image/png");
+  return res.arrayBuffer();
 }
 
 /** The OpenAI key: a Worker secret if set, otherwise the one Keren saved in Settings (D1, never sent to the browser). */
@@ -48,8 +47,8 @@ export async function openaiKey() {
 
 export class StudioError extends Error {}
 
-/** Image edit with the shop's OpenAI account. Returns a JPEG data URL. */
-export async function aiStudio(path: string, mode: AIMode) {
+/** Image edit with the shop's OpenAI account. Returns JPEG bytes. */
+export async function aiStudioBytes(path: string, mode: AIMode) {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const got = await getPhoto(keyOf(path));
@@ -77,5 +76,6 @@ export async function aiStudio(path: string, mode: AIMode) {
   }
   const b64 = body?.data?.[0]?.b64_json;
   if (!b64) throw new StudioError("OpenAI לא החזירו תמונה. נסי שוב.");
-  return `data:image/jpeg;base64,${b64}`;
+  const bin = Buffer.from(b64, "base64");
+  return bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer;
 }

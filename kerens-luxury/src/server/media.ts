@@ -5,14 +5,14 @@ import { newId } from "./db";
 const ALLOWED = ["image/jpeg", "image/webp", "image/png"];
 const MAX = 8 * 1024 * 1024;
 
-/** Stores one photo (already resized in the browser) and returns its public path. */
-export async function putPhoto(file: File, kind: "full" | "thumb", baseKey?: string) {
-  if (!ALLOWED.includes(file.type)) throw new Error("סוג קובץ לא נתמך");
-  if (file.size > MAX) throw new Error("התמונה גדולה מדי");
+/** Raw bytes straight from the request body (no multipart parsing — cheap on CPU). */
+export async function putPhotoBytes(bytes: ArrayBuffer, type: string, kind: "full" | "thumb", baseKey?: string) {
+  if (!ALLOWED.includes(type)) throw new Error("סוג קובץ לא נתמך");
+  if (!bytes.byteLength) throw new Error("התמונה ריקה");
+  if (bytes.byteLength > MAX) throw new Error("התמונה גדולה מדי");
   const env = await getEnv();
   const key = baseKey ?? `p/${newId(14)}`;
-  const k = kind === "thumb" ? `${key}-t` : key;
-  await env.MEDIA.put(k, await file.arrayBuffer(), { metadata: { type: file.type } });
+  await env.MEDIA.put(kind === "thumb" ? `${key}-t` : key, bytes, { metadata: { type } });
   return `/media/${key}`;
 }
 

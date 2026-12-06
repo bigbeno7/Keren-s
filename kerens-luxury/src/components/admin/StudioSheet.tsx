@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw } from "lucide-react";
-import { studioAction, uploadPhotoAction } from "@/app/admin/actions";
+import { studioImage, uploadPhoto } from "./upload";
 import { composeStudio, dataUrlToBlob } from "./compose";
 import { resizeImage } from "./resize";
 import { btnPrimary, btnGhost } from "./ui";
@@ -36,9 +36,12 @@ export function StudioSheet({ src, onDone, onClose }: { src: string; onDone: (pa
     setResult(null);
     setBusy("make");
     try {
-      const r = await studioAction(src, m);
-      if (!r.ok) { setError(r.error); return; }
-      const blob = m === "clean" ? await composeStudio(r.data!) : await dataUrlToBlob(r.data!);
+      const img = await studioImage(src, m);
+      let blob = img;
+      if (m === "clean") {
+        const u = URL.createObjectURL(img);
+        try { blob = await composeStudio(u); } finally { URL.revokeObjectURL(u); }
+      }
       setResult(URL.createObjectURL(blob));
     } catch (e) {
       setError(e instanceof Error ? e.message : "משהו השתבש");
@@ -54,12 +57,7 @@ export function StudioSheet({ src, onDone, onClose }: { src: string; onDone: (pa
     try {
       const file = new File([await dataUrlToBlob(result)], "studio.jpg", { type: "image/jpeg" });
       const [full, thumb] = await Promise.all([resizeImage(file, 1600, 0.9), resizeImage(file, 640, 0.8)]);
-      const fd = new FormData();
-      fd.append("full", new File([full], "full.jpg", { type: "image/jpeg" }));
-      fd.append("thumb", new File([thumb], "thumb.jpg", { type: "image/jpeg" }));
-      const r = await uploadPhotoAction(fd);
-      if (!r.ok) { setError(r.error); return; }
-      onDone(r.data!, replace);
+      onDone(await uploadPhoto(full, thumb), replace);
     } catch (e) {
       setError(e instanceof Error ? e.message : "השמירה נכשלה");
     } finally {

@@ -3,8 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
-import { putPhoto, deletePhoto } from "@/server/media";
-import { cutout, aiStudio, StudioError, type AIMode } from "@/server/studio";
+import { deletePhoto } from "@/server/media";
 import {
   saveItem, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
   findCustomerByPhone, setSecretSetting, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
@@ -25,22 +24,6 @@ export async function loginAction(_: unknown, fd: FormData): Promise<Result> {
 export async function logoutAction() {
   await signOut();
   redirect("/admin/login");
-}
-
-/* ───────────── Photos ───────────── */
-/** Upload one photo: `full` (≤1600px) + `thumb` (≤640px), both resized on the phone. */
-export async function uploadPhotoAction(fd: FormData): Promise<Result<string>> {
-  await requireAdmin();
-  const full = fd.get("full");
-  const thumb = fd.get("thumb");
-  if (!(full instanceof File) || !(thumb instanceof File)) return { ok: false, error: "לא התקבלה תמונה" };
-  try {
-    const path = await putPhoto(full, "full");
-    await putPhoto(thumb, "thumb", path.replace(/^\/media\//, ""));
-    return { ok: true, data: path };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "שגיאה בהעלאה" };
-  }
 }
 
 /* ───────────── Items ───────────── */
@@ -179,23 +162,7 @@ export async function changePasswordAction(fd: FormData): Promise<Result> {
   return changePassword(str(fd.get("current"), 200), next);
 }
 
-/* ───────────── Studio photos ───────────── */
-const PHOTO = /^\/media\/p\/[a-z0-9]+$/;
-
-export async function studioAction(path: string, mode: "clean" | AIMode): Promise<Result<string>> {
-  await requireAdmin();
-  if (!PHOTO.test(path)) return { ok: false, error: "תמונה לא תקינה" };
-  try {
-    if (mode === "clean") return { ok: true, data: await cutout(path) };
-    if (mode !== "ai_studio" && mode !== "ai_model") return { ok: false, error: "מצב לא מוכר" };
-    return { ok: true, data: await aiStudio(path, mode) };
-  } catch (e) {
-    if (e instanceof StudioError) return { ok: false, error: e.message };
-    console.error("studio", mode, e);
-    return { ok: false, error: mode === "clean" ? "הסרת הרקע לא הצליחה. נסי שוב, או נסי סטודיו AI." : "יצירת התמונה לא הצליחה. נסי שוב." };
-  }
-}
-
+/* ───────────── OpenAI key ───────────── */
 export async function saveOpenAIKeyAction(fd: FormData): Promise<Result> {
   await requireAdmin();
   const key = str(fd.get("openai_key"), 300).replace(/\s+/g, "");

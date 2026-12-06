@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
-import { saveItemAction, uploadPhotoAction } from "@/app/admin/actions";
+import { saveItemAction } from "@/app/admin/actions";
+import { uploadPhoto } from "./upload";
 import { resizeImage } from "./resize";
 import { StudioSheet } from "./StudioSheet";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
@@ -29,12 +30,8 @@ export function ItemForm({ item }: { item?: Item }) {
     for (const f of list) {
       try {
         const [full, thumb] = await Promise.all([resizeImage(f, 1600), resizeImage(f, 640, 0.8)]);
-        const fd = new FormData();
-        fd.append("full", new File([full], "full.jpg", { type: "image/jpeg" }));
-        fd.append("thumb", new File([thumb], "thumb.jpg", { type: "image/jpeg" }));
-        const r = await uploadPhotoAction(fd);
-        if (r.ok && r.data) setImages((im) => [...im, r.data!]);
-        else if (!r.ok) setError(r.error);
+        const path = await uploadPhoto(full, thumb);
+        setImages((im) => [...im, path]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "שגיאה בהעלאת התמונה");
       } finally {
@@ -47,7 +44,9 @@ export function ItemForm({ item }: { item?: Item }) {
     fd.set("images", JSON.stringify(images));
     setError(null);
     startSave(async () => {
-      const r = await saveItemAction(item?.id ?? null, fd);
+      let r;
+      try { r = await saveItemAction(item?.id ?? null, fd); }
+      catch { setError("השמירה לא הצליחה (בעיית תקשורת עם השרת). נסי שוב."); return; }
       if (!r.ok) { setError(r.error); return; }
       router.push("/admin/items");
       router.refresh();
