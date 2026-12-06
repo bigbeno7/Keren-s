@@ -124,3 +124,15 @@ repo). Keren changes it in the app (Settings → החלפת סיסמה); that ha
 in D1 and wins. An `ADMIN_PASSWORD` Worker secret also works. Session cookies
 are signed with a random key stored in D1. Locally, put `ADMIN_PASSWORD` in
 `.dev.vars`.
+
+### Studio photos (✦ on a photo in the item form)
+
+- **רקע סטודיו** — Cloudflare Images background removal (`segment: "foreground"`,
+  counts toward the free 5,000 transformations/month), then the browser places the
+  garment on the ivory studio backdrop (`src/components/admin/compose.ts`). The
+  garment is untouched. Background removal does not run in local `wrangler dev`.
+- **סטודיו AI / על דוגמנית** — OpenAI image edits (`gpt-image-2`) with the shop's
+  own API key, saved in Settings (D1, never sent back to the browser) or as an
+  `OPENAI_API_KEY` Worker secret. Prompts in `src/server/studio.ts` keep the
+  garment unchanged and enforce modest styling on the model.
+- Every result is reviewed first; Keren chooses to replace the original or add it.

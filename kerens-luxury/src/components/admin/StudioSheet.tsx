@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw } from "lucide-react";
+import { studioAction, uploadPhotoAction } from "@/app/admin/actions";
+import { composeStudio, dataUrlToBlob } from "./compose";
+import { resizeImage } from "./resize";
+import { btnPrimary, btnGhost } from "./ui";
+import { cn } from "@/lib/format";
+
+type Mode = "clean" | "ai_studio" | "ai_model";
+
+const MODES: { id: Mode; icon: typeof Sparkles; title: string; text: string; time: string }[] = [
+  { id: "clean", icon: Sparkles, title: "רקע סטודיו", text: "מוריד את הרקע ומעמיד את הפריט על רקע שמנת של האתר. הפריט נשאר בדיוק כמו בצילום. הכי טוב כשהפריט תלוי בלי ידיים בתמונה.", time: "חינם · כמה שניות" },
+  { id: "ai_studio", icon: Shirt, title: "סטודיו AI", text: "מסיר ידיים, קולב ורקע, מיישר ומאיר — כמו צילום סטודיו מקצועי על בובה שקופה.", time: "OpenAI · כחצי דקה" },
+  { id: "ai_model", icon: UserRound, title: "על דוגמנית", text: "הדמיה של הפריט על דוגמנית, בלבוש צנוע. הדמיה בלבד — כדאי להשאיר גם תמונה אמיתית.", time: "OpenAI · כחצי דקה" },
+];
+
+export function StudioSheet({ src, onDone, onClose }: { src: string; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [busy, setBusy] = useState<"make" | "save" | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [showOrig, setShowOrig] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => () => { if (result?.startsWith("blob:")) URL.revokeObjectURL(result); }, [result]);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  async function make(m: Mode) {
+    setMode(m);
+    setError(null);
+    setResult(null);
+    setBusy("make");
+    try {
+      const r = await studioAction(src, m);
+      if (!r.ok) { setError(r.error); return; }
+      const blob = m === "clean" ? await composeStudio(r.data!) : await dataUrlToBlob(r.data!);
+      setResult(URL.createObjectURL(blob));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "משהו השתבש");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function save(replace: boolean) {
+    if (!result) return;
+    setBusy("save");
+    setError(null);
+    try {
+      const file = new File([await dataUrlToBlob(result)], "studio.jpg", { type: "image/jpeg" });
+      const [full, thumb] = await Promise.all([resizeImage(file, 1600, 0.9), resizeImage(file, 640, 0.8)]);
+      const fd = new FormData();
+      fd.append("full", new File([full], "full.jpg", { type: "image/jpeg" }));
+      fd.append("thumb", new File([thumb], "thumb.jpg", { type: "image/jpeg" }));
+      const r = await uploadPhotoAction(fd);
+      if (!r.ok) { setError(r.error); return; }
+      onDone(r.data!, replace);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "השמירה נכשלה");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="צילום סטודיו" className="fixed inset-0 z-50 flex flex-col bg-ivory">
+      <div className="flex items-center justify-between border-b border-espresso/10 px-4 py-3">
+        <p className="display text-[1.3rem]">צילום סטודיו</p>
+        <button type="button" onClick={onClose} aria-label="סגירה" className="grid h-10 w-10 place-items-center rounded-full active:bg-cream">
+          <X strokeWidth={1.5} className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-4">
+        <div className={cn("relative mx-auto aspect-[4/5] w-full overflow-hidden rounded-2xl bg-cream transition-all", result || busy ? "max-w-sm" : "max-w-[13rem]")}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={result && !showOrig ? result : `${src}?w=1600`} alt="" className={cn("h-full w-full", result && !showOrig ? "object-cover" : "object-contain")} />
+          {busy === "make" && (
+            <div className="absolute inset-0 grid place-items-center bg-ivory/70 text-center">
+              <div>
+                <Loader2 className="mx-auto h-8 w-8 animate-spin text-mocha" />
+                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
+              </div>
+            </div>
+          )}
+          {result && (
+            <button
+              type="button"
+              onPointerDown={() => setShowOrig(true)}
+              onPointerUp={() => setShowOrig(false)}
+              onPointerLeave={() => setShowOrig(false)}
+              className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 py-1.5 text-[0.75rem] text-espresso"
+            >
+              {showOrig ? "המקור" : "לחיצה ארוכה: המקור"}
+            </button>
+          )}
+        </div>
+
+        {error && <p role="alert" className="mx-auto mt-4 max-w-sm rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
+
+        {!result && (
+          <div className="mx-auto mt-5 max-w-sm space-y-2.5">
+            {MODES.map(({ id, icon: Icon, title, text, time }) => (
+              <button
+                key={id}
+                type="button"
+                disabled={!!busy}
+                onClick={() => make(id)}
+                className={cn("flex w-full items-start gap-3 rounded-2xl border bg-white p-4 text-right transition-colors disabled:opacity-50", mode === id ? "border-espresso" : "border-espresso/10 active:bg-cream")}
+              >
+                <Icon strokeWidth={1.3} className="mt-0.5 h-6 w-6 shrink-0 text-champagne" />
+                <span>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-[1rem] text-espresso">{title}</span>
+                    <span className="text-[0.72rem] text-taupe">{time}</span>
+                  </span>
+                  <span className="mt-1 block text-[0.82rem] leading-relaxed text-mocha">{text}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {result && (
+        <div className="space-y-2 border-t border-espresso/10 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {mode === "ai_model" && <p className="text-center text-[0.75rem] text-taupe">בדקי שהפריט נראה נאמן למקור לפני שמפרסמים.</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={!!busy} onClick={() => save(true)} className={btnPrimary}>
+              {busy === "save" ? "שומרת…" : "להחליף את המקור"}
+            </button>
+            <button type="button" disabled={!!busy} onClick={() => save(false)} className={btnGhost}>להוסיף כתמונה</button>
+          </div>
+          <button type="button" disabled={!!busy} onClick={() => { setResult(null); setError(null); }} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.88rem] text-mocha">
+            <RotateCcw strokeWidth={1.5} className="h-4 w-4" /> לנסות סגנון אחר / שוב
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

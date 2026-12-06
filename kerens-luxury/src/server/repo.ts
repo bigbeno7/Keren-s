@@ -249,3 +249,12 @@ export async function getSettings(): Promise<Record<SettingKey, string>> {
 export async function setSetting(key: SettingKey, value: string) {
   await run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
 }
+
+/** Settings that are never sent to the browser (e.g. the OpenAI key). */
+export async function setSecretSetting(key: "openai_key", value: string) {
+  await run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+}
+export async function secretHint(key: "openai_key") {
+  const v = (await first<{ value: string }>("SELECT value FROM settings WHERE key = ?", key))?.value ?? "";
+  return v ? `…${v.slice(-4)}` : "";
+}

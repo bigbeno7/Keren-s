@@ -2,11 +2,12 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Star, Trash2, Loader2 } from "lucide-react";
+import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
 import { saveItemAction, uploadPhotoAction } from "@/app/admin/actions";
 import { resizeImage } from "./resize";
+import { StudioSheet } from "./StudioSheet";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -15,6 +16,7 @@ export function ItemForm({ item }: { item?: Item }) {
   const [images, setImages] = useState<string[]>(item?.images ?? []);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [studio, setStudio] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
@@ -68,6 +70,9 @@ export function ItemForm({ item }: { item?: Item }) {
                     <Star strokeWidth={1.5} className="h-4 w-4" />
                   </button>
                 ) : <span />}
+                <button type="button" aria-label="צילום סטודיו" onClick={() => setStudio(src)} className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-champagne">
+                  <Sparkles strokeWidth={1.5} className="h-4 w-4" />
+                </button>
                 <button type="button" aria-label="מחיקת תמונה" onClick={() => setImages((im) => im.filter((x) => x !== src))} className="grid h-8 w-8 place-items-center rounded-full bg-white/90">
                   <Trash2 strokeWidth={1.5} className="h-4 w-4" />
                 </button>
@@ -88,6 +93,7 @@ export function ItemForm({ item }: { item?: Item }) {
             <ImagePlus strokeWidth={1.4} className="h-5 w-5" /> מהגלריה
           </button>
         </div>
+        {images.length > 0 && <p className="mt-2 text-[0.75rem] text-taupe">✦ על תמונה = צילום סטודיו: רקע נקי, סטודיו AI או על דוגמנית</p>}
         <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
       </Card>
@@ -139,6 +145,23 @@ export function ItemForm({ item }: { item?: Item }) {
         </Field>
       </Card>
 
+      {studio && (
+        <StudioSheet
+          src={studio}
+          onClose={() => setStudio(null)}
+          onDone={(path, replace) => {
+            setImages((im) => {
+              const i = im.indexOf(studio);
+              if (i < 0) return [...im, path];
+              const next = [...im];
+              if (replace) next[i] = path;
+              else next.splice(i + 1, 0, path);
+              return next;
+            });
+            setStudio(null);
+          }}
+        />
+      )}
       {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
       <div className="flex gap-3">
         <button type="submit" disabled={saving || uploading > 0} className={cn(btnPrimary, "flex-1")}>

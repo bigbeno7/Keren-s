@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { putPhoto, deletePhoto } from "@/server/media";
+import { cutout, aiStudio, StudioError, type AIMode } from "@/server/studio";
 import {
   saveItem, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
-  findCustomerByPhone, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+  findCustomerByPhone, setSecretSetting, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -176,4 +177,31 @@ export async function changePasswordAction(fd: FormData): Promise<Result> {
   const next = str(fd.get("next"), 200);
   if (next !== str(fd.get("confirm"), 200)) return { ok: false, error: "הסיסמאות החדשות לא זהות" };
   return changePassword(str(fd.get("current"), 200), next);
+}
+
+/* ───────────── Studio photos ───────────── */
+const PHOTO = /^\/media\/p\/[a-z0-9]+$/;
+
+export async function studioAction(path: string, mode: "clean" | AIMode): Promise<Result<string>> {
+  await requireAdmin();
+  if (!PHOTO.test(path)) return { ok: false, error: "תמונה לא תקינה" };
+  try {
+    if (mode === "clean") return { ok: true, data: await cutout(path) };
+    if (mode !== "ai_studio" && mode !== "ai_model") return { ok: false, error: "מצב לא מוכר" };
+    return { ok: true, data: await aiStudio(path, mode) };
+  } catch (e) {
+    if (e instanceof StudioError) return { ok: false, error: e.message };
+    console.error("studio", mode, e);
+    return { ok: false, error: mode === "clean" ? "הסרת הרקע לא הצליחה. נסי שוב, או נסי סטודיו AI." : "יצירת התמונה לא הצליחה. נסי שוב." };
+  }
+}
+
+export async function saveOpenAIKeyAction(fd: FormData): Promise<Result> {
+  await requireAdmin();
+  const key = str(fd.get("openai_key"), 300).replace(/\s+/g, "");
+  if (fd.get("clear") === "1") { await setSecretSetting("openai_key", ""); return { ok: true }; }
+  if (!/^sk-[A-Za-z0-9_-]{20,}$/.test(key)) return { ok: false, error: "המפתח צריך להתחיל ב-sk- (מ-platform.openai.com → API keys)" };
+  await setSecretSetting("openai_key", key);
+  revalidatePath("/admin/settings");
+  return { ok: true };
 }
