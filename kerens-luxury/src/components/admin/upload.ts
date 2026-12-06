@@ -17,15 +17,16 @@ export interface Editorial { style: string; inspiration: string; styling: string
 
 export async function studioImage(path: string, mode: string, notes = "", facts = ""): Promise<{ blob: Blob; editorial: Editorial | null }> {
   const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode, notes, facts }) });
-  if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) throw await fail(r);
-  let editorial: Editorial | null = null;
-  const h = r.headers.get("x-editorial");
-  if (h) {
-    try {
-      editorial = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h), (c) => c.charCodeAt(0))));
-    } catch { /* note is optional */ }
-  }
-  return { blob: await r.blob(), editorial };
+  const type = r.headers.get("content-type") ?? "";
+  if (r.ok && type.startsWith("image/")) return { blob: await r.blob(), editorial: null };
+  if (!r.ok || !type.includes("ndjson")) throw await fail(r);
+  // Streamed answer: keep-alive newlines, then one JSON line.
+  const last = (await r.text()).trim().split("\n").pop() ?? "";
+  let out: { image?: string; editorial?: Editorial | null; error?: string };
+  try { out = JSON.parse(last); } catch { throw new Error("החיבור נקטע לפני שהתמונה הגיעה. נסי שוב, ולהשאיר את המסך פתוח בזמן היצירה."); }
+  if (out.error || !out.image) throw new Error(out.error ?? "לא התקבלה תמונה. נסי שוב.");
+  const bin = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
+  return { blob: new Blob([bin], { type: "image/jpeg" }), editorial: out.editorial ?? null };
 }
 
 export async function transcribeAudio(audio: Blob): Promise<string> {

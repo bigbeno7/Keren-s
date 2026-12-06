@@ -88,7 +88,7 @@ export function StudioSheet({ src, facts, notes, onNotes, onDone, onClose }: { s
             <div className="absolute inset-0 grid place-items-center bg-ivory/70 text-center">
               <div>
                 <Loader2 className="mx-auto h-8 w-8 animate-spin text-mocha" />
-                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום, זה לוקח כדקה…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
+                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום. זה לוקח כדקה–שתיים — להשאיר את המסך פתוח…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
               </div>
             </div>
           )}

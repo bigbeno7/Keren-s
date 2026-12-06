@@ -13,29 +13,53 @@ export async function POST(req: Request) {
   const n = typeof notes === "string" ? notes : "";
   try {
     if (mode === "clean") return new Response(await cutoutBytes(path), { headers: { "Content-Type": "image/png", "Cache-Control": "no-store" } });
-    if (mode === "ai_studio") return new Response(await aiStudioBytes(path, mode, n), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
-    if (mode === "ai_model") {
-      // Creative-director pass first; if it fails for a non-account reason, fall back to the plain on-model prompt.
-      let direction = "";
-      let note: Editorial | null = null;
-      try {
-        const d = await artDirection(path, n, typeof facts === "string" ? facts.slice(0, 600) : "");
-        direction = d.prompt;
-        note = d.note;
-      } catch (e) {
-        if (e instanceof StudioError) throw e;
-        console.error("editorial", e);
-      }
-      const headers: Record<string, string> = { "Content-Type": "image/jpeg", "Cache-Control": "no-store" };
-      if (note) headers["X-Editorial"] = Buffer.from(JSON.stringify(note), "utf8").toString("base64");
-      return new Response(await aiStudioBytes(path, mode, n, direction), { headers });
-    }
+    if (mode === "ai_studio" || mode === "ai_model") return streamed(path, mode, n, typeof facts === "string" ? facts.slice(0, 600) : "");
     return Response.json({ error: "מצב לא מוכר" }, { status: 400 });
   } catch (e) {
     if (e instanceof StudioError) return Response.json({ error: e.message }, { status: 422 });
     console.error("studio", mode, e);
     return Response.json({ error: mode === "clean" ? "הסרת הרקע לא הצליחה. נסי שוב, או נסי סטודיו AI." : `יצירת התמונה לא הצליחה. נסי שוב. (${detail(e)})` }, { status: 500 });
   }
+}
+
+/**
+ * AI shots take a minute or more; iPhone Safari drops a request that receives nothing for ~60s
+ * ("Load failed"). So the answer is streamed: a newline every few seconds keeps the connection
+ * alive, and the last line is JSON — { image: base64 jpeg, editorial? } or { error }.
+ */
+function streamed(path: string, mode: "ai_studio" | "ai_model", notes: string, facts: string) {
+  const enc = new TextEncoder();
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const w = writable.getWriter();
+  const ping = setInterval(() => { w.write(enc.encode("\n")).catch(() => {}); }, 5000);
+  const done = async (v: object) => {
+    clearInterval(ping);
+    try { await w.write(enc.encode(JSON.stringify(v) + "\n")); await w.close(); } catch { /* client gone */ }
+  };
+  (async () => {
+    try {
+      let direction = "";
+      let editorial: Editorial | null = null;
+      if (mode === "ai_model") {
+        // Creative-director pass first; if it fails for a non-account reason, fall back to the plain on-model prompt.
+        try {
+          const d = await artDirection(path, notes, facts);
+          direction = d.prompt;
+          editorial = d.note;
+        } catch (e) {
+          if (e instanceof StudioError) throw e;
+          console.error("editorial", e);
+        }
+      }
+      const bytes = await aiStudioBytes(path, mode, notes, direction);
+      await done({ image: Buffer.from(bytes).toString("base64"), editorial });
+    } catch (e) {
+      if (!(e instanceof StudioError)) console.error("studio", mode, e);
+      await done({ error: e instanceof StudioError ? e.message : `יצירת התמונה לא הצליחה. נסי שוב. (${detail(e)})` });
+    }
+  })();
+  w.write(enc.encode("\n")).catch(() => {});
+  return new Response(readable, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 }
 
 const detail = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 100);
