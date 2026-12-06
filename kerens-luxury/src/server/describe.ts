@@ -102,3 +102,57 @@ export async function describeItem(v: DescribeInput) {
   }
   throw new StudioError(`כתיבת התיאור לא הצליחה: ${last}`);
 }
+
+/* ───────────── Social caption ───────────── */
+export interface CaptionInput { id: string; title: string; designer: string; size: string; rentalPrice: number; description: string; images: string[] }
+
+const tag = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** Plain template — used when there is no OpenAI key or the AI call fails. */
+export function captionTemplate(v: CaptionInput, siteUrl: string, whatsapp: string) {
+  const first = v.description.split(/\n/)[0]?.trim() ?? "";
+  return [
+    v.title,
+    [v.designer, v.size && `מידה ${v.size}`].filter(Boolean).join(" · "),
+    "",
+    first.length > 220 ? first.slice(0, 217) + "…" : first,
+    "",
+    v.rentalPrice ? `להשכרה לאירוע: ${v.rentalPrice.toLocaleString("he-IL")} ₪` : "",
+    `לשריון: ${siteUrl}/product/item-${v.id}`,
+    `או בוואטסאפ ${whatsapp}`,
+    "",
+    ["#KERENS", "#השכרתשמלות", "#אופנהצנועה", "#יוקרהשקטה", v.designer && `#${tag(v.designer)}`].filter(Boolean).join(" "),
+  ].filter((l, i, a) => l !== "" || (a[i - 1] ?? "") !== "").join("\n").trim();
+}
+
+export async function writeCaption(v: CaptionInput, siteUrl: string, whatsapp: string) {
+  const fallback = captionTemplate(v, siteUrl, whatsapp);
+  const key = await openaiKey();
+  if (!key) return fallback;
+  const k = v.images[0]?.replace(/^\/media\//, "");
+  const got = k ? (await getPhoto(`${k}-t`)) ?? (await getPhoto(k)) : null;
+  const prompt = `כתבי פוסט לאינסטגרם ולפייסבוק של KEREN'S על הפריט הזה.
+פרטים: ${[v.title, v.designer && `מותג: ${v.designer}`, v.size && `מידה: ${v.size}`, v.rentalPrice && `מחיר השכרה: ${v.rentalPrice} ₪`].filter(Boolean).join(" · ")}
+תיאור מהאתר: ${v.description || "—"}
+
+מבנה: שורת פתיחה אחת חכמה ושקטה (לא קלישאה), 2–3 שורות על הבגד ועל האופי שלו, שורה עם מחיר ההשכרה, שורה "לשריון: ${siteUrl}/product/item-${v.id}" ושורה "או בוואטסאפ ${whatsapp}", ובסוף 6–8 האשטגים (חלקם בעברית, חלקם באנגלית, כולל #KERENS). בלי אימוג'י או לכל היותר אחד עדין. בלי סימני קריאה. אל תמציאי עובדות שלא נמסרו.`;
+  for (const model of TEXT_MODELS) {
+    const res = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        instructions: VOICE,
+        input: [{ role: "user", content: [
+          { type: "input_text", text: prompt },
+          ...(got?.value ? [{ type: "input_image", image_url: `data:${got.metadata?.type ?? "image/jpeg"};base64,${Buffer.from(got.value).toString("base64")}` }] : []),
+        ] }],
+      }),
+    }).catch(() => null);
+    if (!res) break;
+    const json = (await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
+    if (res.ok) return outputText(json).trim() || fallback;
+    if (!(res.status === 404 || json?.error?.code === "model_not_found")) break;
+  }
+  return fallback;
+}

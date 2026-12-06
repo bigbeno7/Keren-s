@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { deletePhoto } from "@/server/media";
+import { checkMeta, SocialError } from "@/server/social";
 import {
   saveItem, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
-  findCustomerByPhone, setSecretSetting, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+  findCustomerByPhone, setSecretSetting, getInternal, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -171,4 +172,27 @@ export async function saveOpenAIKeyAction(fd: FormData): Promise<Result> {
   await setSecretSetting("openai_key", key);
   revalidatePath("/admin/settings");
   return { ok: true };
+}
+
+/* ───────────── Meta (Instagram + Facebook) ───────────── */
+export async function saveMetaAction(fd: FormData): Promise<Result<{ pageName: string; igUser: string }>> {
+  await requireAdmin();
+  if (fd.get("clear") === "1") {
+    await Promise.all([setSecretSetting("meta_token", ""), setSecretSetting("meta_page_id", ""), setSecretSetting("meta_ig_id", "")]);
+    revalidatePath("/admin/settings");
+    return { ok: true, data: { pageName: "", igUser: "" } };
+  }
+  const pageId = str(fd.get("page_id"), 40).replace(/\D/g, "");
+  const newToken = str(fd.get("token"), 1000).replace(/\s+/g, "");
+  const token = newToken || (await getInternal("meta_token"));
+  if (!pageId) return { ok: false, error: "חסר מזהה עמוד הפייסבוק (Page ID)" };
+  if (!token) return { ok: false, error: "חסר טוקן גישה" };
+  try {
+    const c = await checkMeta(token, pageId);
+    await Promise.all([setSecretSetting("meta_token", token), setSecretSetting("meta_page_id", pageId), setSecretSetting("meta_ig_id", c.igId)]);
+    revalidatePath("/admin/settings");
+    return { ok: true, data: { pageName: c.pageName, igUser: c.igUser } };
+  } catch (e) {
+    return { ok: false, error: e instanceof SocialError ? e.message : "הבדיקה מול Meta נכשלה. נסי שוב." };
+  }
 }

@@ -92,3 +92,29 @@ export async function composeStudio(cutoutSrc: string): Promise<Blob> {
 export async function dataUrlToBlob(src: string) {
   return (await fetch(src)).blob();
 }
+
+/**
+ * Instagram feed accepts 4:5 … 1.91:1. Phone shots are 3:4, so every post image is
+ * re-framed to 1080×1350: a near-4:5 photo is lightly cropped, anything else sits on ivory.
+ */
+export async function instagramFrame(src: string): Promise<Blob> {
+  const img = await load(src);
+  const W = 1080, H = 1350;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#f4eee5";
+  ctx.fillRect(0, 0, W, H);
+  const r = img.naturalWidth / img.naturalHeight;
+  if (r >= 0.7 && r <= 0.9) {
+    const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  } else {
+    const s = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+    const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("לא הצלחתי להכין את התמונה"))), "image/jpeg", 0.92));
+}

@@ -251,10 +251,14 @@ export async function setSetting(key: SettingKey, value: string) {
 }
 
 /** Settings that are never sent to the browser (e.g. the OpenAI key). */
-export async function setSecretSetting(key: "openai_key", value: string) {
+export type InternalKey = "openai_key" | "meta_token" | "meta_page_id" | "meta_ig_id";
+export async function getInternal(key: InternalKey) {
+  return (await first<{ value: string }>("SELECT value FROM settings WHERE key = ?", key))?.value ?? "";
+}
+export async function setSecretSetting(key: InternalKey, value: string) {
   await run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
 }
-export async function secretHint(key: "openai_key") {
+export async function secretHint(key: InternalKey) {
   const v = (await first<{ value: string }>("SELECT value FROM settings WHERE key = ?", key))?.value ?? "";
   return v ? `…${v.slice(-4)}` : "";
 }

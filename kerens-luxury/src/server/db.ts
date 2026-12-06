@@ -60,6 +60,16 @@ const SCHEMA = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS posts (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    network TEXT NOT NULL,
+    post_id TEXT NOT NULL DEFAULT '',
+    permalink TEXT NOT NULL DEFAULT '',
+    caption TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS posts_item ON posts(item_id)`,
 ];
 
 let ready: Promise<void> | null = null;

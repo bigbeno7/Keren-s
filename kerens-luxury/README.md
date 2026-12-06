@@ -145,3 +145,16 @@ are signed with a random key stored in D1. Locally, put `ADMIN_PASSWORD` in
   Keren's verified notes) to the OpenAI Responses API (`src/server/describe.ts`,
   tries `gpt-6.2-sol` → `gpt-5.6-sol` → `gpt-4.1`). It returns Hebrew copy in a quiet-luxury
   editorial voice, fills an empty title/colour, and never invents collection, year or fabric.
+
+### פרסום לאינסטגרם ופייסבוק
+
+בעמוד של כל פריט יש כרטיס "פרסום ברשתות":
+- בחירת תמונות לפוסט (עד 10, לפי סדר הבחירה).
+- כל תמונה ממוסגרת אוטומטית ל-4:5 (1080×1350).
+- כתיבה אוטומטית של הטקסט, כולל מחיר, קישור לשריון, וואטסאפ והאשטגים.
+- כפתור "פרסום עכשיו" שמפרסם לאינסטגרם ו/או לפייסבוק דרך Meta Graph API.
+- היסטוריית פרסומים לכל פריט.
+
+החיבור נעשה בהגדרות → אינסטגרם ופייסבוק, עם Page ID וטוקן של System User. הטוקן נשמר רק בשרת.
+
+בלי חיבור עדיין אפשר להשתמש ב"שיתוף ידני מהטלפון": התמונות נפתחות בתפריט השיתוף של הטלפון, והטקסט מועתק.
