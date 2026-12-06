@@ -3,7 +3,7 @@ import { getPhoto } from "./media";
 import { openaiKey, StudioError } from "./studio";
 
 /** Text models to try, newest first; the first one the account can use wins. */
-const TEXT_MODELS = ["gpt-6.2-sol", "gpt-5.6-sol", "gpt-4.1"];
+export const TEXT_MODELS = ["gpt-6.2-sol", "gpt-5.6-sol", "gpt-4.1"];
 
 const VOICE = `את עורכת אופנה בכירה (ברוח Vogue Paris), היסטוריונית אופנה ומומחית לאופנת יוקרה אירופאית, וכותבת את תיאורי הפריטים של KEREN'S — בוטיק השכרה של בתי אופנה, לקהל של נשים שאוהבות יוקרה שקטה, קלאסיקה אירופאית ונשיות מעודנת, בלבוש צנוע.
 
@@ -35,7 +35,7 @@ export interface DescribeInput {
   notes: string;
 }
 
-function outputText(r: unknown): string {
+export function outputText(r: unknown): string {
   const o = r as { output_text?: string; output?: { content?: { type?: string; text?: string }[] }[] };
   if (typeof o.output_text === "string") return o.output_text;
   for (const item of o.output ?? []) for (const c of item.content ?? []) if (c.type === "output_text" && c.text) return c.text;

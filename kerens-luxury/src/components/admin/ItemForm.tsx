@@ -198,6 +198,11 @@ export function ItemForm({ item }: { item?: Item }) {
       {studio && (
         <StudioSheet
           src={studio}
+          facts={() => {
+            const f = form.current;
+            const val = (n: string) => ((f?.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "").trim();
+            return [val("designer") && `brand: ${val("designer")}`, val("title") && `name: ${val("title")}`, val("color") && `colour: ${val("color")}`].filter(Boolean).join("; ");
+          }}
           notes={styleNotes}
           onNotes={setStyleNotes}
           onClose={() => setStudio(null)}

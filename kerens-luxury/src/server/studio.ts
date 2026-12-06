@@ -57,14 +57,28 @@ Styling direction from the boutique owner (may be written in Hebrew — follow i
 These directions never override the two fixed rules above: the garment itself stays exactly as photographed, and the styling stays modest (sheer tights are fine).`;
 }
 
-export async function aiStudioBytes(path: string, mode: AIMode, notes = "") {
+/** `direction`: an editorial art direction (see editorial.ts) that replaces the base on-model prompt. */
+/** The modesty and fidelity rules every on-model image keeps, whatever the art direction says. */
+export const MODEST =
+  "Modesty (always): shoulders, upper arms and elbows covered; hemline below the knee; no sheer fabric on the body and nothing tight. Sheer or opaque tights on the legs are fine. If the garment itself has shorter sleeves or a shorter hem, layer it with a fine, plain, non-sheer long-sleeve top underneath and/or a plain, straight, longer skirt in a harmonising tone, so the garment itself stays unchanged and fully visible.";
+
+export function editorialPrompt(direction: string, notes = "") {
+  const n = notes.replace(/\s+/g, " ").trim().slice(0, 1500);
+  return `${direction.trim()}
+
+Fixed rules that override everything above: ${KEEP} Do not add belts, buttons, embellishments or anything that changes the garment's design. ${MODEST} Photorealistic: a real fashion photograph with true fabric texture, natural skin and realistic proportions — not an illustration or a render. Full-length, 4:5 portrait frame.${n ? `
+
+Styling direction from the boutique owner (may be in Hebrew) — follow it where it applies, within the fixed rules: "${n}".` : ""}`;
+}
+
+export async function aiStudioBytes(path: string, mode: AIMode, notes = "", direction = "") {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const got = await getPhoto(keyOf(path));
   if (!got?.value) throw new StudioError("התמונה לא נמצאה");
   const fd = new FormData();
   fd.append("model", AI_MODEL);
-  fd.append("prompt", buildPrompt(mode, notes));
+  fd.append("prompt", direction ? editorialPrompt(direction, notes) : buildPrompt(mode, notes));
   fd.append("image[]", new File([got.value], "photo.jpg", { type: got.metadata?.type ?? "image/jpeg" }));
   fd.append("size", "1024x1280");
   fd.append("quality", "high");

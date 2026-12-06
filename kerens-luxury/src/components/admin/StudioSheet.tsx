@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw } from "lucide-react";
-import { studioImage, uploadPhoto } from "./upload";
+import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw, Copy } from "lucide-react";
+import { studioImage, uploadPhoto, type Editorial } from "./upload";
 import { composeStudio, dataUrlToBlob } from "./compose";
 import { resizeImage } from "./resize";
 import { VoiceNotes } from "./VoiceNotes";
@@ -14,15 +14,17 @@ type Mode = "clean" | "ai_studio" | "ai_model";
 const MODES: { id: Mode; icon: typeof Sparkles; title: string; text: string; time: string }[] = [
   { id: "clean", icon: Sparkles, title: "רקע סטודיו", text: "מוריד את הרקע ומעמיד את הפריט על רקע שמנת של האתר. הפריט נשאר בדיוק כמו בצילום. הכי טוב כשהפריט תלוי בלי ידיים בתמונה.", time: "חינם · כמה שניות" },
   { id: "ai_studio", icon: Shirt, title: "סטודיו AI", text: "מסיר ידיים, קולב ורקע, מיישר ומאיר — כמו צילום סטודיו מקצועי על בובה שקופה.", time: "OpenAI · כחצי דקה" },
-  { id: "ai_model", icon: UserRound, title: "על דוגמנית", text: "הדמיה של הפריט על דוגמנית, בלבוש צנוע. הדמיה בלבד — כדאי להשאיר גם תמונה אמיתית.", time: "OpenAI · כחצי דקה" },
+  { id: "ai_model", icon: UserRound, title: "הפקת אופנה על דוגמנית", text: "מנהל קריאייטיב AI מנתח את הפריט, בוחר דוגמנית, סטיילינג וסצנה שמתאימים לאופי שלו — ומסביר את הלוק. בלבוש צנוע. הדמיה בלבד — כדאי להשאיר גם תמונה אמיתית.", time: "OpenAI · כדקה" },
 ];
 
-export function StudioSheet({ src, notes, onNotes, onDone, onClose }: { src: string; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
+export function StudioSheet({ src, facts, notes, onNotes, onDone, onClose }: { src: string; facts?: () => string; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [showOrig, setShowOrig] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editorial, setEditorial] = useState<Editorial | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => () => { if (result?.startsWith("blob:")) URL.revokeObjectURL(result); }, [result]);
   useEffect(() => {
@@ -35,9 +37,12 @@ export function StudioSheet({ src, notes, onNotes, onDone, onClose }: { src: str
     setMode(m);
     setError(null);
     setResult(null);
+    setEditorial(null);
     setBusy("make");
     try {
-      const img = await studioImage(src, m, m === "clean" ? "" : notes);
+      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "ai_model" ? facts?.() ?? "" : "");
+      setEditorial(out.editorial);
+      const img = out.blob;
       let blob = img;
       if (m === "clean") {
         const u = URL.createObjectURL(img);
@@ -83,7 +88,7 @@ export function StudioSheet({ src, notes, onNotes, onDone, onClose }: { src: str
             <div className="absolute inset-0 grid place-items-center bg-ivory/70 text-center">
               <div>
                 <Loader2 className="mx-auto h-8 w-8 animate-spin text-mocha" />
-                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
+                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום, זה לוקח כדקה…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
               </div>
             </div>
           )}
@@ -100,12 +105,31 @@ export function StudioSheet({ src, notes, onNotes, onDone, onClose }: { src: str
           )}
         </div>
 
+        {result && editorial && (
+          <section aria-label="הסבר הלוק" className="mx-auto mt-4 max-w-sm space-y-3 rounded-2xl bg-white p-4 text-[0.88rem] leading-relaxed text-mocha">
+            {([["שם הסגנון", editorial.style], ["ההשראה", editorial.inspiration], ["הסטיילינג", editorial.styling], ["מה הלוק משדר", editorial.message]] as const).map(([k, v], i) => (
+              <p key={k}><span className="text-espresso">{i + 1}. {k}:</span> {v}</p>
+            ))}
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(`שם הסגנון: ${editorial.style}\nההשראה: ${editorial.inspiration}\nהסטיילינג: ${editorial.styling}\nמה הלוק משדר: ${editorial.message}`).catch(() => {});
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              }}
+              className="inline-flex items-center gap-1.5 text-[0.8rem] text-espresso"
+            >
+              <Copy strokeWidth={1.5} className="h-3.5 w-3.5" /> {copied ? "הועתק" : "העתקת ההסבר"}
+            </button>
+          </section>
+        )}
+
         {error && <p role="alert" className="mx-auto mt-4 max-w-sm rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
 
         {!result && (
           <div className="mx-auto mt-5 max-w-sm space-y-2.5">
             <VoiceNotes value={notes} onChange={onNotes} disabled={!!busy} />
-            <p className="px-1 pt-2 text-[0.78rem] text-taupe">ההנחיות חלות על סטודיו AI ועל דוגמנית.</p>
+            <p className="px-1 pt-2 text-[0.78rem] text-taupe">ההנחיות חלות על סטודיו AI ועל הפקת האופנה. בלי הנחיות — ה-AI בוחר הכול לבד.</p>
             {MODES.map(({ id, icon: Icon, title, text, time }) => (
               <button
                 key={id}
@@ -137,7 +161,7 @@ export function StudioSheet({ src, notes, onNotes, onDone, onClose }: { src: str
             </button>
             <button type="button" disabled={!!busy} onClick={() => save(false)} className={btnGhost}>להוסיף כתמונה</button>
           </div>
-          <button type="button" disabled={!!busy} onClick={() => { setResult(null); setError(null); }} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.88rem] text-mocha">
+          <button type="button" disabled={!!busy} onClick={() => { setResult(null); setError(null); setEditorial(null); }} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.88rem] text-mocha">
             <RotateCcw strokeWidth={1.5} className="h-4 w-4" /> לנסות סגנון אחר / שוב
           </button>
         </div>

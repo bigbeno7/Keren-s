@@ -13,10 +13,19 @@ export async function uploadPhoto(full: Blob, thumb: Blob): Promise<string> {
   return path;
 }
 
-export async function studioImage(path: string, mode: string, notes = ""): Promise<Blob> {
-  const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode, notes }) });
+export interface Editorial { style: string; inspiration: string; styling: string; message: string }
+
+export async function studioImage(path: string, mode: string, notes = "", facts = ""): Promise<{ blob: Blob; editorial: Editorial | null }> {
+  const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode, notes, facts }) });
   if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) throw await fail(r);
-  return r.blob();
+  let editorial: Editorial | null = null;
+  const h = r.headers.get("x-editorial");
+  if (h) {
+    try {
+      editorial = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h), (c) => c.charCodeAt(0))));
+    } catch { /* note is optional */ }
+  }
+  return { blob: await r.blob(), editorial };
 }
 
 export async function transcribeAudio(audio: Blob): Promise<string> {
