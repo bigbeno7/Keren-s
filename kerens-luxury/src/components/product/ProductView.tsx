@@ -16,7 +16,7 @@ import { ProductCard } from "../ProductCard";
 import { Reveal } from "../Reveal";
 import { RentalPicker } from "../RentalPicker";
 import { rental } from "@/config/brand";
-import { isBooked } from "@/lib/rental";
+import { isBooked, whatsappLink } from "@/lib/rental";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -274,13 +274,14 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 </button>
                 <WishButton id={p.id} name={p.nameHe} variant="inline" />
               </div>
-              <button
-                type="button"
-                onClick={() => notify("שיחה עם קרן — בקרוב", "בגרסה הסופית: קישור ישיר לווטסאפ של הבוטיק.")}
+              <a
+                href={whatsappLink(`שלום, יש לי שאלה על ${p.nameHe} (${p.id}${p.size ? `, מידה ${p.size}` : ""})`) ?? "#"}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 border border-espresso/20 text-[0.9rem] transition-colors hover:border-espresso"
               >
                 <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שאלה על מידה או התאמה? דברי איתנו
-              </button>
+              </a>
 
               <ul className="mt-6 space-y-2 text-[0.85rem] text-mocha">
                 <li className="flex items-center gap-3"><CalendarCheck strokeWidth={1.1} className="h-4 w-4" /> ביטול מלא בתוך {rental.freeCancelHours} שעות מהשריון</li>

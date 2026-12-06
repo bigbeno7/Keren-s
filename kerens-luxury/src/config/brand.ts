@@ -15,13 +15,13 @@ export const brand = {
   instagramHandle: "@kerens.boutique",
   email: "hello@kerens.example",
   phone: "03-000-0000",
-  whatsapp: "050-000-0000",
+  whatsapp: "058-688-4212",
   /**
    * WhatsApp number in international format, digits only (e.g. "972501234567").
    * Leave empty in the prototype: booking requests are then shown as a preview
    * instead of opening WhatsApp.
    */
-  whatsappIntl: "",
+  whatsappIntl: "972586884212",
   showroomHe: "שואורום פרטי בתל אביב · בתיאום מראש",
 } as const;
 

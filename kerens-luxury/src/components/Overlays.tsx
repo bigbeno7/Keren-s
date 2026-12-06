@@ -349,7 +349,7 @@ export function BagDrawer() {
                 <button type="button" onClick={send} aria-disabled={!ready} className={`btn-primary mt-3 w-full ${ready ? "" : "opacity-50"}`}>
                   <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שליחת בקשה בוואטסאפ
                 </button>
-                <p className="mt-2 text-center text-[0.72rem] text-taupe">אב-טיפוס · לא יתבצע חיוב ולא נשלחת הודעה</p>
+                <p className="mt-2 text-center text-[0.72rem] text-taupe">לא יתבצע חיוב · הבקשה נפתחת בוואטסאפ ונשלחת לקרן רק אחרי שתלחצי שליחה</p>
               </div>
             )}
           </motion.aside>

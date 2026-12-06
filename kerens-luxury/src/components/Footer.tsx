@@ -132,7 +132,7 @@ export function Footer() {
             ))}
             <div className="col-span-2 sm:col-span-3 grid gap-2 text-[0.9rem] text-ivory/70 sm:grid-cols-3">
               <p>{brand.showroomHe}</p>
-              <p>טלפון: <bdi dir="ltr">{brand.phone}</bdi> <span className="text-ivory/40">(לדוגמה)</span></p>
+              <p>וואטסאפ: <a href={`https://wa.me/${brand.whatsappIntl}`} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-ivory"><bdi dir="ltr">{brand.whatsapp}</bdi></a></p>
               <p dir="ltr" className="latin text-right">{brand.instagramHandle}</p>
             </div>
           </nav>
