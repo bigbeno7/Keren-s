@@ -93,7 +93,7 @@ npm run cf:deploy    # build + deploy (needs `npx wrangler login` first)
 
 | Setting | Value |
 |---|---|
-| Project name | `kerens-luxury` (must match `name` in `wrangler.jsonc`) |
+| Project name | `keren-s` (must match `name` in `wrangler.jsonc`) |
 | Root directory | `kerens-luxury` |
 | Build command | `npx opennextjs-cloudflare build` |
 | Deploy command | `npx opennextjs-cloudflare deploy` |
