@@ -60,7 +60,7 @@ function Gallery({ p }: { p: Product }) {
             onClick={() => goTo(i)}
             aria-label={`תמונה ${i + 1}`}
             aria-current={active === i}
-            className={cn("relative aspect-[4/5] overflow-hidden transition-opacity duration-500", active === i ? "opacity-100 outline outline-1 outline-offset-2 outline-espresso" : "opacity-55 hover:opacity-100")}
+            className={cn("frame relative aspect-[4/5] overflow-hidden transition-opacity duration-500", active === i ? "opacity-100 outline outline-1 outline-offset-2 outline-espresso" : "opacity-55 hover:opacity-100")}
           >
             <Image src={src} alt="" fill sizes="80px" className="grade object-cover" />
           </button>
@@ -77,13 +77,13 @@ function Gallery({ p }: { p: Product }) {
           aria-label="גלריית תמונות"
         >
           {p.images.map((src, i) => (
-            <button key={src} type="button" onClick={() => setZoom(i)} className="relative aspect-[4/5] w-full shrink-0 snap-center bg-cream" aria-label={`הגדלת תמונה ${i + 1}`}>
+            <button key={src} type="button" onClick={() => setZoom(i)} className="frame relative aspect-[4/5] w-full shrink-0 snap-center" aria-label={`הגדלת תמונה ${i + 1}`}>
               <Image src={src} alt={i === 0 ? p.nameHe : `${p.nameHe} — פרט ${i}`} fill priority={i === 0} sizes="100vw" className="grade object-cover" />
             </button>
           ))}
         </div>
 
-        <div className="relative hidden aspect-[4/5] overflow-hidden bg-cream lg:block">
+        <div className="frame relative hidden aspect-[4/5] overflow-hidden lg:block">
           <AnimatePresence initial={false} mode="popLayout">
             <motion.button
               key={active}
@@ -247,14 +247,15 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 </p>
               )}
               <Link href={`/collection?designer=${d.slug}`} className="mt-6 block">
-                <DesignerName slug={p.designer} className="text-[2.4rem] leading-none md:text-[2.8rem]" />
+                <DesignerName slug={p.designer} className="text-[2.4rem] leading-none tracking-[0.03em] md:text-[2.9rem]" />
               </Link>
               <h1 className="display mt-3 text-[1.5rem] text-mocha md:text-[1.75rem]">{p.nameHe}</h1>
+              <div className="ornament mt-6 max-w-[9rem]" aria-hidden><i /></div>
 
               <div className="mt-6 flex items-end justify-between border-b border-espresso/10 pb-6">
                 <div>
-                  <p className="display text-[2rem] tabular-nums">{formatPrice(p.rentalPrice)}</p>
-                  <p className="mt-1 text-[0.8rem] text-taupe">השכרה לאירוע אחד · איסוף ערב לפני, החזרה למחרת</p>
+                  <p className="display text-[2.2rem] leading-none tabular-nums">{formatPrice(p.rentalPrice)} <span className="text-[0.95rem] text-taupe">להשכרה</span></p>
+                  <p className="mt-2 text-[0.8rem] text-taupe">לאירוע אחד · איסוף ערב לפני, החזרה למחרת</p>
                 </div>
                 <ConditionMark id={p.condition} long className="text-[0.88rem]" />
               </div>
@@ -280,14 +281,14 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 href={whatsappLink(`היי קרן, יש לי שאלה על ${p.nameHe} (${p.id}${p.size ? `, מידה ${p.size}` : ""})`) ?? "#"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 border border-espresso/20 text-[0.9rem] transition-colors hover:border-espresso"
+                className="btn-outline mt-3 w-full px-4 text-[0.88rem] tracking-[0.04em]"
               >
                 <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שאלה על מידה או התאמה? דברי איתנו
               </a>
 
-              <ul className="mt-6 space-y-2 text-[0.85rem] text-mocha">
-                <li className="flex items-center gap-3"><CalendarCheck strokeWidth={1.1} className="h-4 w-4" /> ביטול מלא בתוך {rental.freeCancelHours} שעות מהשריון</li>
-                <li className="flex items-center gap-3"><Sparkles strokeWidth={1.1} className="h-4 w-4" /> ניקוי מקצועי בין השכרה להשכרה — אין צורך לכבס</li>
+              <ul className="mt-6 space-y-2.5 border-y border-espresso/10 py-5 text-[0.86rem] text-mocha">
+                <li className="flex items-center gap-3"><CalendarCheck strokeWidth={1.1} className="h-4 w-4 text-champagne" /> ביטול מלא בתוך {rental.freeCancelHours} שעות מהשריון</li>
+                <li className="flex items-center gap-3"><Sparkles strokeWidth={1.1} className="h-4 w-4 text-champagne" /> ניקוי מקצועי בין השכרה להשכרה — אין צורך לכבס</li>
               </ul>
 
               <p className="mt-8 text-[1.02rem] leading-[1.9] text-mocha">{p.storyHe}</p>
@@ -339,7 +340,7 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 </Accordion>
               </div>
 
-              <div className="mt-10 bg-cream p-6">
+              <div className="mt-10 border border-espresso/10 bg-linen/60 p-7">
                 <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>About the Maison</p>
                 <p className="mt-2"><bdi dir="ltr" className="latin text-xl">{d.name}</bdi> <span className="text-taupe">· {d.originHe}, <bdi>{d.founded}</bdi></span></p>
                 <p className="mt-2 text-[0.92rem] text-mocha">{d.noteHe}</p>

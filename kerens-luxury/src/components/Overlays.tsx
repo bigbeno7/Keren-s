@@ -207,7 +207,7 @@ export function SearchOverlay() {
                       {results.map((p, i) => (
                         <motion.li key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
                           <Link href={`/product/${p.slug}`} onClick={close} className="group block">
-                            <div className="relative aspect-[4/5] overflow-hidden bg-cream">
+                            <div className="frame relative aspect-[4/5] overflow-hidden">
                               <Image src={p.images[0]} alt={p.nameHe} fill sizes="200px" className="grade object-cover transition-transform duration-700 group-hover:scale-105" />
                             </div>
                             <DesignerName slug={p.designer} className="mt-2 block text-base" />
@@ -319,7 +319,7 @@ export function BagDrawer() {
                     <AnimatePresence initial={false}>
                       {items.map((p) => (
                         <motion.li key={p.id} layout exit={{ opacity: 0, height: 0 }} className="flex gap-4 py-5">
-                          <Link href={`/product/${p.slug}`} onClick={close} className="relative h-[120px] w-24 shrink-0 overflow-hidden bg-cream">
+                          <Link href={`/product/${p.slug}`} onClick={close} className="frame relative h-[120px] w-24 shrink-0 overflow-hidden">
                             <Image src={p.images[0]} alt={p.nameHe} fill sizes="96px" className="grade object-cover" />
                           </Link>
                           <div className="flex flex-1 flex-col">

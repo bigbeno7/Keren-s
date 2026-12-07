@@ -23,11 +23,12 @@ export function Chapter({ n, en, title, children, light = false }: { n: string; 
     <Reveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div>
         <p className={cn("flex items-center gap-3 text-[0.78rem]", light ? "text-ivory/60" : "text-taupe")}>
+          <span className="h-[5px] w-[5px] rotate-45 bg-champagne" aria-hidden />
           <span className="eyebrow-he">פרק {n}</span>
-          <span className={cn("h-px w-8", light ? "bg-ivory/30" : "bg-espresso/20")} />
+          <span className={cn("h-px w-10", light ? "bg-ivory/30" : "bg-espresso/20")} />
           <span className="eyebrow" dir="ltr">{en}</span>
         </p>
-        <h2 className="display mt-4 text-[2.5rem] md:text-[3.6rem]">{title}</h2>
+        <h2 className="display mt-4 text-[2.6rem] md:text-[3.8rem]">{title}</h2>
       </div>
       {children}
     </Reveal>
@@ -73,14 +74,14 @@ export function NewArrivals() {
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
         <Chapter n="01" en="New Arrivals" title={<span id="new-title">חדש להשכרה</span>}>
           <div className="flex items-center gap-6">
-            <Link href="/collection?sort=new" className="link-luxe inline-flex items-center gap-2 text-[0.92rem]">
+            <Link href="/collection?sort=new" className="link-arrow self-start md:self-auto">
               לכל החידושים <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
             </Link>
             <div className="hidden gap-2 md:flex">
-              <button type="button" onClick={() => scroll(-1)} aria-label="הקודם" className="grid h-11 w-11 place-items-center border border-espresso/20 transition-colors hover:border-espresso">
+              <button type="button" onClick={() => scroll(-1)} aria-label="הקודם" className="grid h-12 w-12 place-items-center rounded-full border border-espresso/20 transition-colors duration-500 hover:border-espresso hover:bg-espresso hover:text-ivory">
                 <ArrowRight strokeWidth={1.25} className="h-4 w-4" />
               </button>
-              <button type="button" onClick={() => scroll(1)} aria-label="הבא" className="grid h-11 w-11 place-items-center border border-espresso/20 transition-colors hover:border-espresso">
+              <button type="button" onClick={() => scroll(1)} aria-label="הבא" className="grid h-12 w-12 place-items-center rounded-full border border-espresso/20 transition-colors duration-500 hover:border-espresso hover:bg-espresso hover:text-ivory">
                 <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
               </button>
             </div>
@@ -98,7 +99,7 @@ export function NewArrivals() {
         ))}
         <Link
           href="/collection?sort=new"
-          className="group flex w-[68vw] shrink-0 snap-start flex-col items-center justify-center bg-cream text-center sm:w-[44vw] md:w-[30vw] lg:w-[23vw] 2xl:w-[340px]"
+          className="group flex w-[68vw] shrink-0 snap-start flex-col items-center justify-center border border-espresso/10 bg-linen text-center sm:w-[44vw] md:w-[30vw] lg:w-[23vw] 2xl:w-[340px]"
           style={{ aspectRatio: "4/5" }}
         >
           <span className="eyebrow text-taupe">Voir tout</span>
@@ -122,7 +123,7 @@ export function HowItWorks() {
     <section id="how" className="scroll-mt-24 border-y border-espresso/10 bg-linen py-20 md:py-28" aria-labelledby="how-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
         <Chapter n="02" en="How it works" title={<span id="how-title">איך משכירים</span>}>
-          <Link href="/terms" className="link-luxe inline-flex items-center gap-2 text-[0.92rem]">
+          <Link href="/terms" className="link-arrow self-start md:self-auto">
             תקנון ההשכרה <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
           </Link>
         </Chapter>
@@ -306,7 +307,7 @@ export function Spotlight() {
     <section className="py-20 md:py-32" aria-labelledby="pick-title">
       <div className="mx-auto grid max-w-[1600px] items-center gap-10 px-6 md:grid-cols-2 md:gap-20 md:px-12">
         <Reveal className="relative">
-          <Link href={`/product/${p.slug}`} className="group relative block aspect-[4/5] overflow-hidden bg-cream">
+          <Link href={`/product/${p.slug}`} className="frame group relative block aspect-[4/5] overflow-hidden">
             <Image src={p.images[0]} alt={p.nameHe} fill sizes="(min-width: 768px) 50vw, 100vw" className="grade object-cover transition-transform duration-[1.8s] group-hover:scale-[1.04]" />
           </Link>
           <span className="latin absolute -top-5 left-6 bg-ivory px-3 text-[0.95rem] italic text-mocha md:-top-6 md:text-lg">N° {p.id.slice(2)}</span>
@@ -337,7 +338,7 @@ export function Spotlight() {
               </button>
               <WishButton id={p.id} name={p.nameHe} variant="inline" />
             </div>
-            <Link href={`/product/${p.slug}`} className="link-luxe mt-6 inline-flex items-center gap-2 text-[0.9rem]">
+            <Link href={`/product/${p.slug}`} className="link-arrow mt-8">
               לכל פרטי הפריט <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
             </Link>
           </div>
@@ -363,7 +364,7 @@ export function Maisons() {
     <section className="bg-espresso py-20 text-ivory md:py-32" aria-labelledby="maisons-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
         <Chapter light n="05" en="The Maisons" title={<span id="maisons-title">בתי האופנה</span>}>
-          <Link href="/designers" className="link-luxe inline-flex items-center gap-2 text-[0.92rem] text-ivory/85">
+          <Link href="/designers" className="link-arrow self-start text-ivory/85 md:self-auto">
             לכל בתי האופנה מא׳ עד ת׳ <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
           </Link>
         </Chapter>

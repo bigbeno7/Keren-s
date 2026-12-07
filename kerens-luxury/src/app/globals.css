@@ -111,24 +111,70 @@
     background-size: 100% 1px;
   }
 
-  .btn-primary {
+  /* ── Buttons ──
+     Sharp, tall, generously tracked. Primary gets a slow champagne sheen on hover;
+     outline fills from the bottom. Both settle with a tiny press on tap. */
+  .btn-primary, .btn-outline {
+    position: relative; isolation: isolate; overflow: hidden;
     display: inline-flex; align-items: center; justify-content: center; gap: 0.75rem;
+    min-height: 54px; padding: 0 2.1rem;
+    font-size: 0.9rem; letter-spacing: 0.1em; font-weight: 500;
+    transition: background-color 0.6s var(--ease-luxe), color 0.6s var(--ease-luxe), border-color 0.6s var(--ease-luxe), transform 0.25s var(--ease-luxe), box-shadow 0.6s var(--ease-luxe);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-primary:active:not(:disabled), .btn-outline:active:not(:disabled) { transform: scale(0.985); }
+  .btn-primary {
     background: var(--color-espresso); color: var(--color-ivory);
-    min-height: 52px; padding: 0 2rem;
-    font-size: 0.9rem; letter-spacing: 0.06em; font-weight: 500;
-    transition: background 0.5s var(--ease-luxe), color 0.5s var(--ease-luxe);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-champagne) 22%, transparent), 0 10px 28px -18px rgb(28 19 13 / 0.55);
+  }
+  .btn-primary::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--color-champagne) 32%, transparent) 50%, transparent 70%);
+    transform: translateX(110%);
+    transition: transform 1.1s var(--ease-luxe);
   }
   .btn-primary:hover { background: var(--color-ink); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary:hover::after { transform: translateX(-110%); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
   .btn-outline {
-    display: inline-flex; align-items: center; justify-content: center; gap: 0.75rem;
-    border: 1px solid currentColor;
-    min-height: 52px; padding: 0 2rem;
-    font-size: 0.9rem; letter-spacing: 0.06em; font-weight: 500;
-    transition: background 0.5s var(--ease-luxe), color 0.5s var(--ease-luxe);
+    border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+    background-image: linear-gradient(var(--color-espresso), var(--color-espresso));
+    background-size: 100% 0%; background-repeat: no-repeat; background-position: 50% 100%;
+    transition: background-size 0.6s var(--ease-luxe), color 0.5s var(--ease-luxe), border-color 0.5s var(--ease-luxe), transform 0.25s var(--ease-luxe);
   }
-  .btn-outline:hover { background: var(--color-espresso); color: var(--color-ivory); border-color: var(--color-espresso); }
-  .btn-outline-light:hover { background: var(--color-ivory); color: var(--color-espresso); border-color: var(--color-ivory); }
+  .btn-outline:hover { background-size: 100% 100%; color: var(--color-ivory); border-color: var(--color-espresso); }
+  .btn-outline-light { background-image: linear-gradient(var(--color-ivory), var(--color-ivory)); }
+  .btn-outline-light:hover { color: var(--color-espresso); border-color: var(--color-ivory); }
+  /* Small text link with a hairline and an arrow that nudges forward (left, in RTL) */
+  .link-arrow {
+    display: inline-flex; align-items: center; gap: 0.6rem;
+    padding-bottom: 0.35rem; border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    font-size: 0.92rem; letter-spacing: 0.04em;
+    transition: border-color 0.5s var(--ease-luxe);
+  }
+  .link-arrow:hover { border-color: currentColor; }
+  .link-arrow svg { transition: transform 0.5s var(--ease-luxe); }
+  .link-arrow:hover svg { transform: translateX(-4px); }
+
+  /* Product photography sits on a quiet stone surface; white studio backgrounds
+     melt into it instead of reading as a white box on the page. */
+  .frame { background: #efe9df; }
+  .frame img { mix-blend-mode: multiply; }
+
+  /* Refined label — "New", "Reserved" */
+  .tag {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.32rem 0.7rem;
+    background: color-mix(in srgb, var(--color-ivory) 88%, transparent);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    font-size: 0.68rem; letter-spacing: 0.14em; font-weight: 500; color: var(--color-espresso);
+  }
+  .tag::before { content: ""; width: 4px; height: 4px; transform: rotate(45deg); background: var(--color-champagne); }
+
+  /* Diamond ornament between two hairlines */
+  .ornament { display: flex; align-items: center; gap: 0.9rem; color: var(--color-champagne); }
+  .ornament::before, .ornament::after { content: ""; height: 1px; flex: 1; background: currentColor; opacity: 0.55; }
+  .ornament > i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; }
 
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }

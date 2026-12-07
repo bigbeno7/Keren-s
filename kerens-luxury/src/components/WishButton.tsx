@@ -21,7 +21,7 @@ export function WishButton({ id, name, className, variant = "float" }: { id: str
       }}
       className={cn(
         "group/wish grid place-items-center transition-colors duration-500",
-        variant === "float" ? "h-10 w-10 rounded-full bg-ivory/70 backdrop-blur-md hover:bg-ivory" : "relative h-[52px] w-[52px] border border-espresso/25 hover:border-espresso",
+        variant === "float" ? "h-10 w-10 rounded-full bg-ivory/80 shadow-[0_4px_14px_-8px_rgb(28_19_13/0.35)] backdrop-blur-md hover:bg-ivory" : "relative h-[54px] w-[54px] shrink-0 border border-espresso/25 hover:border-espresso",
         className,
       )}
     >

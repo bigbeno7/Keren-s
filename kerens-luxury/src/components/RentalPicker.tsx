@@ -29,7 +29,7 @@ export function RentalPicker({ p }: { p?: Product }) {
           value={eventDate}
           min={min}
           onChange={(e) => setEventDate(e.target.value)}
-          className="mt-1 h-14 w-full appearance-none border-b border-espresso/25 bg-transparent text-[1.05rem] focus:border-espresso focus:outline-none"
+          className="mt-2 h-14 w-full appearance-none border border-espresso/20 bg-[#fbf8f3] px-4 text-right text-[1.05rem] transition-colors duration-500 focus:border-espresso focus:outline-none"
           aria-describedby="rental-status"
         />
       </label>
@@ -60,8 +60,8 @@ export function RentalPicker({ p }: { p?: Product }) {
               aria-pressed={extraDays === n}
               onClick={() => setExtraDays(n)}
               className={cn(
-                "flex min-h-[52px] flex-col items-center justify-center border px-2 py-2 text-[0.82rem] leading-tight transition-colors",
-                extraDays === n ? "border-espresso bg-espresso text-ivory" : "border-espresso/20 hover:border-espresso",
+                "flex min-h-[56px] flex-col items-center justify-center gap-0.5 border px-2 py-2 text-[0.84rem] leading-tight transition-colors duration-500",
+                extraDays === n ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-[#fbf8f3] hover:border-espresso",
               )}
             >
               <span>{n === 0 ? "ערב לפני" : `${n === 1 ? "יום" : `${n} ימים`} מוקדם`}</span>
@@ -74,7 +74,7 @@ export function RentalPicker({ p }: { p?: Product }) {
       </fieldset>
 
       {eventDate && !past && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 bg-cream px-4 py-3 text-[0.85rem]">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-s-2 border-champagne bg-linen/70 px-4 py-3 text-[0.86rem]">
           <dt className="text-taupe">איסוף</dt>
           <dd>{formatDate(pickupDate(eventDate, extraDays))}</dd>
           <dt className="text-taupe">החזרה</dt>

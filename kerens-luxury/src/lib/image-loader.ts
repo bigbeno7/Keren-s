@@ -5,5 +5,7 @@
  */
 export default function loader({ src, width, quality }: { src: string; width: number; quality?: number }) {
   if (src.startsWith("/media/")) return `${src}?w=${width}`;
+  // Local `next dev` has no image optimiser binding — serve the original.
+  if (process.env.NODE_ENV === "development") return src;
   return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${quality || 75}`;
 }
