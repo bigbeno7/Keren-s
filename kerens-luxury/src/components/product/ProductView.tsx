@@ -277,7 +277,7 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
                 <WishButton id={p.id} name={p.nameHe} variant="inline" />
               </div>
               <a
-                href={whatsappLink(`שלום, יש לי שאלה על ${p.nameHe} (${p.id}${p.size ? `, מידה ${p.size}` : ""})`) ?? "#"}
+                href={whatsappLink(`היי קרן, יש לי שאלה על ${p.nameHe} (${p.id}${p.size ? `, מידה ${p.size}` : ""})`) ?? "#"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 border border-espresso/20 text-[0.9rem] transition-colors hover:border-espresso"

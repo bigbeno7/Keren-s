@@ -54,7 +54,7 @@ export function requestTotals(items: Product[], extraDays: number) {
 export function whatsappMessage(items: Product[], event: string, extraDays: number, name: string) {
   const t = requestTotals(items, extraDays);
   const lines = [
-    `שלום ${brand.name}, אשמח לשריין:`,
+    "היי קרן, אשמח לשריין:",
     ...items.map((p) => `• ${p.nameHe} (${p.id}${p.size ? `, מידה ${p.size}` : ""}) — ${formatPrice(p.rentalPrice)}`),
     "",
     `תאריך האירוע: ${formatDate(event)}`,
