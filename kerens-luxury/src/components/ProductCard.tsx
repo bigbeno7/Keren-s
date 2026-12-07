@@ -33,8 +33,6 @@ export function ProductCard({ p, priority = false, sizes, className }: { p: Prod
               className="grade hidden object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100 md:block"
             />
           )}
-          {/* Inner hairline — gives every photo the same finished edge */}
-          <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-espresso/[0.06]" aria-hidden />
           {isNew && <span className="tag absolute top-3 right-3">חדש</span>}
           {/* Desktop hover cue */}
           <span className="absolute inset-x-3 bottom-3 hidden translate-y-2 items-center justify-center bg-ivory/92 py-3 text-[0.8rem] tracking-[0.14em] opacity-0 backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 md:flex">
