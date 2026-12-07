@@ -20,7 +20,7 @@ export function PasswordForm() {
       className="mt-6"
     >
       <Card className="space-y-4">
-        <p className="text-[0.82rem] text-mocha">החלפת סיסמה</p>
+        <p className="text-[0.9rem] text-mocha">החלפת סיסמה</p>
         <Field label="סיסמה נוכחית">
           <input name="current" type="password" autoComplete="current-password" required className={inputCls} />
         </Field>

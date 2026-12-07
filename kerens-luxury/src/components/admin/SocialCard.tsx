@@ -101,11 +101,11 @@ export function SocialCard({ itemId, images, published, connected, posts }: {
     <Card className="mt-8 space-y-4">
       <div>
         <h2 className="text-[1.1rem]">פרסום ברשתות</h2>
-        {!published && <p className="mt-1 text-[0.8rem] text-[#9a6650]">הפריט עוד לא מפורסם באתר — כדאי לפרסם אותו קודם, כדי שהקישור בפוסט יעבוד.</p>}
+        {!published && <p className="mt-1 text-[0.88rem] text-[#9a6650]">הפריט עוד לא מפורסם באתר — כדאי לפרסם אותו קודם, כדי שהקישור בפוסט יעבוד.</p>}
       </div>
 
       <div>
-        <p className="mb-2 text-[0.82rem] text-mocha">תמונות לפוסט ({picked.length}) · לפי סדר הבחירה</p>
+        <p className="mb-2 text-[0.9rem] text-mocha">תמונות לפוסט ({picked.length}) · לפי סדר הבחירה</p>
         <div className="grid grid-cols-4 gap-2">
           {images.map((src) => {
             const i = picked.indexOf(src);
@@ -113,7 +113,7 @@ export function SocialCard({ itemId, images, published, connected, posts }: {
               <button key={src} type="button" onClick={() => setPicked((p) => toggle(p, src).slice(0, 10))} aria-pressed={i >= 0} className={cn("relative aspect-[4/5] overflow-hidden rounded-lg border-2", i >= 0 ? "border-espresso" : "border-transparent opacity-60")}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`${src}?w=640`} alt="" className="h-full w-full object-cover" />
-                {i >= 0 && <span className="absolute top-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-espresso text-[0.7rem] text-ivory">{i + 1}</span>}
+                {i >= 0 && <span className="absolute top-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-espresso text-[0.78rem] text-ivory">{i + 1}</span>}
               </button>
             );
           })}
@@ -122,8 +122,8 @@ export function SocialCard({ itemId, images, published, connected, posts }: {
 
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-[0.82rem] text-mocha">טקסט לפוסט</span>
-          <button type="button" onClick={makeCaption} disabled={!!busy} className="inline-flex items-center gap-1.5 text-[0.82rem] text-espresso disabled:opacity-50">
+          <span className="text-[0.9rem] text-mocha">טקסט לפוסט</span>
+          <button type="button" onClick={makeCaption} disabled={!!busy} className="inline-flex items-center gap-1.5 text-[0.9rem] text-espresso disabled:opacity-50">
             {busy === "caption" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles strokeWidth={1.4} className="h-4 w-4 text-champagne" />} כתיבה אוטומטית
           </button>
         </div>
@@ -141,12 +141,12 @@ export function SocialCard({ itemId, images, published, connected, posts }: {
         </div>
       )}
 
-      {step && <p className="flex items-center gap-2 text-[0.85rem] text-mocha"><Loader2 className="h-4 w-4 animate-spin" /> {step}</p>}
-      {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.88rem] text-[#7a3a24]">{error}</p>}
+      {step && <p className="flex items-center gap-2 text-[0.92rem] text-mocha"><Loader2 className="h-4 w-4 animate-spin" /> {step}</p>}
+      {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.95rem] text-[#7a3a24]">{error}</p>}
       {results && (
         <ul className="space-y-1.5">
           {results.map((r) => (
-            <li key={r.network} className={cn("rounded-xl px-4 py-3 text-[0.88rem]", r.ok ? "bg-[#e3e9dd] text-[#3d5230]" : "bg-[#f4dcd3] text-[#7a3a24]")}>
+            <li key={r.network} className={cn("rounded-xl px-4 py-3 text-[0.95rem]", r.ok ? "bg-[#e3e9dd] text-[#3d5230]" : "bg-[#f4dcd3] text-[#7a3a24]")}>
               {NET_HE[r.network]}: {r.ok ? <>פורסם ✓ {r.permalink && <a href={r.permalink} target="_blank" rel="noreferrer" className="underline underline-offset-4">לפוסט ↗</a>}</> : r.error}
             </li>
           ))}
@@ -162,7 +162,7 @@ export function SocialCard({ itemId, images, published, connected, posts }: {
         <button type="button" onClick={share} disabled={!!busy} className={btnGhost}>
           <Share2 strokeWidth={1.4} className="h-4 w-4" /> שיתוף ידני מהטלפון
         </button>
-        <p className="text-[0.75rem] leading-relaxed text-taupe">
+        <p className="text-[0.82rem] leading-relaxed text-taupe">
           {none ? "פרסום אוטומטי יעבוד אחרי חיבור אינסטגרם ופייסבוק בהגדרות. בינתיים: " : ""}
           בשיתוף ידני הטקסט מועתק — באינסטגרם מדביקים אותו בכיתוב (לחיצה ארוכה ← הדבקה).
         </p>
@@ -170,8 +170,8 @@ export function SocialCard({ itemId, images, published, connected, posts }: {
 
       {history.length > 0 && (
         <div className="border-t border-espresso/10 pt-3">
-          <p className="mb-1.5 text-[0.82rem] text-mocha">פורסם</p>
-          <ul className="space-y-1 text-[0.85rem]">
+          <p className="mb-1.5 text-[0.9rem] text-mocha">פורסם</p>
+          <ul className="space-y-1 text-[0.92rem]">
             {history.map((p, i) => (
               <li key={i}>
                 {NET_HE[p.network]} · {new Date(p.created_at).toLocaleDateString("he-IL")}

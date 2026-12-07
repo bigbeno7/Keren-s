@@ -26,7 +26,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <Link href={`/admin/customers/${c.id}`}>
                 <Card className="flex items-center justify-between py-3.5">
                   <span>{c.name}</span>
-                  <bdi dir="ltr" className="text-[0.85rem] text-taupe tabular-nums">{c.phone}</bdi>
+                  <bdi dir="ltr" className="text-[0.92rem] text-taupe tabular-nums">{c.phone}</bdi>
                 </Card>
               </Link>
             </li>

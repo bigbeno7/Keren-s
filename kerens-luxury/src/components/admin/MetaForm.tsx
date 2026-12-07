@@ -28,8 +28,8 @@ export function MetaForm({ pageId, hasToken, igLinked }: { pageId: string; hasTo
     <form action={(fd) => run(fd)} className="mt-6">
       <Card className="space-y-4">
         <div>
-          <p className="text-[0.82rem] text-mocha">אינסטגרם ופייסבוק</p>
-          <p className="mt-1 text-[0.85rem]">
+          <p className="text-[0.9rem] text-mocha">אינסטגרם ופייסבוק</p>
+          <p className="mt-1 text-[0.92rem]">
             {connected ? (
               <>פייסבוק ✓{status?.page && <> · {status.page}</>} · אינסטגרם {ig ? <>✓{status?.ig && <> · <bdi dir="ltr">@{status.ig}</bdi></>}</> : "✗"}</>
             ) : <span className="text-taupe">לא מחובר</span>}
@@ -44,7 +44,7 @@ export function MetaForm({ pageId, hasToken, igLinked }: { pageId: string; hasTo
         {msg && <p role="status" className={cn("rounded-xl px-4 py-3 text-[0.9rem]", msg.ok ? "bg-[#e3e9dd] text-[#3d5230]" : "bg-[#f4dcd3] text-[#7a3a24]")}>{msg.text}</p>}
         <div className="flex gap-2">
           <button type="submit" disabled={pending} className={cn(btnGhost, "flex-1")}>{pending ? "בודקת חיבור…" : "שמירה ובדיקת חיבור"}</button>
-          {connected && <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="px-3 text-[0.85rem] text-taupe underline underline-offset-4">ניתוק</button>}
+          {connected && <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="px-3 text-[0.92rem] text-taupe underline underline-offset-4">ניתוק</button>}
         </div>
       </Card>
     </form>

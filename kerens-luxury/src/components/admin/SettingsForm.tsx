@@ -17,7 +17,7 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
       className="space-y-4"
     >
       <Card className="space-y-4">
-        <p className="text-[0.82rem] text-mocha">בקשות תשלום</p>
+        <p className="text-[0.9rem] text-mocha">בקשות תשלום</p>
         <Field label="קישור לתשלום" hint="לא חובה. בלי קישור, ההודעה מבקשת תשלום בביט או בפייבוקס למספר של קרן. אפשר להוסיף קישור לדף תשלום (למשל מחשבונית ירוקה / פייבוקס לעסקים).">
           <input name="payment_link" defaultValue={settings.payment_link} type="url" dir="ltr" placeholder="https://" className={cn(inputCls, "text-right")} />
         </Field>

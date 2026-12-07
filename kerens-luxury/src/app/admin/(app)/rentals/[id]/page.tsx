@@ -26,7 +26,7 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
         {r.customer && (
           <Link href={`/admin/customers/${r.customer.id}`} className="flex items-center justify-between border-b border-espresso/8 pb-3">
             <span className="text-[1.05rem]">{r.customer.name}</span>
-            <bdi dir="ltr" className="text-[0.85rem] text-taupe">{r.customer.phone}</bdi>
+            <bdi dir="ltr" className="text-[0.92rem] text-taupe">{r.customer.phone}</bdi>
           </Link>
         )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 pt-3 text-[0.9rem]">
@@ -42,11 +42,11 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
                 {l.item?.images[0] && <img src={`${l.item.images[0]}?w=640`} alt="" className="h-full w-full object-cover" />}
               </div>
               <Link href={l.item ? `/admin/items/${l.item.id}` : "#"} className="flex-1 text-[0.9rem]">{l.item?.title ?? "פריט שנמחק"}{l.item?.size && <span className="text-taupe"> · {l.item.size}</span>}</Link>
-              <span className="text-[0.85rem] tabular-nums">{formatPrice(l.price)}</span>
+              <span className="text-[0.92rem] tabular-nums">{formatPrice(l.price)}</span>
             </li>
           ))}
         </ul>
-        {r.notes && <p className="mt-4 rounded-xl bg-cream px-3 py-2 text-[0.85rem] text-mocha">{r.notes}</p>}
+        {r.notes && <p className="mt-4 rounded-xl bg-cream px-3 py-2 text-[0.92rem] text-mocha">{r.notes}</p>}
       </Card>
       <RentalActions r={r} paymentLink={settings.payment_link} paymentNote={settings.payment_note} />
     </>

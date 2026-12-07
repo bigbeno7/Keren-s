@@ -24,7 +24,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <PageTitle title="פריטים" sub={`${all.filter((i) => i.status === "published").length} באתר · ${all.length} סה״כ`} action={<AddButton href="/admin/items/new" label="פריט" />} />
       <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
         {tabs.map((t) => (
-          <Link key={t.id} href={`/admin/items?s=${t.id}`} className={cn("rounded-full border px-4 py-1.5 text-[0.85rem] whitespace-nowrap", s === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
+          <Link key={t.id} href={`/admin/items?s=${t.id}`} className={cn("rounded-full border px-4 py-1.5 text-[0.92rem] whitespace-nowrap", s === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
             {t.he}
           </Link>
         ))}
@@ -47,7 +47,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
                 </div>
                 <div className="p-3">
                   <p className="line-clamp-1 text-[0.92rem]">{it.title}</p>
-                  <p className="mt-0.5 flex justify-between text-[0.8rem] text-taupe">
+                  <p className="mt-0.5 flex justify-between text-[0.88rem] text-taupe">
                     <span className="tabular-nums">{formatPrice(it.rental_price)}</span>
                     {it.size && <bdi>{it.size}</bdi>}
                   </p>

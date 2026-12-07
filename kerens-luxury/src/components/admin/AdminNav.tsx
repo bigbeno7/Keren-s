@@ -26,7 +26,7 @@ export function AdminNav() {
                 href={t.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 text-[0.7rem] md:flex-row md:gap-3 md:rounded-xl md:px-4 md:py-3 md:text-[0.95rem]",
+                  "flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 text-[0.78rem] md:flex-row md:gap-3 md:rounded-xl md:px-4 md:py-3 md:text-[0.95rem]",
                   active ? "text-espresso md:bg-cream" : "text-taupe",
                 )}
               >

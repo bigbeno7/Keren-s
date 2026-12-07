@@ -46,6 +46,8 @@ export interface Rental {
   total: number;
   paid: number;
   deposit_held: number;
+  /** Status before it was cancelled — lets Keren restore it */
+  prev_status?: string;
   source: string;
   notes: string;
   created_at: string;
@@ -215,7 +217,7 @@ export async function createRental(v: RentalInput) {
   ]);
   return { id, number: n };
 }
-export async function updateRental(id: string, patch: Partial<Pick<Rental, "status" | "payment_status" | "paid" | "deposit_held" | "notes" | "total">>) {
+export async function updateRental(id: string, patch: Partial<Pick<Rental, "status" | "payment_status" | "paid" | "deposit_held" | "notes" | "total" | "prev_status">>) {
   const keys = Object.keys(patch) as (keyof typeof patch)[];
   if (!keys.length) return;
   await run(`UPDATE rentals SET ${keys.map((k) => `${k}=?`).join(", ")}, updated_at=? WHERE id=?`, ...keys.map((k) => patch[k]), now(), id);

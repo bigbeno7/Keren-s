@@ -129,10 +129,13 @@ export async function updateRentalAction(
   const p: Parameters<typeof updateRental>[1] = {};
   if (patch.status && STATUSES.includes(patch.status)) {
     // Confirming a website request: make sure nothing else took those dates meanwhile.
-    if (r.status === "request" && patch.status === "confirmed") {
+    // …and the same when undoing a cancel / return, since those dates were freed for others.
+    const reopening = (r.status === "cancelled" || r.status === "returned") && patch.status !== "cancelled" && patch.status !== "returned";
+    if ((r.status === "request" && patch.status === "confirmed") || reopening) {
       const c = await conflicts(r.lines.map((l) => l.item_id), r.pickup_date, r.return_date, r.id);
-      if (c.length) return { ok: false, error: `יש התנגשות עם השכרה #${c[0].number}` };
+      if (c.length) return { ok: false, error: `אי אפשר — בינתיים נקבעה השכרה #${c[0].number} על אותם פריטים ותאריכים` };
     }
+    if (patch.status === "cancelled" && r.status !== "cancelled") p.prev_status = r.status;
     p.status = patch.status;
   }
   if (patch.payment_status && PAYMENTS.includes(patch.payment_status)) p.payment_status = patch.payment_status;

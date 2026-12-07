@@ -30,7 +30,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       )}
       <h2 className="mb-3 text-[1.1rem]">השכרות</h2>
       {rentals.length === 0 ? (
-        <p className="mb-8 text-[0.88rem] text-taupe">עוד אין השכרות.</p>
+        <p className="mb-8 text-[0.95rem] text-taupe">עוד אין השכרות.</p>
       ) : (
         <ul className="mb-8 space-y-2">
           {rentals.map((r) => (
@@ -41,7 +41,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                     <span className="text-[0.92rem]">#{r.number} · {formatDate(r.event_date)}</span>
                     <Chip tone={rentalStatus[r.status].tone}>{rentalStatus[r.status].he}</Chip>
                   </div>
-                  <div className="mt-1 flex items-center justify-between text-[0.8rem] text-taupe">
+                  <div className="mt-1 flex items-center justify-between text-[0.88rem] text-taupe">
                     <span className="line-clamp-1">{r.lines.map((l) => l.item?.title).filter(Boolean).join(", ")}</span>
                     <Chip tone={paymentStatus[r.payment_status].tone}>{paymentStatus[r.payment_status].he}</Chip>
                   </div>

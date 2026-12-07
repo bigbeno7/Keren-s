@@ -16,9 +16,9 @@ function Section({ title, empty, children, count }: { title: string; empty: stri
     <section className="mt-7">
       <h2 className="mb-2.5 flex items-center gap-2 text-[1.05rem]">
         {title}
-        {count > 0 && <span className="rounded-full bg-espresso px-2 py-0.5 text-[0.72rem] text-ivory">{count}</span>}
+        {count > 0 && <span className="rounded-full bg-espresso px-2 py-0.5 text-[0.8rem] text-ivory">{count}</span>}
       </h2>
-      {count === 0 ? <p className="text-[0.85rem] text-taupe">{empty}</p> : <ul className="space-y-2">{children}</ul>}
+      {count === 0 ? <p className="text-[0.92rem] text-taupe">{empty}</p> : <ul className="space-y-2">{children}</ul>}
     </section>
   );
 }
@@ -32,7 +32,7 @@ export default async function Dashboard() {
   return (
     <>
       <h1 className="display text-[2rem]">{hello}, קרן</h1>
-      <p className="text-[0.88rem] text-taupe">
+      <p className="text-[0.95rem] text-taupe">
         {d.counts.active} השכרות פעילות · {d.counts.published} פריטים באתר · {d.counts.customers} לקוחות
       </p>
 
@@ -43,7 +43,7 @@ export default async function Dashboard() {
           { href: "/admin/customers/new", he: "לקוחה חדשה", icon: UserPlus },
         ].map((a) => (
           <Link key={a.href} href={a.href}>
-            <Card className="flex flex-col items-center gap-2 py-4 text-center text-[0.82rem] active:bg-cream">
+            <Card className="flex flex-col items-center gap-2 py-4 text-center text-[0.9rem] active:bg-cream">
               <a.icon strokeWidth={1.3} className="h-6 w-6" />
               {a.he}
             </Card>

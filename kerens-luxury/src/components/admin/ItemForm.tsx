@@ -137,13 +137,13 @@ export function ItemForm({ item }: { item?: Item }) {
   return (
     <form ref={form} action={submit} className="space-y-5">
       <Card>
-        <p className="mb-3 text-[0.82rem] text-mocha">תמונות · הראשונה היא התמונה הראשית באתר</p>
+        <p className="mb-3 text-[0.9rem] text-mocha">תמונות · הראשונה היא התמונה הראשית באתר</p>
         <div className="grid grid-cols-3 gap-2">
           {images.map((src, i) => (
             <div key={src} className="relative aspect-[4/5] overflow-hidden rounded-xl bg-cream">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`${src}?w=640`} alt="" className="h-full w-full object-cover" />
-              {i === 0 && <span className="absolute top-1.5 right-1.5 rounded-full bg-espresso/80 px-2 py-0.5 text-[0.65rem] text-ivory">ראשית</span>}
+              {i === 0 && <span className="absolute top-1.5 right-1.5 rounded-full bg-espresso/80 px-2 py-0.5 text-[0.75rem] text-ivory">ראשית</span>}
               <div className="absolute inset-x-1.5 bottom-1.5 flex justify-between">
                 {i > 0 ? (
                   <button type="button" aria-label="קביעה כתמונה ראשית" onClick={() => setImages((im) => [src, ...im.filter((x) => x !== src)])} className="grid h-8 w-8 place-items-center rounded-full bg-white/90">
@@ -166,9 +166,9 @@ export function ItemForm({ item }: { item?: Item }) {
           ))}
         </div>
         {offFrame.length > 0 && (
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-cream px-3 py-2.5 text-[0.82rem] text-mocha">
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-cream px-3 py-2.5 text-[0.9rem] text-mocha">
             <span>{offFrame.length === 1 ? "תמונה אחת לא בגודל של האתר ועלולה להיחתך" : `${offFrame.length} תמונות לא בגודל של האתר ועלולות להיחתך`}</span>
-            <button type="button" onClick={fixFrames} disabled={framing} className="shrink-0 rounded-full bg-espresso px-3 py-1.5 text-[0.78rem] text-ivory disabled:opacity-60">
+            <button type="button" onClick={fixFrames} disabled={framing} className="shrink-0 rounded-full bg-espresso px-3 py-1.5 text-[0.85rem] text-ivory disabled:opacity-60">
               {framing ? "מתאימה…" : "התאמה אוטומטית"}
             </button>
           </div>
@@ -195,7 +195,7 @@ export function ItemForm({ item }: { item?: Item }) {
           <FileSearch strokeWidth={1.4} className="mt-0.5 h-5 w-5 shrink-0 text-champagne" />
           <div>
             <p className="text-[0.95rem] text-espresso">תמונות מידע · לא מוצגות באתר</p>
-            <p className="mt-0.5 text-[0.78rem] leading-relaxed text-taupe">תווית המותג, תווית מידה והרכב בד, פרטים מקרוב, קבלה. ה-AI קורא מהן פרטים לתיאור ולצילום על הדוגמנית.</p>
+            <p className="mt-0.5 text-[0.85rem] leading-relaxed text-taupe">תווית המותג, תווית מידה והרכב בד, פרטים מקרוב, קבלה. ה-AI קורא מהן פרטים לתיאור ולצילום על הדוגמנית.</p>
           </div>
         </div>
         {(info.length > 0 || infoUploading > 0) && (
@@ -268,13 +268,13 @@ export function ItemForm({ item }: { item?: Item }) {
             {writing ? <><Loader2 className="h-4 w-4 animate-spin" /> כותבת תיאור…</> : <><Sparkles strokeWidth={1.4} className="h-4 w-4 text-champagne" /> כתיבת תיאור אוטומטי</>}
           </button>
           {prevDesc !== null && !writing && (
-            <button type="button" onClick={() => { const d = form.current?.elements.namedItem("description") as HTMLTextAreaElement; d.value = prevDesc; setPrevDesc(null); }} className="inline-flex items-center gap-1 text-[0.82rem] text-taupe">
+            <button type="button" onClick={() => { const d = form.current?.elements.namedItem("description") as HTMLTextAreaElement; d.value = prevDesc; setPrevDesc(null); }} className="inline-flex items-center gap-1 text-[0.9rem] text-taupe">
               <Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול
             </button>
           )}
         </div>
-        {!images.length && !info.length && <p className="text-[0.75rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
-        {descError && <p role="alert" className="text-[0.85rem] text-[#7a3a24]">{descError}</p>}
+        {!images.length && !info.length && <p className="text-[0.82rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
+        {descError && <p role="alert" className="text-[0.92rem] text-[#7a3a24]">{descError}</p>}
       </Card>
 
       <Card>

@@ -74,11 +74,11 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
     <div className="space-y-5">
       {/* 1. Customer */}
       <Card>
-        <p className="mb-3 text-[0.82rem] text-mocha">1 · לקוחה</p>
+        <p className="mb-3 text-[0.9rem] text-mocha">1 · לקוחה</p>
         {customer ? (
           <div className="flex items-center justify-between rounded-xl bg-cream px-4 py-3">
-            <span>{customer.name} <bdi dir="ltr" className="ms-2 text-[0.85rem] text-taupe">{customer.phone}</bdi></span>
-            <button type="button" onClick={() => setCustomerId("")} className="text-[0.82rem] underline underline-offset-4">החלפה</button>
+            <span>{customer.name} <bdi dir="ltr" className="ms-2 text-[0.92rem] text-taupe">{customer.phone}</bdi></span>
+            <button type="button" onClick={() => setCustomerId("")} className="text-[0.9rem] underline underline-offset-4">החלפה</button>
           </div>
         ) : addingCustomer ? (
           <CustomerForm onSaved={(id, name, phone) => { setCusts((c) => [{ id, name, phone, email: "", notes: "", created_at: "" }, ...c]); setCustomerId(id); setAddingCustomer(false); }} />
@@ -89,7 +89,7 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
               {filteredCusts.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => setCustomerId(c.id)} className="flex w-full items-center justify-between py-3 text-start">
-                    <span>{c.name}</span><bdi dir="ltr" className="text-[0.82rem] text-taupe">{c.phone}</bdi>
+                    <span>{c.name}</span><bdi dir="ltr" className="text-[0.9rem] text-taupe">{c.phone}</bdi>
                   </button>
                 </li>
               ))}
@@ -101,20 +101,20 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
 
       {/* 2. Dates */}
       <Card className="space-y-3">
-        <p className="text-[0.82rem] text-mocha">2 · תאריכים</p>
+        <p className="text-[0.9rem] text-mocha">2 · תאריכים</p>
         <Field label="תאריך האירוע"><input type="date" value={event} onChange={(e) => setEvent(e.target.value)} className={inputCls} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="איסוף"><input type="date" value={pickup} max={event || undefined} onChange={(e) => setPickup(e.target.value)} className={inputCls} /></Field>
           <Field label="החזרה"><input type="date" value={ret} min={event || undefined} onChange={(e) => setRet(e.target.value)} className={inputCls} /></Field>
         </div>
-        {event && <p className="text-[0.8rem] text-taupe">איסוף {pickup && formatDate(pickup)} · החזרה {ret && formatDate(ret)} {extraDays > 0 && `· ${extraDays} ימים נוספים`}</p>}
+        {event && <p className="text-[0.88rem] text-taupe">איסוף {pickup && formatDate(pickup)} · החזרה {ret && formatDate(ret)} {extraDays > 0 && `· ${extraDays} ימים נוספים`}</p>}
       </Card>
 
       {/* 3. Items */}
       <Card>
-        <p className="mb-3 text-[0.82rem] text-mocha">3 · פריטים {selected.length > 0 && `(${selected.length})`}</p>
+        <p className="mb-3 text-[0.9rem] text-mocha">3 · פריטים {selected.length > 0 && `(${selected.length})`}</p>
         <input value={itemQ} onChange={(e) => setItemQ(e.target.value)} type="search" placeholder="חיפוש פריט" className={inputCls} />
-        {items.length === 0 && <p className="mt-3 text-[0.85rem] text-taupe">עוד אין פריטים. מוסיפים קודם פריט בלשונית "פריטים".</p>}
+        {items.length === 0 && <p className="mt-3 text-[0.92rem] text-taupe">עוד אין פריטים. מוסיפים קודם פריט בלשונית "פריטים".</p>}
         <ul className="mt-3 grid grid-cols-3 gap-2">
           {filteredItems.map((it) => {
             const on = selected.includes(it.id);
@@ -136,9 +136,9 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
                       {clash ? <X className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                     </span>
                   )}
-                  <p className="line-clamp-1 px-1.5 pt-1 text-[0.75rem]">{it.title}</p>
-                  <p className="px-1.5 pb-1.5 text-[0.72rem] text-taupe tabular-nums">{formatPrice(it.rental_price)}{it.size && ` · ${it.size}`}</p>
-                  {clash && <p className="bg-[#f4dcd3] px-1.5 py-1 text-[0.68rem] text-[#7a3a24]">תפוס (השכרה #{clash.number})</p>}
+                  <p className="line-clamp-1 px-1.5 pt-1 text-[0.82rem]">{it.title}</p>
+                  <p className="px-1.5 pb-1.5 text-[0.8rem] text-taupe tabular-nums">{formatPrice(it.rental_price)}{it.size && ` · ${it.size}`}</p>
+                  {clash && <p className="bg-[#f4dcd3] px-1.5 py-1 text-[0.76rem] text-[#7a3a24]">תפוס (השכרה #{clash.number})</p>}
                 </button>
               </li>
             );
@@ -148,7 +148,7 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
 
       {/* 4. Price */}
       <Card className="space-y-3">
-        <p className="text-[0.82rem] text-mocha">4 · מחיר והערות</p>
+        <p className="text-[0.9rem] text-mocha">4 · מחיר והערות</p>
         <Field label="סה״כ לתשלום (₪)" hint={`מחושב: ${formatPrice(suggested)} — אפשר לשנות (הנחה, תוספת)`}>
           <input value={total} onChange={(e) => setTotal(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(suggested)} dir="ltr" className={inputCls} />
         </Field>

@@ -22,8 +22,8 @@ export function OpenAIKeyForm({ hint }: { hint: string }) {
     <form action={(fd) => run(fd)} className="mt-6">
       <Card className="space-y-4">
         <div>
-          <p className="text-[0.82rem] text-mocha">חיבור ל-OpenAI (צילומי סטודיו AI)</p>
-          <p className="mt-1 text-[0.85rem]">{saved ? <>מחובר ✓ <bdi dir="ltr" className="font-mono text-taupe">{saved}</bdi></> : <span className="text-taupe">לא מחובר</span>}</p>
+          <p className="text-[0.9rem] text-mocha">חיבור ל-OpenAI (צילומי סטודיו AI)</p>
+          <p className="mt-1 text-[0.92rem]">{saved ? <>מחובר ✓ <bdi dir="ltr" className="font-mono text-taupe">{saved}</bdi></> : <span className="text-taupe">לא מחובר</span>}</p>
         </div>
         <Field label={saved ? "החלפת מפתח" : "מפתח API"} hint="platform.openai.com ← API keys ← Create new secret key. נשמר רק בשרת ולא מוצג שוב.">
           <input name="openai_key" type="password" autoComplete="off" dir="ltr" placeholder="sk-…" className={cn(inputCls, "text-left font-mono")} />
@@ -32,7 +32,7 @@ export function OpenAIKeyForm({ hint }: { hint: string }) {
         <div className="flex gap-2">
           <button type="submit" disabled={pending} className={cn(btnGhost, "flex-1")}>{pending ? "שומרת…" : "שמירת מפתח"}</button>
           {saved && (
-            <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="px-3 text-[0.85rem] text-taupe underline underline-offset-4">הסרה</button>
+            <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="px-3 text-[0.92rem] text-taupe underline underline-offset-4">הסרה</button>
           )}
         </div>
       </Card>

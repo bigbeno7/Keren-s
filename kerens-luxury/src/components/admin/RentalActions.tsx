@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Check } from "lucide-react";
+import { MessageCircle, Check, Undo2 } from "lucide-react";
 import type { RentalFull, RentalStatus, PaymentStatus } from "@/server/repo";
 import { updateRentalAction } from "@/app/admin/actions";
 import { brand, rental as terms } from "@/config/brand";
@@ -55,12 +55,26 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
     cancelled: [],
   }[r.status];
   const closed = r.status === "returned" || r.status === "cancelled";
+  // One step back, for a tap by mistake.
+  const restoreTo = (["request", "confirmed", "picked_up"].includes(r.prev_status ?? "") ? r.prev_status : "confirmed") as RentalStatus;
+  const back: { to: RentalStatus; he: string } | null = ({
+    request: null,
+    confirmed: r.source === "site" ? { to: "request" as RentalStatus, he: "ביטול האישור (חזרה לבקשה)" } : null,
+    picked_up: { to: "confirmed" as RentalStatus, he: "ביטול: הפריטים עוד לא נאספו" },
+    returned: { to: "picked_up" as RentalStatus, he: "ביטול: הפריטים עוד לא הוחזרו" },
+    cancelled: { to: restoreTo, he: "שחזור ההשכרה" },
+  } as Record<RentalStatus, { to: RentalStatus; he: string } | null>)[r.status];
+  const undoBtn = back && (
+    <button type="button" disabled={pending} onClick={() => act({ status: back.to })} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.92rem] text-mocha">
+      <Undo2 strokeWidth={1.5} className="h-4 w-4" /> {back.he}
+    </button>
+  );
 
   return (
     <div className="space-y-4">
       {!closed && (
         <Card className="space-y-2">
-          <p className="text-[0.82rem] text-mocha">סטטוס</p>
+          <p className="text-[0.9rem] text-mocha">סטטוס</p>
           {next.map((n) => (
             <button key={n.to} type="button" disabled={pending} onClick={() => act({ status: n.to })} className={cn(btnPrimary, "w-full")}>
               <Check className="h-4 w-4" /> {n.he}
@@ -79,20 +93,22 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
               {r.status === "request" ? "דחיית הבקשה" : "ביטול השכרה"}
             </button>
           </div>
+          {undoBtn}
         </Card>
       )}
+      {closed && undoBtn && <Card className="py-2">{undoBtn}</Card>}
 
       <Card className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <p className="text-[0.82rem] text-mocha">תשלום</p>
-          <p className="text-[0.85rem] tabular-nums">שולם {formatPrice(r.paid)} מתוך {formatPrice(r.total)}</p>
+          <p className="text-[0.9rem] text-mocha">תשלום</p>
+          <p className="text-[0.92rem] tabular-nums">שולם {formatPrice(r.paid)} מתוך {formatPrice(r.total)}</p>
         </div>
         {r.payment_status !== "paid" && r.status !== "cancelled" && (
           <>
             <button type="button" onClick={() => openWA(payText, () => r.payment_status === "unpaid" && act({ payment_status: "requested" as PaymentStatus }))} className={cn(btnPrimary, "w-full")}>
               <MessageCircle className="h-4 w-4" strokeWidth={1.4} /> שליחת בקשת תשלום · {formatPrice(due)}
             </button>
-            {!paymentLink && !paymentNote && <p className="text-[0.78rem] text-taupe">ההודעה מבקשת תשלום בביט או בפייבוקס למספר {brand.whatsapp}. אפשר לשנות בהגדרות ← בקשות תשלום.</p>}
+            {!paymentLink && !paymentNote && <p className="text-[0.85rem] text-taupe">ההודעה מבקשת תשלום בביט או בפייבוקס למספר {brand.whatsapp}. אפשר לשנות בהגדרות ← בקשות תשלום.</p>}
             <div className="flex gap-2">
               <input value={paid} onChange={(e) => setPaid(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(r.total)} dir="ltr" className={cn(inputCls, "flex-1")} aria-label="סכום ששולם" />
               <button type="button" disabled={pending} onClick={() => {
@@ -103,6 +119,11 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
           </>
         )}
         {r.payment_status === "paid" && <p className="rounded-xl bg-[#e3e9dd] px-4 py-3 text-[0.9rem] text-[#3d5230]">שולם במלואו ✓</p>}
+        {(r.paid > 0 || r.payment_status !== "unpaid") && (
+          <button type="button" disabled={pending} onClick={() => confirm("לאפס את התשלום? (שולם 0, לא שולם)") && act({ paid: 0, payment_status: "unpaid" })} className="flex w-full items-center justify-center gap-1.5 py-1 text-[0.9rem] text-taupe">
+            <Undo2 strokeWidth={1.5} className="h-3.5 w-3.5" /> איפוס התשלום
+          </button>
+        )}
       </Card>
       {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
     </div>

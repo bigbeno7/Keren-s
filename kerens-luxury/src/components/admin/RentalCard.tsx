@@ -20,8 +20,8 @@ export function RentalCard({ r, show = "event" }: { r: RentalFull; show?: "event
             <span className="truncate text-[0.95rem]">{r.customer?.name ?? "—"}</span>
             <Chip tone={rentalStatus[r.status].tone}>{rentalStatus[r.status].he}</Chip>
           </div>
-          <p className="mt-0.5 text-[0.8rem] text-mocha">{date}</p>
-          <div className="mt-1 flex items-center justify-between gap-2 text-[0.78rem] text-taupe">
+          <p className="mt-0.5 text-[0.88rem] text-mocha">{date}</p>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[0.85rem] text-taupe">
             <span className="truncate">{r.lines.map((l) => l.item?.title).filter(Boolean).join(", ")}</span>
             <span className="flex shrink-0 items-center gap-1.5 tabular-nums">{formatPrice(r.total)} <Chip tone={paymentStatus[r.payment_status].tone}>{paymentStatus[r.payment_status].he}</Chip></span>
           </div>

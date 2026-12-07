@@ -122,7 +122,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
               onPointerDown={() => setShowOrig(true)}
               onPointerUp={() => setShowOrig(false)}
               onPointerLeave={() => setShowOrig(false)}
-              className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 py-1.5 text-[0.75rem] text-espresso"
+              className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 py-1.5 text-[0.82rem] text-espresso"
             >
               {showOrig ? "המקור" : "לחיצה ארוכה: המקור"}
             </button>
@@ -130,7 +130,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
         </div>
 
         {result && editorial && (
-          <section aria-label="הסבר הלוק" className="mx-auto mt-4 max-w-sm space-y-3 rounded-2xl bg-white p-4 text-[0.88rem] leading-relaxed text-mocha">
+          <section aria-label="הסבר הלוק" className="mx-auto mt-4 max-w-sm space-y-3 rounded-2xl bg-white p-4 text-[0.95rem] leading-relaxed text-mocha">
             {([["שם הסגנון", editorial.style], ["ההשראה", editorial.inspiration], ["הסטיילינג", editorial.styling], ["מה הלוק משדר", editorial.message]] as const).map(([k, v], i) => (
               <p key={k}><span className="text-espresso">{i + 1}. {k}:</span> {v}</p>
             ))}
@@ -141,7 +141,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1800);
               }}
-              className="inline-flex items-center gap-1.5 text-[0.8rem] text-espresso"
+              className="inline-flex items-center gap-1.5 text-[0.88rem] text-espresso"
             >
               <Copy strokeWidth={1.5} className="h-3.5 w-3.5" /> {copied ? "הועתק" : "העתקת ההסבר"}
             </button>
@@ -153,7 +153,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
         {!result && (
           <div className="mx-auto mt-5 max-w-sm space-y-2.5">
             <VoiceNotes value={notes} onChange={onNotes} disabled={!!busy} />
-            <p className="px-1 pt-2 text-[0.78rem] text-taupe">ההנחיות חלות על סטודיו AI ועל הפקת האופנה. בלי הנחיות — ה-AI בוחר הכול לבד.</p>
+            <p className="px-1 pt-2 text-[0.85rem] text-taupe">ההנחיות חלות על סטודיו AI ועל הפקת האופנה. בלי הנחיות — ה-AI בוחר הכול לבד.</p>
             {MODES.map(({ id, icon: Icon, title, text, time }) => (
               <button
                 key={id}
@@ -166,9 +166,9 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
                 <span>
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-[1rem] text-espresso">{title}</span>
-                    <span className="text-[0.72rem] text-taupe">{time}</span>
+                    <span className="text-[0.8rem] text-taupe">{time}</span>
                   </span>
-                  <span className="mt-1 block text-[0.82rem] leading-relaxed text-mocha">{text}</span>
+                  <span className="mt-1 block text-[0.9rem] leading-relaxed text-mocha">{text}</span>
                 </span>
               </button>
             ))}
@@ -178,7 +178,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
 
       {result && (
         <div className="space-y-2 border-t border-espresso/10 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {mode === "ai_model" && <p className="text-center text-[0.75rem] text-taupe">בדקי שהפריט נראה נאמן למקור לפני שמפרסמים.</p>}
+          {mode === "ai_model" && <p className="text-center text-[0.82rem] text-taupe">בדקי שהפריט נראה נאמן למקור לפני שמפרסמים.</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" disabled={!!busy} onClick={() => save(true)} className={btnPrimary}>
               {busy === "save" ? "שומרת…" : "להחליף את המקור"}
@@ -188,7 +188,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
           <button type="button" disabled={!!busy} onClick={saveToPhone} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-espresso/15 bg-white py-2.5 text-[0.9rem] text-espresso">
             <Download strokeWidth={1.5} className="h-4 w-4" /> שמירה בטלפון
           </button>
-          <button type="button" disabled={!!busy} onClick={() => { setResult(null); setError(null); setEditorial(null); }} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.88rem] text-mocha">
+          <button type="button" disabled={!!busy} onClick={() => { setResult(null); setError(null); setEditorial(null); }} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.95rem] text-mocha">
             <RotateCcw strokeWidth={1.5} className="h-4 w-4" /> לנסות סגנון אחר / שוב
           </button>
         </div>

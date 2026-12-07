@@ -65,7 +65,7 @@ export function VoiceNotes({ value, onChange, disabled }: { value: string; onCha
   return (
     <div className="rounded-2xl border border-espresso/10 bg-white p-4">
       <p className="text-[0.95rem] text-espresso">איך זה ייראה?</p>
-      <p className="mt-0.5 text-[0.78rem] leading-relaxed text-taupe">
+      <p className="mt-0.5 text-[0.85rem] leading-relaxed text-taupe">
         הקליטי או כתבי: עם מה לשלב (נעליים, תיק, חגורה, מעיל), כיסוי ראש, תנוחה, אווירה, רקע. הבגד עצמו לא ישתנה.
       </p>
       <textarea
@@ -87,9 +87,9 @@ export function VoiceNotes({ value, onChange, disabled }: { value: string; onCha
           </button>
         )}
         {state === "rec" && <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#9a3b2a]" aria-hidden />}
-        {value && state === "idle" && <button type="button" onClick={() => onChange("")} className="text-[0.8rem] text-taupe underline underline-offset-4">ניקוי</button>}
+        {value && state === "idle" && <button type="button" onClick={() => onChange("")} className="text-[0.88rem] text-taupe underline underline-offset-4">ניקוי</button>}
       </div>
-      {error && <p role="alert" className="mt-2 text-[0.82rem] text-[#7a3a24]">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-[0.9rem] text-[#7a3a24]">{error}</p>}
     </div>
   );
 }

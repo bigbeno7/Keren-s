@@ -21,7 +21,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
       <PageTitle
         title={item.title}
         sub={`מספר פריט KR-${item.id.toUpperCase()}`}
-        action={item.status === "published" ? <Link href={`/product/item-${item.id}`} target="_blank" className="text-[0.85rem] underline underline-offset-4">באתר ↗</Link> : undefined}
+        action={item.status === "published" ? <Link href={`/product/item-${item.id}`} target="_blank" className="text-[0.92rem] underline underline-offset-4">באתר ↗</Link> : undefined}
       />
       <ItemForm item={item} />
       {item.images.length > 0 && (
@@ -35,7 +35,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
       )}
       <h2 className="mt-10 mb-3 text-[1.1rem]">היסטוריית השכרות</h2>
       {rentals.length === 0 ? (
-        <p className="text-[0.88rem] text-taupe">עוד לא הושכר.</p>
+        <p className="text-[0.95rem] text-taupe">עוד לא הושכר.</p>
       ) : (
         <ul className="space-y-2">
           {rentals.map((r) => (

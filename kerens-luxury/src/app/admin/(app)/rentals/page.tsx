@@ -23,7 +23,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
       <PageTitle title="השכרות" action={<AddButton href="/admin/rentals/new" label="השכרה" />} />
       <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
         {tabs.map((t) => (
-          <Link key={t.id} href={`/admin/rentals?f=${t.id}`} className={cn("rounded-full border px-4 py-1.5 text-[0.85rem] whitespace-nowrap", filter === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
+          <Link key={t.id} href={`/admin/rentals?f=${t.id}`} className={cn("rounded-full border px-4 py-1.5 text-[0.92rem] whitespace-nowrap", filter === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
             {t.he}
           </Link>
         ))}
