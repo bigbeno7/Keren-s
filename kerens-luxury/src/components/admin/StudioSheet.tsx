@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw, Copy, Download } from "lucide-react";
 import { studioImage, uploadPhoto, type Editorial } from "./upload";
 import { composeStudio, dataUrlToBlob } from "./compose";
-import { resizeImage } from "./resize";
+import { resizeImage, frameImage } from "./resize";
 import { VoiceNotes } from "./VoiceNotes";
 import { btnPrimary, btnGhost } from "./ui";
 import { cn } from "@/lib/format";
@@ -85,7 +85,8 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
     setError(null);
     try {
       const file = new File([await dataUrlToBlob(result)], "studio.jpg", { type: "image/jpeg" });
-      const [full, thumb] = await Promise.all([resizeImage(file, 1600, 0.9), resizeImage(file, 640, 0.8)]);
+      const full = await frameImage(file, 1600, 0.9);
+      const thumb = await resizeImage(new File([full], "t.jpg", { type: "image/jpeg" }), 640, 0.8);
       onDone(await uploadPhoto(full, thumb), replace);
     } catch (e) {
       setError(e instanceof Error ? e.message : "השמירה נכשלה");

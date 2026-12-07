@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
 import { saveItemAction } from "@/app/admin/actions";
 import { uploadPhoto } from "./upload";
-import { resizeImage } from "./resize";
+import { resizeImage, frameImage } from "./resize";
 import { StudioSheet } from "./StudioSheet";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
 import { cn } from "@/lib/format";
@@ -59,6 +59,38 @@ export function ItemForm({ item }: { item?: Item }) {
       setWriting(false);
     }
   }
+  /** Photos uploaded before auto-framing may not be 4:5 → offer a one-tap fix. */
+  const [offFrame, setOffFrame] = useState<string[]>([]);
+  const [framing, setFraming] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    Promise.all(images.map((src) => new Promise<string | null>((res) => {
+      const img = new Image();
+      img.onload = () => res(Math.abs(img.naturalWidth / img.naturalHeight - 0.8) > 0.012 ? src : null);
+      img.onerror = () => res(null);
+      img.src = `${src}?w=640`;
+    }))).then((r) => { if (alive) setOffFrame(r.filter(Boolean) as string[]); });
+    return () => { alive = false; };
+  }, [images]);
+
+  async function fixFrames() {
+    setFraming(true);
+    setError(null);
+    try {
+      for (const src of offFrame) {
+        const orig = await (await fetch(src)).blob();
+        const full = await frameImage(orig, 1600);
+        const thumb = await resizeImage(new File([full], "t.jpg", { type: "image/jpeg" }), 640, 0.8);
+        const path = await uploadPhoto(full, thumb);
+        setImages((im) => im.map((x) => (x === src ? path : x)));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "ההתאמה לא הצליחה");
+    } finally {
+      setFraming(false);
+    }
+  }
+
   const [saving, startSave] = useTransition();
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
@@ -75,7 +107,9 @@ export function ItemForm({ item }: { item?: Item }) {
     for (const f of list) {
       try {
         // Info photos are mostly labels: keep them sharper so the text stays legible.
-        const [full, thumb] = await Promise.all([resizeImage(f, kind === "info" ? 2000 : 1600, kind === "info" ? 0.92 : undefined), resizeImage(f, 640, 0.8)]);
+        // Site photos are fitted to the site's 4:5 frame; info photos keep their shape (and stay sharper for labels).
+        const full = kind === "site" ? await frameImage(f, 1600) : await resizeImage(f, 2000, 0.92);
+        const thumb = await resizeImage(new File([full], "t.jpg", { type: "image/jpeg" }), 640, 0.8);
         const path = await uploadPhoto(full, thumb);
         add((im) => [...im, path]);
       } catch (e) {
@@ -131,6 +165,14 @@ export function ItemForm({ item }: { item?: Item }) {
             </div>
           ))}
         </div>
+        {offFrame.length > 0 && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-cream px-3 py-2.5 text-[0.82rem] text-mocha">
+            <span>{offFrame.length === 1 ? "תמונה אחת לא בגודל של האתר ועלולה להיחתך" : `${offFrame.length} תמונות לא בגודל של האתר ועלולות להיחתך`}</span>
+            <button type="button" onClick={fixFrames} disabled={framing} className="shrink-0 rounded-full bg-espresso px-3 py-1.5 text-[0.78rem] text-ivory disabled:opacity-60">
+              {framing ? "מתאימה…" : "התאמה אוטומטית"}
+            </button>
+          </div>
+        )}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => camera.current?.click()} className={btnGhost}>
             <Camera strokeWidth={1.4} className="h-5 w-5" /> צילום
