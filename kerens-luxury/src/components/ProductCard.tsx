@@ -42,8 +42,9 @@ export function ProductCard({ p, priority = false, sizes, className }: { p: Prod
           </span>
         </div>
         <div className="mt-4 text-center">
-          <p className="truncate">
-            <DesignerName slug={p.designer} className="text-[1.12rem] leading-tight font-medium tracking-[0.06em] md:text-[1.2rem]" />
+          {/* Long maison names (Victoria Beckham, Alexander McQueen) wrap to a second line instead of being cut off */}
+          <p className="px-1 text-[1.02rem] leading-[1.2] font-medium tracking-[0.03em] [text-wrap:balance] sm:text-[1.12rem] md:text-[1.2rem] md:tracking-[0.06em]">
+            <DesignerName slug={p.designer} />
           </p>
           <h3 className="mt-1 line-clamp-1 px-1 text-[0.88rem] text-mocha">{p.nameHe}</h3>
           <p className="mt-2 flex items-center justify-center gap-2 text-[0.92rem] tabular-nums">
