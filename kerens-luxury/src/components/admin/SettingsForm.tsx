@@ -18,10 +18,10 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
     >
       <Card className="space-y-4">
         <p className="text-[0.82rem] text-mocha">בקשות תשלום</p>
-        <Field label="קישור לתשלום" hint="קישור ביט / פייבוקס / דף תשלום — יצורף לכל בקשת תשלום בוואטסאפ">
+        <Field label="קישור לתשלום" hint="לא חובה. בלי קישור, ההודעה מבקשת תשלום בביט או בפייבוקס למספר של קרן. אפשר להוסיף קישור לדף תשלום (למשל מחשבונית ירוקה / פייבוקס לעסקים).">
           <input name="payment_link" defaultValue={settings.payment_link} type="url" dir="ltr" placeholder="https://" className={cn(inputCls, "text-right")} />
         </Field>
-        <Field label="הערה בבקשת תשלום" hint="למשל: אפשר גם בהעברה בנקאית — פרטים בפרטי">
+        <Field label="הערה בבקשת תשלום" hint="אם תכתבי כאן משהו, הוא יחליף את שורת ברירת המחדל ('אפשר לשלם בביט או בפייבוקס למספר…')">
           <textarea name="payment_note" defaultValue={settings.payment_note} rows={2} className={cn(inputCls, "h-auto py-3")} />
         </Field>
       </Card>

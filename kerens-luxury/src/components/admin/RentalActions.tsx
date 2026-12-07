@@ -40,7 +40,8 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
     `לשריון ${items} לאירוע ב${formatDate(r.event_date)}:`,
     `סכום לתשלום: ${formatPrice(due)}`,
     paymentLink ? `לתשלום: ${paymentLink}` : "",
-    paymentNote,
+    // No link and no note in Settings → pay by phone number (works in both bit and PayBox).
+    paymentNote || (!paymentLink ? `אפשר לשלם בביט או בפייבוקס למספר ${brand.whatsapp} (קרן)` : ""),
     `ביטול מלא אפשרי בתוך ${terms.freeCancelHours} שעות מהשריון.`,
   ].filter(Boolean).join("\n");
   const pickupText = `היי ${first}, תזכורת: איסוף ${items} ב${formatDate(r.pickup_date)}. בעת האיסוף נלקחת מסגרת ביטחון בגובה ${formatPrice(r.total)}. מחכה לך! ${brand.name}`;
@@ -91,7 +92,7 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
             <button type="button" onClick={() => openWA(payText, () => r.payment_status === "unpaid" && act({ payment_status: "requested" as PaymentStatus }))} className={cn(btnPrimary, "w-full")}>
               <MessageCircle className="h-4 w-4" strokeWidth={1.4} /> שליחת בקשת תשלום · {formatPrice(due)}
             </button>
-            {!paymentLink && <p className="text-[0.78rem] text-taupe">טיפ: הוסיפי קישור תשלום (ביט / פייבוקס) בהגדרות, והוא יצורף להודעה.</p>}
+            {!paymentLink && !paymentNote && <p className="text-[0.78rem] text-taupe">ההודעה מבקשת תשלום בביט או בפייבוקס למספר {brand.whatsapp}. אפשר לשנות בהגדרות ← בקשות תשלום.</p>}
             <div className="flex gap-2">
               <input value={paid} onChange={(e) => setPaid(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(r.total)} dir="ltr" className={cn(inputCls, "flex-1")} aria-label="סכום ששולם" />
               <button type="button" disabled={pending} onClick={() => {
