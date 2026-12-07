@@ -6,7 +6,14 @@ import { useState } from "react";
 import type { Product } from "@/data/types";
 import { formatPrice, cn } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
+import { getDesigner } from "@/data/catalog";
 import { WishButton } from "./WishButton";
+
+/** Font size that fits the name on one line: capitals are wider than lower case. */
+function nameSize(name: string) {
+  const em = [...name].reduce((w, ch) => w + (ch === " " ? 0.26 : ch >= "A" && ch <= "Z" ? 0.64 : 0.46), 0) || 1;
+  return `min(1.2rem, ${(94 / em).toFixed(2)}cqw)`;
+}
 
 export function ProductCard({ p, priority = false, sizes, className, swipe = true }: { p: Product; priority?: boolean; sizes?: string; className?: string; swipe?: boolean }) {
   const isNew = p.addedDaysAgo <= 5;
@@ -67,9 +74,12 @@ export function ProductCard({ p, priority = false, sizes, className, swipe = tru
           </span>
         </div>
         <div className="mt-4 text-center">
-          {/* Long maison names (Victoria Beckham, Alexander McQueen) wrap to a second line instead of being cut off */}
-          <p className="px-1 text-[1.02rem] leading-[1.2] font-medium tracking-[0.03em] [text-wrap:balance] sm:text-[1.12rem] md:text-[1.2rem] md:tracking-[0.06em]">
-            <DesignerName slug={p.designer} />
+          {/* Maison name always on one line so every card in a row lines up:
+              long names (VVB Victoria Beckham) shrink to fit the card width. */}
+          <p className="@container overflow-hidden px-1 whitespace-nowrap">
+            <span className="block leading-[1.25] font-medium tracking-[0.03em] md:tracking-[0.05em]" style={{ fontSize: nameSize(getDesigner(p.designer).name) }}>
+              <DesignerName slug={p.designer} />
+            </span>
           </p>
           <h3 className="mt-1 line-clamp-1 px-1 text-[0.88rem] text-mocha">{p.nameHe}</h3>
           <p className="mt-2 flex items-center justify-center gap-2 text-[0.92rem] tabular-nums">
