@@ -94,7 +94,7 @@ export function NewArrivals() {
       >
         {items.map((p, i) => (
           <Reveal key={p.id} delay={Math.min(i, 4) * 0.08} className="w-[68vw] shrink-0 snap-start sm:w-[44vw] md:w-[30vw] lg:w-[23vw] 2xl:w-[340px]">
-            <ProductCard p={p} sizes="(min-width: 1024px) 23vw, (min-width: 768px) 30vw, 68vw" />
+            <ProductCard p={p} swipe={false} sizes="(min-width: 1024px) 23vw, (min-width: 768px) 30vw, 68vw" />
           </Reveal>
         ))}
         <Link

@@ -2,25 +2,52 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import type { Product } from "@/data/types";
 import { formatPrice, cn } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
 import { WishButton } from "./WishButton";
 
-export function ProductCard({ p, priority = false, sizes, className }: { p: Product; priority?: boolean; sizes?: string; className?: string }) {
+export function ProductCard({ p, priority = false, sizes, className, swipe = true }: { p: Product; priority?: boolean; sizes?: string; className?: string; swipe?: boolean }) {
   const isNew = p.addedDaysAgo <= 5;
   const sz = sizes ?? "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
+  // Phone: swipe through the photos right in the grid (desktop keeps the hover cross-fade).
+  const pics = p.images.filter(Boolean).slice(0, 6);
+  const carousel = swipe && pics.length > 1;
+  const [shown, setShown] = useState(0);
   return (
     <article className={cn("group relative", className)}>
       <Link href={`/product/${p.slug}`} className="block" aria-label={`${p.nameHe} — השכרה ${formatPrice(p.rentalPrice)}`}>
         <div className="frame relative aspect-[4/5] overflow-hidden">
+          {carousel && (
+            <>
+              <div
+                className="no-scrollbar absolute inset-0 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain md:hidden"
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  setShown(Math.round(Math.abs(el.scrollLeft) / el.clientWidth));
+                }}
+              >
+                {pics.map((src, i) => (
+                  <div key={src + i} className="relative h-full w-full shrink-0 snap-center snap-always">
+                    <Image src={src} alt={i === 0 ? p.nameHe : ""} fill priority={priority && i === 0} sizes={sz} className="grade object-cover" />
+                  </div>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center gap-1 md:hidden" aria-hidden>
+                {pics.map((_, i) => (
+                  <span key={i} className={cn("h-[2px] rounded-full transition-all duration-500", shown === i ? "w-5 bg-espresso/80" : "w-2.5 bg-espresso/25")} />
+                ))}
+              </div>
+            </>
+          )}
           <Image
             src={p.images[0]}
             alt={p.nameHe}
             fill
             priority={priority}
             sizes={sz}
-            className="grade object-cover transition-transform duration-[1.6s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.035]"
+            className={cn(carousel && "max-md:hidden", "grade object-cover transition-transform duration-[1.6s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.035]")}
           />
           {/* Second image cross-fades in on hover (desktop) */}
           {p.images[1] && (
