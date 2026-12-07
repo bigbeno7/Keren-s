@@ -23,7 +23,7 @@ const NO_BRANDS =
 
 const PROMPTS = {
   ai_studio: `Turn this snapshot into a professional luxury e-commerce studio photograph of the same garment. Remove every person, hand, arm and body part, the hanger hook held by hand, and the whole background. Show the garment front-facing on an invisible ghost mannequin, centred, filling most of a 4:5 portrait frame, on a seamless warm ivory (#F4EEE5) studio backdrop with soft, even, diffused lighting and a subtle natural shadow beneath. ${KEEP}`,
-  ai_model: `Create a photorealistic luxury fashion editorial photograph of an elegant woman in her late twenties to early thirties wearing this exact garment, full length, standing naturally in a refined, softly lit setting that suits the garment, 4:5 portrait frame. Natural beauty, polished hair and make-up, minimal fine jewellery, sophisticated accessories. ${MODEST_INLINE} ${NO_BRANDS} ${KEEP}`,
+  ai_model: `Create a photorealistic luxury fashion editorial photograph of an elegant woman in her late twenties to early thirties wearing this exact garment, full length, standing naturally in a refined, softly lit setting that suits the garment, 4:5 portrait frame. Framing: the entire figure is inside the frame — clear space above the top of the head and below the shoes; never crop the head, face or feet. Natural beauty, polished hair and make-up, minimal fine jewellery, sophisticated accessories. ${MODEST_INLINE} ${NO_BRANDS} ${KEEP}`,
 } as const;
 export type AIMode = keyof typeof PROMPTS;
 
@@ -73,7 +73,7 @@ export function editorialPrompt(direction: string, notes = "") {
   const n = notes.replace(/\s+/g, " ").trim().slice(0, 1500);
   return `${direction.trim()}
 
-Fixed rules that override everything above: ${KEEP} Do not add belts, buttons, embellishments or anything that changes the garment's design. ${NO_BRANDS} ${MODEST} Photorealistic: a real fashion photograph with true fabric texture, natural skin and realistic proportions — not an illustration or a render. Full-length, 4:5 portrait frame.${n ? `
+Fixed rules that override everything above: ${KEEP} Do not add belts, buttons, embellishments or anything that changes the garment's design. ${NO_BRANDS} ${MODEST} Photorealistic: a real fashion photograph with true fabric texture, natural skin and realistic proportions — not an illustration or a render. Full-length, 4:5 portrait frame. Framing: the entire figure is inside the frame — clear space above the top of the head and below the shoes; never crop the head, face or feet.${n ? `
 
 Styling direction from the boutique owner (may be in Hebrew) — follow it where it applies, within the fixed rules: "${n}".` : ""}`;
 }

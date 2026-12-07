@@ -20,7 +20,7 @@ Step 4 — professional styling. Build a complete look around it, as if dressing
 
 Step 5 — an original scene that fits the garment's character, chosen fresh each time (for example: a classic Parisian piece — an elegant Paris street or a historic French salon; a romantic Italian piece — an Italian villa, palazzo or Mediterranean garden; a minimalist piece — a modern gallery or clean architectural space; a dramatic evening piece — a grand hall, marble staircase or cinematic evening light; luxurious everyday wear — a European café or an elegant city street; an avant-garde piece — an artist's studio or unusual architecture). Choose the place from the garment, not the other way round. Never place brand names, shop signs, logos or lettering in the scene.
 
-Step 6 — the photograph: full-length, high quality, professional lighting, realistic proportions and accurate fabric texture. It must look like a real fashion-production photograph, not an illustration. The model sits naturally in the setting, in a pose that reflects the garment's character.
+Step 6 — the photograph: full-length, with the whole figure in frame — clear space above the head and below the shoes, never cropping the head, face or feet; high quality, professional lighting, realistic proportions and accurate fabric texture. It must look like a real fashion-production photograph, not an illustration. The model sits naturally in the setting, in a pose that reflects the garment's character.
 
 The most important rule: do not turn every garment into the same style. Let every garment tell its own story.
 

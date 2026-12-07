@@ -106,7 +106,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className={cn("relative mx-auto aspect-[4/5] w-full overflow-hidden rounded-2xl bg-cream transition-all", result || busy ? "max-w-sm" : "max-w-[13rem]")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={result && !showOrig ? result : `${src}?w=1600`} alt="" className={cn("h-full w-full", result && !showOrig ? "object-cover" : "object-contain")} />
+          <img src={result && !showOrig ? result : `${src}?w=1600`} alt="" className="h-full w-full object-contain" />
           {busy === "make" && (
             <div className="absolute inset-0 grid place-items-center bg-ivory/70 text-center">
               <div>
