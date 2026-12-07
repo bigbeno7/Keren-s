@@ -51,9 +51,9 @@ export async function composeStudio(cutoutSrc: string): Promise<Blob> {
 
   // Backdrop: seamless ivory sweep with a soft light from above.
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#f7f2ea");
-  bg.addColorStop(0.72, "#f1eadf");
-  bg.addColorStop(1, "#e9e0d2");
+  bg.addColorStop(0, "#fcfaf6");
+  bg.addColorStop(0.72, "#f8f4ed");
+  bg.addColorStop(1, "#f2ebe0");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   const glow = ctx.createRadialGradient(W / 2, H * 0.32, 0, W / 2, H * 0.32, W * 0.75);
@@ -104,7 +104,7 @@ export async function instagramFrame(src: string): Promise<Blob> {
   c.width = W;
   c.height = H;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#f4eee5";
+  ctx.fillStyle = "#f8f4ed";
   ctx.fillRect(0, 0, W, H);
   const r = img.naturalWidth / img.naturalHeight;
   if (r >= 0.7 && r <= 0.9) {
