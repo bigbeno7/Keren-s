@@ -156,10 +156,9 @@
   .link-arrow svg { transition: transform 0.5s var(--ease-luxe); }
   .link-arrow:hover svg { transform: translateX(-4px); }
 
-  /* Product photography sits on a quiet stone surface; white studio backgrounds
-     melt into it instead of reading as a white box on the page. */
-  .frame { background: #efe9df; }
-  .frame img { mix-blend-mode: multiply; }
+  /* Product photography sits on a soft cream surface; photos keep their own
+     light tones (no blending, which darkened the backgrounds). */
+  .frame { background: #f6f0e6; }
 
   /* Refined label — "New", "Reserved" */
   .tag {
