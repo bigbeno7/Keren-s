@@ -8,14 +8,14 @@ const assistant = Assistant({ subsets: ["hebrew", "latin"], weight: ["300", "400
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-cormorant", display: "swap" });
 
 const description =
-  "KEREN'S — השכרת שמלות ערב ופריטי יוקרה לאירועים בתל אביב: Dior, Chanel, Valentino ועוד. לבוש צנוע ומהודר לחתונה, בר מצווה, חינה וערב גאלה. נקי ומוכן, איסוף ערב לפני והחזרה למחרת.";
+  "KEREN'S — השכרת שמלות ערב ופריטי יוקרה לאירועים, משואורום פרטי ביד בנימין: Dior, Chanel, Valentino ועוד. לבוש צנוע ומהודר לחתונה, בר מצווה, חינה וערב גאלה. נקי ומוכן, איסוף ערב לפני והחזרה למחרת.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(brand.siteUrl),
-  title: { default: `${brand.nameAscii} | השכרת שמלות ערב יוקרתיות לאירועים בתל אביב`, template: `%s · ${brand.nameAscii}` },
+  title: { default: `${brand.nameAscii} | השכרת שמלות ערב יוקרתיות לאירועים`, template: `%s · ${brand.nameAscii}` },
   description,
   applicationName: brand.nameAscii,
-  keywords: ["השכרת שמלות ערב", "השכרת שמלות", "שמלות ערב להשכרה", "השכרת שמלות יוקרה", "שמלות לאירוע", "אופנה צנועה", "השכרת בגדי מעצבים", "תל אביב", "KEREN'S", "Keren's luxury rental"],
+  keywords: ["השכרת שמלות ערב", "השכרת שמלות", "שמלות ערב להשכרה", "השכרת שמלות יוקרה", "שמלות לאירוע", "אופנה צנועה", "השכרת בגדי מעצבים", "יד בנימין", "גדרה", "רחובות", "אשדוד", "בית שמש", "KEREN'S", "Keren's luxury rental"],
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   openGraph: {
     type: "website",

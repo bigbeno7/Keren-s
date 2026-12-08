@@ -10,7 +10,7 @@ export const brand = {
   descriptorEn: "Luxury Rental",
   descriptorHe: "השכרת שמלות ערב ופריטי יוקרה לאירועים",
   siteUrl: "https://kerensluxury.com",
-  cityEn: "Tel Aviv",
+  cityEn: "Yad Binyamin",
   established: "MMXXVI",
   instagramHandle: "@kerens.boutique",
   email: "hello@kerensluxury.com",
@@ -22,7 +22,7 @@ export const brand = {
    * instead of opening WhatsApp.
    */
   whatsappIntl: "972586884212",
-  showroomHe: "שואורום פרטי בתל אביב · בתיאום מראש",
+  showroomHe: "שואורום פרטי ביד בנימין · בתיאום מראש",
 } as const;
 
 /**

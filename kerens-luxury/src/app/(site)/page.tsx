@@ -5,7 +5,7 @@ import { DesignerMarquee, NewArrivals, CategoryMosaic, HowItWorks, Story, Campai
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-/** Tells Google who we are: a clothing-rental business in Tel Aviv, booked by WhatsApp. */
+/** Tells Google who we are: a clothing-rental business in Yad Binyamin, booked by WhatsApp. */
 const business = {
   "@context": "https://schema.org",
   "@type": "ClothingStore",
@@ -19,8 +19,8 @@ const business = {
   telephone: `+${brand.whatsappIntl}`,
   email: brand.email,
   priceRange: "₪₪₪",
-  address: { "@type": "PostalAddress", addressLocality: "Tel Aviv", addressCountry: "IL" },
-  areaServed: { "@type": "City", name: "Tel Aviv" },
+  address: { "@type": "PostalAddress", addressLocality: "Yad Binyamin", addressCountry: "IL" },
+  areaServed: ["Yad Binyamin","Gedera","Rehovot","Ness Ziona","Yavne","Gan Yavne","Mazkeret Batya","Kiryat Ekron","Kiryat Malakhi","Ashdod","Ashkelon","Kiryat Gat","Beit Shemesh","Rishon LeZion","Modiin","Tel Aviv-Yafo"].map((name) => ({ "@type": "City", name })),
   knowsLanguage: ["he", "en"],
   contactPoint: { "@type": "ContactPoint", telephone: `+${brand.whatsappIntl}`, contactType: "customer service", availableLanguage: ["Hebrew", "English"] },
 };
