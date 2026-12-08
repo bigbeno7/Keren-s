@@ -7,11 +7,27 @@ const frank = Frank_Ruhl_Libre({ subsets: ["hebrew", "latin"], weight: ["300", "
 const assistant = Assistant({ subsets: ["hebrew", "latin"], weight: ["300", "400", "500", "600"], variable: "--font-assistant", display: "swap" });
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-cormorant", display: "swap" });
 
+const description =
+  "KEREN'S — השכרת שמלות ערב ופריטי יוקרה לאירועים בתל אביב: Dior, Chanel, Valentino ועוד. לבוש צנוע ומהודר לחתונה, בר מצווה, חינה וערב גאלה. נקי ומוכן, איסוף ערב לפני והחזרה למחרת.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(brand.siteUrl),
-  title: { default: `${brand.nameAscii} — ${brand.taglineHe}`, template: `%s · ${brand.nameAscii}` },
-  description: "השכרת שמלות ערב ופריטי יוקרה לאירועים, מבתי האופנה הגדולים. לבוש צנוע ומהודר, נקי ומוכן — איסוף ערב לפני, החזרה למחרת.",
-  robots: { index: false, follow: false },
+  title: { default: `${brand.nameAscii} | השכרת שמלות ערב יוקרתיות לאירועים בתל אביב`, template: `%s · ${brand.nameAscii}` },
+  description,
+  applicationName: brand.nameAscii,
+  keywords: ["השכרת שמלות ערב", "השכרת שמלות", "שמלות ערב להשכרה", "השכרת שמלות יוקרה", "שמלות לאירוע", "אופנה צנועה", "השכרת בגדי מעצבים", "תל אביב", "KEREN'S", "Keren's luxury rental"],
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  openGraph: {
+    type: "website",
+    locale: "he_IL",
+    siteName: brand.nameAscii,
+    url: brand.siteUrl,
+    title: `${brand.nameAscii} | השכרת שמלות ערב יוקרתיות לאירועים`,
+    description,
+    images: [{ url: "/images/hero-atelier.jpg", alt: "KEREN'S — השכרת שמלות ערב יוקרתיות" }],
+  },
+  twitter: { card: "summary_large_image" },
+  icons: { icon: [{ url: "/app-icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/app-icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
