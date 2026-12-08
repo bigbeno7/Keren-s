@@ -13,7 +13,7 @@ export const brand = {
   cityEn: "Tel Aviv",
   established: "MMXXVI",
   instagramHandle: "@kerens.boutique",
-  email: "hello@kerens.example",
+  email: "hello@kerensluxury.com",
   phone: "03-000-0000",
   whatsapp: "058-688-4212",
   /**

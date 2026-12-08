@@ -17,6 +17,7 @@ const business = {
   logo: `${brand.siteUrl}/app-icons/icon-512.png`,
   image: `${brand.siteUrl}/images/hero-atelier.jpg`,
   telephone: `+${brand.whatsappIntl}`,
+  email: brand.email,
   priceRange: "₪₪₪",
   address: { "@type": "PostalAddress", addressLocality: "Tel Aviv", addressCountry: "IL" },
   areaServed: { "@type": "City", name: "Tel Aviv" },
