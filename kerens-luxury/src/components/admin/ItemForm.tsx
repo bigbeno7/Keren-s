@@ -9,6 +9,7 @@ import { saveItemAction } from "@/app/admin/actions";
 import { uploadPhoto } from "./upload";
 import { resizeImage, frameImage } from "./resize";
 import { StudioSheet, type StudioState } from "./StudioSheet";
+import { RecordButton } from "./VoiceNotes";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -40,7 +41,7 @@ export function ItemForm({ item }: { item?: Item }) {
   const autoCls = "border-champagne bg-[#fbf6ec]";
 
   /** AI copy: reads the form, sends photos + fields; whatever is in the description box counts as Keren's notes. */
-  async function writeDescription() {
+  async function writeDescription(spoken = "") {
     const f = form.current;
     if (!f) return;
     const val = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "").trim();
@@ -52,7 +53,7 @@ export function ItemForm({ item }: { item?: Item }) {
       const r = await fetch("/admin/api/describe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images, info, title: val("title"), designer: val("designer"), category: cat?.he ?? "", size: val("size"), color: val("color"), notes: desc.value }),
+        body: JSON.stringify({ images, info, title: val("title"), designer: val("designer"), category: cat?.he ?? "", size: val("size"), color: val("color"), notes: [desc.value.trim(), spoken && `(הוקלט בדיבור) ${spoken}`].filter(Boolean).join("\n") }),
       });
       const j = (await r.json().catch(() => null)) as { description?: string; title?: string; color?: string; designer?: string; size?: string; category?: string; error?: string } | null;
       if (!r.ok || !j?.description) throw new Error(j?.error ?? `השרת לא הגיב כמו שצריך (קוד ${r.status})`);
@@ -249,7 +250,7 @@ export function ItemForm({ item }: { item?: Item }) {
           <textarea name="description" defaultValue={item?.description} rows={6} disabled={writing} placeholder="בד, גזרה, למה היא מיוחדת, לאיזה אירוע מתאימה…" className={cn(inputCls, "h-auto py-3 leading-relaxed")} />
         </Field>
         <div className="flex items-center gap-3">
-          <button type="button" onClick={writeDescription} disabled={writing || (!images.length && !info.length) || uploading > 0 || infoUploading > 0} className={cn(btnPrimary, "flex-1 bg-champagne text-espresso")}>
+          <button type="button" onClick={() => writeDescription()} disabled={writing || (!images.length && !info.length) || uploading > 0 || infoUploading > 0} className={cn(btnPrimary, "flex-1 bg-champagne text-espresso")}>
             {writing ? <><Loader2 className="h-4 w-4 animate-spin" /> קוראת את התמונות וכותבת…</> : <><Sparkles strokeWidth={1.4} className="h-4 w-4" /> כתיבת תיאור ומילוי פרטים</>}
           </button>
           {prevDesc !== null && !writing && (
@@ -257,6 +258,16 @@ export function ItemForm({ item }: { item?: Item }) {
               <Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול
             </button>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-cream/70 p-3">
+          <RecordButton
+            label="הקלטת תיאור בקול"
+            busyLabel="מתמללת…"
+            disabled={writing || (!images.length && !info.length) || uploading > 0 || infoUploading > 0}
+            onText={(text) => writeDescription(text)}
+            className="flex-1"
+          />
+          <p className="w-full text-[0.82rem] leading-relaxed text-taupe">מספרים על הפריט במילים שלך (בד, גזרה, מידה, למה הוא מיוחד) — ה-AI מנסח מזה תיאור יפה ומכניס אותו לשדה.</p>
         </div>
         {!images.length && !info.length && <p className="text-[0.82rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
         {descError && <p role="alert" className="text-[0.92rem] text-[#7a3a24]">{descError}</p>}
