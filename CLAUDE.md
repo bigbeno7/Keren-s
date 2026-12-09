@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+Repository: `kerens-luxury/` is the KEREN'S rental site (Next.js on Cloudflare Workers, D1 + KV).
+`social-kit/` holds social and Google Business launch graphics.
+
+## KEREN'S Media Hub (shared media library)
+
+A private Google Drive folder, "KEREN'S Media Hub", owned by the KEREN'S Google account, is the
+shared working library for ChatGPT (creative and marketing), Claude (website and inventory) and
+Ben/Keren (approvals). Its root file `MEDIA_WORKFLOW.md` is the binding protocol; this section
+is Claude's summary of it.
+
+Never commit folder links, Drive file IDs, account e-mails, passwords or tokens to this repo.
+Find the hub with the Google Drive connector by searching for the folder title.
+
+### Folders
+`00 - Media Index` (index records) · `01 - Brand Identity` · `02 - Original Products` (immutable
+garment photos) · `03 - Product Photography` (processed) · `04 - Fashion Editorial` (AI must be
+labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the site uses) ·
+`07 - Social Media` · `08 - Pending Approval` · `09 - Approved Media` · `10 - Archive`
+
+### Rules
+- Copy, never delete or overwrite. Keep original bytes and file names. Do not change the live
+  site or its storage (D1/KV) as part of media sync.
+- Upload binaries with `disableConversionToGoogleType: true` and a hash-pinned file reference;
+  confirm the returned `fileSize` equals the local size. JPG and PNG upload at full size,
+  byte-identical (verified by SHA-256 round trip).
+- Deduplicate by SHA-256 / size against the index before uploading.
+- Product IDs: only real website IDs (`KR-` + item id, upper-case, from the D1 `items` table).
+  Never invent one. The sample catalog in `src/data/products.ts` (K-1001...) is fictional
+  Unsplash stock and is recorded only as `sample_ref`, never as a product.
+- Keep original / processed / AI-generated separate (folder + `asset_type`). AI images must say
+  so in the file name or index; a concept rendering is not the real showroom.
+- Nothing counts as approved because it is on the site or in a folder. Approval = an index
+  record with `approval_status=approved`, `approved_by` (Ben or Keren) and a date. Publish only
+  approved media.
+- New media Claude creates goes to the matching folder (drafts usually `08 - Pending Approval`)
+  and gets an index record in the same session.
+
+### Connector limits (Google Drive MCP)
+- It can create files and folders anywhere in the hub, but can only edit, move or trash files it
+  created itself. Files made by ChatGPT or by hand are read-only to it (check `canEdit`,
+  `canMoveItemWithinDrive`, `canTrash`). Do not try to work around this or widen sharing.
+- It cannot rewrite a file's content. Hence the index is append-only (below).
+
+### Media index (`00 - Media Index`)
+- One CSV per batch: `YYYY-MM-DD_<tool>_<NNN>.csv` (tool = claude | chatgpt | human), plain
+  text/csv, never edited after upload. Format and columns: `MEDIA_INDEX_README.md` in that
+  folder.
+- Effective state: read all CSVs; per `drive_file_id` the latest record wins.
+- Corrections, approvals and new versions are new records (use `supersedes` for replacements).
+
+### Sync status
+- 2026-12-09, batch 001: all 113 repository images (93 sample-catalog stock, 5 site banners,
+  3 app icons, 2 site screenshots, 10 social-kit graphics) copied to `06` / `07`; 113/113
+  size-verified, 0 duplicates, 0 failures; all `unreviewed`. Reference rows added for the 7
+  images ChatGPT had already placed.
+- Not yet synced: the real `KR-` item photos. They live in Cloudflare KV (`MEDIA`), served
+  from `/media/p/...` and listed in D1 `items.images`. They are already processed by the admin
+  upload (resized/framed JPEG), so they are `processed`, not originals; the originals are on
+  Keren's phone. Reaching them needs network access to the live site or a Cloudflare API token
+  with read access to D1 and KV.
