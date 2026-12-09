@@ -178,7 +178,60 @@ function Accordion({ title, children, defaultOpen = false }: { title: string; ch
   );
 }
 
-export function ProductView({ p, related }: { p: Product; related: Product[] }) {
+/** "The full outfit": this piece + the other pieces of the same suit/set, bookable together. */
+function OutfitBox({ p, set }: { p: Product; set: Product[] }) {
+  const { addToBag, inBag, setBagOpen, notify, eventDate, extraDays } = useStore();
+  const pieces = [p, ...set];
+  const total = pieces.reduce((s, x) => s + x.rentalPrice, 0);
+  const taken = eventDate ? pieces.filter((x) => isBooked(x, eventDate, extraDays)) : [];
+  const allIn = pieces.every((x) => inBag(x.id));
+  const addAll = () => {
+    if (!allIn) {
+      if (taken.length) {
+        notify("חלק מהחליפה משוריין בתאריך הזה", `${taken.map((x) => x.nameHe).join(", ")} — בחרי תאריך אחר, או הוסיפי רק את החלקים הפנויים.`);
+        return;
+      }
+      pieces.forEach((x) => addToBag(x.id));
+      notify("החליפה המלאה נוספה לבקשה", "בחרי תאריך ושלחי את הבקשה לקרן.");
+    }
+    setBagOpen(true);
+  };
+  return (
+    <section aria-label="החליפה המלאה" className="mt-6 border border-champagne/50 bg-linen/60 p-4">
+      <p className="tag">החליפה המלאה</p>
+      <p className="mt-2 text-[0.86rem] text-mocha">הפריט הזה הוא חלק מחליפה. אפשר לשריין כל חלק לבד, או את כולה יחד.</p>
+      <ul className="mt-4 space-y-2.5">
+        {pieces.map((x) => {
+          const off = taken.includes(x);
+          const row = (
+            <span className="flex items-center gap-3">
+              <span className="frame relative h-16 w-[3.2rem] shrink-0 overflow-hidden">
+                <Image src={x.images[0]} alt="" fill sizes="64px" className="object-cover" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.92rem] text-espresso">{x.nameHe}</span>
+                <span className="block text-[0.78rem] text-taupe">
+                  {x.id === p.id ? "הפריט הזה" : "לצפייה ›"}{x.size ? <> · מידה <bdi dir="ltr">{x.size}</bdi></> : null}{off ? " · משוריין בתאריך הזה" : ""}
+                </span>
+              </span>
+              <span className="tabular-nums text-[0.92rem]">{formatPrice(x.rentalPrice)}</span>
+            </span>
+          );
+          return <li key={x.id} className={cn(off && "opacity-50")}>{x.id === p.id ? row : <Link href={`/product/${x.slug}`} className="block">{row}</Link>}</li>;
+        })}
+      </ul>
+      <div className="mt-4 flex items-baseline justify-between border-t border-espresso/10 pt-3 text-[0.92rem]">
+        <span className="text-taupe">כל החליפה</span>
+        <span className="display text-[1.3rem] tabular-nums">{formatPrice(total)}</span>
+      </div>
+      <button type="button" onClick={addAll} disabled={taken.length > 0 && !allIn} className="btn-outline mt-3 w-full disabled:cursor-not-allowed disabled:opacity-40">
+        {allIn ? "החליפה בבקשה · צפייה" : "הוספת החליפה המלאה לבקשה"}
+      </button>
+    </section>
+  );
+}
+
+export function ProductView({ p, related, set = [] }: { p: Product; related: Product[]; set?: Product[] }) {
   const { addToBag, inBag, setBagOpen, notify, eventDate, extraDays } = useStore();
   const d = getDesigner(p.designer);
   const c = getCondition(p.condition);
@@ -285,6 +338,8 @@ export function ProductView({ p, related }: { p: Product; related: Product[] }) 
               >
                 <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שאלה על מידה או התאמה? דברי איתנו
               </a>
+
+              {set.length > 0 && <OutfitBox p={p} set={set} />}
 
               <ul className="mt-6 space-y-2.5 border-y border-espresso/10 py-5 text-[0.86rem] text-mocha">
                 <li className="flex items-center gap-3"><CalendarCheck strokeWidth={1.1} className="h-4 w-4 text-champagne" /> ביטול מלא בתוך {rental.freeCancelHours} שעות מהשריון</li>

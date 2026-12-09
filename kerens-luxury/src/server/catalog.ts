@@ -8,7 +8,7 @@ import { listItems, getSettings, type Item } from "./repo";
 const CATS = categories.map((c) => c.id) as string[];
 const CONDS = conditions.map((c) => c.id) as string[];
 
-export function itemToProduct(it: Item, held: [string, string][] = []): Product {
+export function itemToProduct(it: Item, held: [string, string][] = [], setIds: string[] = []): Product {
   const days = Math.max(0, Math.floor((Date.now() - Date.parse(it.created_at)) / 86_400_000));
   return {
     id: `KR-${it.id.toUpperCase()}`,
@@ -30,6 +30,7 @@ export function itemToProduct(it: Item, held: [string, string][] = []): Product 
     addedDaysAgo: days,
     live: true,
     held,
+    ...(setIds.length ? { setIds } : {}),
   };
 }
 
@@ -48,7 +49,11 @@ export async function getCatalog(): Promise<Product[]> {
       ),
     ]);
     const live = items.map((it) =>
-      itemToProduct(it, ranges.filter((r) => r.item_id === it.id).map((r) => [r.pickup_date, r.return_date] as [string, string])),
+      itemToProduct(
+        it,
+        ranges.filter((r) => r.item_id === it.id).map((r) => [r.pickup_date, r.return_date] as [string, string]),
+        it.set_id ? items.filter((o) => o.set_id === it.set_id && o.id !== it.id).map((o) => `KR-${o.id.toUpperCase()}`) : [],
+      ),
     );
     // Samples only when Keren asks for them, or while nothing real is published yet.
     if (!live.length) return samples;

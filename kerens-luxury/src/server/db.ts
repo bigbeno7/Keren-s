@@ -76,6 +76,7 @@ const SCHEMA = [
 const COLUMNS = [
   `ALTER TABLE items ADD COLUMN info_images TEXT NOT NULL DEFAULT '[]'`,
   `ALTER TABLE rentals ADD COLUMN prev_status TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE items ADD COLUMN set_id TEXT NOT NULL DEFAULT ''`,
 ];
 
 let ready: Promise<void> | null = null;

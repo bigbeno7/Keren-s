@@ -53,6 +53,8 @@ export interface Product {
   live?: boolean;
   /** Live pieces: date ranges [pickup, return] already reserved */
   held?: [string, string][];
+  /** Live pieces: ids of the other pieces of the same outfit (suit/set) */
+  setIds?: string[];
   /** Days since it joined the boutique — drives "new arrivals" sort */
   addedDaysAgo: number;
   featured?: boolean;

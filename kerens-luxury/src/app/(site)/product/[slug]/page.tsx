@@ -26,9 +26,11 @@ export default async function ProductPage({ params }: Props) {
   const products = await getCatalog();
   const p = products.find((x) => x.slug === slug);
   if (!p) notFound();
+  const set = products.filter((x) => p.setIds?.includes(x.id));
+  const others = products.filter((x) => x.id !== p.id && !p.setIds?.includes(x.id));
   const related = [
-    ...products.filter((x) => x.id !== p.id && x.designer === p.designer),
-    ...products.filter((x) => x.id !== p.id && x.category === p.category && x.designer !== p.designer),
+    ...others.filter((x) => x.designer === p.designer),
+    ...others.filter((x) => x.category === p.category && x.designer !== p.designer),
   ].slice(0, 4);
   const ld = {
     "@context": "https://schema.org",
@@ -54,7 +56,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <>
       {p.live && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
-      <ProductView p={p} related={related} />
+      <ProductView p={p} related={related} set={set} />
     </>
   );
 }

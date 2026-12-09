@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch } from "lucide-react";
+import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch, Layers, Check } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
 import { saveItemAction } from "@/app/admin/actions";
@@ -13,7 +13,13 @@ import { RecordButton } from "./VoiceNotes";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
 import { cn } from "@/lib/format";
 
-export function ItemForm({ item }: { item?: Item }) {
+export interface SetOption { id: string; title: string; image: string; set_id: string }
+
+export function ItemForm({ item, others = [] }: { item?: Item; others?: SetOption[] }) {
+  /** Other pieces of the same outfit (a suit sold as separate pieces). */
+  const [setMembers, setSetMembers] = useState<string[]>(() => (item?.set_id ? others.filter((o) => o.set_id === item.set_id).map((o) => o.id) : []));
+  const [setOpen, setSetOpen] = useState(false);
+  const toggleMember = (id: string) => setSetMembers((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
   const router = useRouter();
   const [images, setImages] = useState<string[]>(item?.images ?? []);
   const [info, setInfo] = useState<string[]>(item?.info_images ?? []);
@@ -139,6 +145,7 @@ export function ItemForm({ item }: { item?: Item }) {
   function submit(fd: FormData) {
     fd.set("images", JSON.stringify(images));
     fd.set("info_images", JSON.stringify(info));
+    fd.set("set_members", JSON.stringify(setMembers));
     setError(null);
     startSave(async () => {
       let r;
@@ -321,6 +328,65 @@ export function ItemForm({ item }: { item?: Item }) {
         </Field>
       </Card>
       </div>
+
+      {/* 6 · outfit / suit: link the other pieces */}
+      <Card className="space-y-3">
+        <div className="flex items-start gap-2">
+          <Layers strokeWidth={1.4} className="mt-0.5 h-5 w-5 shrink-0 text-champagne" />
+          <div>
+            <p className="text-[0.95rem] text-espresso">חלק מחליפה / סט</p>
+            <p className="mt-0.5 text-[0.85rem] leading-relaxed text-taupe">אם הפריט הוא חלק מחליפה (ג׳קט, חצאית, חולצה…): כל חלק עולה כפריט נפרד עם מחיר ומידה משלו, וכאן מחברים ביניהם. באתר יופיע "החליפה המלאה" עם אפשרות לשריין את כל החלקים יחד.</p>
+          </div>
+        </div>
+        {setMembers.length > 0 && (
+          <ul className="space-y-2">
+            {setMembers.map((id) => {
+              const o = others.find((x) => x.id === id);
+              if (!o) return null;
+              return (
+                <li key={id} className="flex items-center gap-3 rounded-xl bg-cream px-2 py-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {o.image ? <img src={`${o.image}?w=640`} alt="" className="h-12 w-10 rounded-md object-cover" /> : <span className="h-12 w-10 rounded-md bg-white" />}
+                  <span className="flex-1 text-[0.92rem]">{o.title}</span>
+                  <button type="button" onClick={() => toggleMember(id)} aria-label={`הוצאה מהסט: ${o.title}`} className="grid h-9 w-9 place-items-center rounded-full text-taupe active:bg-white">
+                    <Trash2 strokeWidth={1.5} className="h-4 w-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <button type="button" onClick={() => setSetOpen((o) => !o)} className={cn(btnGhost, "w-full")}>
+          <Layers strokeWidth={1.4} className="h-4 w-4" /> {setOpen ? "סגירת הרשימה" : setMembers.length ? "הוספה / הסרה של חלקים" : "חיבור לחלקים אחרים של החליפה"}
+        </button>
+        {setOpen && (
+          others.length === 0 ? (
+            <p className="text-[0.88rem] text-taupe">עוד אין פריטים אחרים. מעלים קודם את שאר חלקי החליפה, ואז מחברים.</p>
+          ) : (
+            <ul className="max-h-80 space-y-1.5 overflow-y-auto">
+              {others.map((o) => {
+                const on = setMembers.includes(o.id);
+                const elsewhere = !on && o.set_id && o.set_id !== item?.set_id;
+                return (
+                  <li key={o.id}>
+                    <button type="button" onClick={() => toggleMember(o.id)} aria-pressed={on} className={cn("flex w-full items-center gap-3 rounded-xl border px-2 py-2 text-right", on ? "border-espresso bg-cream" : "border-espresso/10 active:bg-cream")}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {o.image ? <img src={`${o.image}?w=640`} alt="" className="h-12 w-10 rounded-md object-cover" /> : <span className="h-12 w-10 rounded-md bg-cream" />}
+                      <span className="flex-1">
+                        <span className="block text-[0.92rem]">{o.title}</span>
+                        {elsewhere && <span className="block text-[0.78rem] text-taupe">כבר בסט אחר · יועבר לסט הזה</span>}
+                      </span>
+                      <span className={cn("grid h-6 w-6 place-items-center rounded-full border", on ? "border-espresso bg-espresso text-ivory" : "border-espresso/25")}>
+                        {on && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        )}
+      </Card>
 
       <Card>
         <Field label="סטטוס">

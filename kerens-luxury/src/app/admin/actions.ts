@@ -6,7 +6,7 @@ import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
-  saveItem, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
+  saveItem, setItemSet, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
   findCustomerByPhone, setSecretSetting, getInternal, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
@@ -58,6 +58,13 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
     await Promise.all(removed.map(deletePhoto));
   }
   const nid = await saveItem(id, v);
+  // Other pieces of the same outfit (suit/set). Absent field = leave the set as it is.
+  const setRaw = fd.get("set_members");
+  if (typeof setRaw === "string") {
+    let members: string[] = [];
+    try { members = (JSON.parse(setRaw) as unknown[]).filter((x): x is string => typeof x === "string" && /^[a-z0-9]{4,20}$/.test(x)).slice(0, 8); } catch { /* ignore */ }
+    await setItemSet(nid, members);
+  }
   revalidatePath("/", "layout");
   return { ok: true, data: nid };
 }

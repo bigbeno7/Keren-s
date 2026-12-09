@@ -17,11 +17,13 @@ export interface Item {
   images: string[];
   /** Reference photos (labels, care tags, close-ups) — read by the AI, never shown on the site */
   info_images: string[];
+  /** Pieces that make one outfit (suit: jacket + skirt…) share a set_id; each piece still rents on its own. */
+  set_id: string;
   status: ItemStatus;
   created_at: string;
   updated_at: string;
 }
-type ItemRow = Omit<Item, "images" | "info_images"> & { images: string; info_images?: string };
+type ItemRow = Omit<Item, "images" | "info_images" | "set_id"> & { images: string; info_images?: string; set_id?: string };
 
 export interface Customer {
   id: string;
@@ -59,7 +61,7 @@ export interface RentalFull extends Rental {
   lines: (RentalLine & { item: Item | null })[];
 }
 
-const toItem = (r: ItemRow): Item => ({ ...r, images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]") });
+const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]") });
 function safeJSON(s: string): string[] {
   try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; }
 }
@@ -78,7 +80,24 @@ export async function getItem(id: string) {
   const r = await first<ItemRow>("SELECT * FROM items WHERE id = ?", id);
   return r ? toItem(r) : null;
 }
-export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at">;
+export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id">;
+
+/** Make `id` + `members` one set (empty `members` → take `id` out of its set). Sets left with one piece dissolve. */
+export async function setItemSet(id: string, members: string[]) {
+  const ids = [...new Set(members.filter((m) => m !== id))];
+  const me = await getItem(id);
+  if (!me) return;
+  if (!ids.length) {
+    if (me.set_id) await run("UPDATE items SET set_id = '' WHERE id = ?", id);
+  } else {
+    const others = (await Promise.all(ids.map(getItem))).filter(Boolean) as Item[];
+    const sid = me.set_id || others.find((o) => o.set_id)?.set_id || `s${newId(8)}`;
+    const all = [id, ...others.map((o) => o.id)];
+    await run(`UPDATE items SET set_id = '' WHERE set_id = ? AND id NOT IN (${all.map(() => "?").join(",")})`, sid, ...all);
+    await run(`UPDATE items SET set_id = ? WHERE id IN (${all.map(() => "?").join(",")})`, sid, ...all);
+  }
+  await run("UPDATE items SET set_id = '' WHERE set_id != '' AND set_id IN (SELECT set_id FROM items WHERE set_id != '' GROUP BY set_id HAVING COUNT(*) = 1)");
+}
 export async function saveItem(id: string | null, v: ItemInput) {
   const t = now();
   if (id) {
