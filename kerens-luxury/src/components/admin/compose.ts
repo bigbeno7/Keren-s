@@ -118,3 +118,50 @@ export async function instagramFrame(src: string): Promise<Blob> {
   }
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("לא הצלחתי להכין את התמונה"))), "image/jpeg", 0.92));
 }
+
+const toLin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const toSrgb = (l: number) => { const c = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055; return Math.round(Math.min(1, Math.max(0, c)) * 255); };
+
+async function pixels(src: string) {
+  const img = await load(src);
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0);
+  return { c, ctx, d: ctx.getImageData(0, 0, c.width, c.height) };
+}
+
+/** Mean garment colour (linear RGB) of a cut-out: opaque pixels only. */
+function garmentMean(d: ImageData) {
+  const s = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < d.data.length; i += 4) {
+    if (d.data[i + 3] < 220) continue;
+    s[0] += toLin(d.data[i]); s[1] += toLin(d.data[i + 1]); s[2] += toLin(d.data[i + 2]);
+    n++;
+  }
+  if (n < 500) throw new Error("לא זוהה פריט בתמונה");
+  return s.map((v) => v / n);
+}
+
+/**
+ * Colour-match one photo of an item to another: both are background-removed, the garment in
+ * `baseCutout` is shifted (per channel, in linear light) to the average colour of the garment
+ * in `refCutout`, then placed on the studio backdrop. Only colour changes — shape and detail stay.
+ */
+export async function matchColour(baseCutout: string, refCutout: string): Promise<Blob> {
+  const [base, ref] = await Promise.all([pixels(baseCutout), pixels(refCutout)]);
+  const mb = garmentMean(base.d), mr = garmentMean(ref.d);
+  const gain = mb.map((v, i) => Math.min(2, Math.max(0.5, mr[i] / Math.max(v, 1e-4))));
+  const lut = [0, 1, 2].map((ch) => Uint8ClampedArray.from({ length: 256 }, (_, v) => toSrgb(toLin(v) * gain[ch])));
+  const px = base.d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    px[i] = lut[0][px[i]]; px[i + 1] = lut[1][px[i + 1]]; px[i + 2] = lut[2][px[i + 2]];
+  }
+  base.ctx.putImageData(base.d, 0, 0);
+  const png = await new Promise<Blob>((res, rej) => base.c.toBlob((b) => (b ? res(b) : rej(new Error("ההתאמה לא הצליחה"))), "image/png"));
+  const u = URL.createObjectURL(png);
+  try { return await composeStudio(u); } finally { URL.revokeObjectURL(u); }
+}

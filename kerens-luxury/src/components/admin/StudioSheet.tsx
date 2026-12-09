@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw, Copy, Download } from "lucide-react";
+import { Sparkles, Shirt, UserRound, X, Loader2, RotateCcw, Copy, Download, Palette } from "lucide-react";
 import { studioImage, uploadPhoto, type Editorial } from "./upload";
-import { composeStudio, dataUrlToBlob } from "./compose";
+import { composeStudio, dataUrlToBlob, matchColour } from "./compose";
 import { resizeImage, frameImage } from "./resize";
 import { VoiceNotes } from "./VoiceNotes";
 import { btnPrimary, btnGhost } from "./ui";
 import { cn } from "@/lib/format";
 
-type Mode = "clean" | "ai_studio" | "ai_model";
+type Mode = "clean" | "ai_studio" | "ai_model" | "match";
 type View = "front" | "back" | "side" | "detail";
 const VIEWS: { id: View; he: string }[] = [
   { id: "front", he: "חזית" },
@@ -71,6 +71,26 @@ export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDon
     }
   }
 
+  /** Free, deterministic: shift this photo's garment colour to match another photo of the same item. */
+  async function matchTo(ref: string) {
+    setMode("match");
+    setError(null);
+    setResult(null);
+    setEditorial(null);
+    setBusy("make");
+    const urls: string[] = [];
+    try {
+      const [a, b] = await Promise.all([studioImage(src, "clean"), studioImage(ref, "clean")]);
+      urls.push(URL.createObjectURL(a.blob), URL.createObjectURL(b.blob));
+      setResult(URL.createObjectURL(await matchColour(urls[0], urls[1])));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "התאמת הצבע לא הצליחה");
+    } finally {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      setBusy(null);
+    }
+  }
+
   /** Save to the phone: the share sheet ("Save Image" → Photos) where supported, else a download. */
   async function saveToPhone() {
     if (!result) return;
@@ -127,8 +147,8 @@ export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDon
             <div className="absolute inset-0 grid place-items-center bg-ivory/70 text-center">
               <div>
                 <Loader2 className="mx-auto h-8 w-8 animate-spin text-mocha" />
-                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום. זה לוקח כדקה–שתיים…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
-                {mode !== "clean" && onMinimize && (
+                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "match" ? "מתאימה את הצבע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום. זה לוקח כדקה–שתיים…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
+                {mode !== "clean" && mode !== "match" && onMinimize && (
                   <button type="button" onClick={onMinimize} className={cn(btnGhost, "mt-4 bg-white")}>
                     להמשיך לעבוד על הפריט בינתיים
                   </button>
@@ -204,6 +224,28 @@ export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDon
                 </span>
               </button>
             ))}
+            {refs.length > 0 && (
+              <div className={cn("rounded-2xl border bg-white p-4", mode === "match" ? "border-espresso" : "border-espresso/10")}>
+                <div className="flex items-start gap-3">
+                  <Palette strokeWidth={1.3} className="mt-0.5 h-6 w-6 shrink-0 text-champagne" />
+                  <span>
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-[1rem] text-espresso">התאמת צבע לתמונה אחרת</span>
+                      <span className="text-[0.8rem] text-taupe">חינם · כמה שניות</span>
+                    </span>
+                    <span className="mt-1 block text-[0.9rem] leading-relaxed text-mocha">כשתמונות של אותו פריט יצאו בגוונים שונים: בוחרים את התמונה שהצבע בה נכון, והצבע בתמונה הזאת מותאם אליה בדיוק. הגזרה והפרטים לא משתנים.</span>
+                  </span>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  {refs.map((r) => (
+                    <button key={r} type="button" disabled={!!busy} onClick={() => matchTo(r)} aria-label="התאמה לצבע של התמונה הזאת" className="aspect-[4/5] w-16 overflow-hidden rounded-lg border border-espresso/15 bg-cream disabled:opacity-50">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`${r}?w=640`} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
