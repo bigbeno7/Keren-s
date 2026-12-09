@@ -1,6 +1,6 @@
 import "server-only";
 import { getPhoto } from "./media";
-import { openaiKey, StudioError, MODEST } from "./studio";
+import { openaiKey, StudioError, MODEST, viewRule, type View } from "./studio";
 import { TEXT_MODELS, outputText, dataUrls } from "./describe";
 
 /**
@@ -47,7 +47,7 @@ const SCHEMA = {
 
 export interface Editorial { style: string; inspiration: string; styling: string; message: string }
 
-export async function artDirection(path: string, notes: string, facts = "", infoPaths: string[] = []): Promise<{ prompt: string; note: Editorial }> {
+export async function artDirection(path: string, notes: string, facts = "", infoPaths: string[] = [], view: View = "front"): Promise<{ prompt: string; note: Editorial }> {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const k = path.replace(/^\/media\//, "");
@@ -59,6 +59,7 @@ export async function artDirection(path: string, notes: string, facts = "", info
   const text = [
     "Design the fashion editorial image for this garment.",
     facts && `Verified details from the boutique: ${facts}`,
+    view !== "front" && `Important: ${viewRule("ai_model", view)} Plan the pose and framing around that.`,
     info.length ? `The first image is the garment. The next ${info.length} are reference photos (labels, care tags, close-ups) — use them only to read facts (house, fabric, details); they are not to be reproduced.` : "",
     n ? `The owner's styling directions: "${n}"` : "No styling directions from the owner — make every choice yourself.",
   ].filter(Boolean).join("\n");

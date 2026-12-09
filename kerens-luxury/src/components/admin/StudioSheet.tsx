@@ -10,6 +10,13 @@ import { btnPrimary, btnGhost } from "./ui";
 import { cn } from "@/lib/format";
 
 type Mode = "clean" | "ai_studio" | "ai_model";
+type View = "front" | "back" | "side" | "detail";
+const VIEWS: { id: View; he: string }[] = [
+  { id: "front", he: "חזית" },
+  { id: "back", he: "גב" },
+  { id: "side", he: "צד" },
+  { id: "detail", he: "פרט מקרוב" },
+];
 
 const MODES: { id: Mode; icon: typeof Sparkles; title: string; text: string; time: string }[] = [
   { id: "clean", icon: Sparkles, title: "רקע סטודיו", text: "מוריד את הרקע ומעמיד את הפריט על רקע שמנת של האתר. הפריט נשאר בדיוק כמו בצילום. הכי טוב כשהפריט תלוי בלי ידיים בתמונה.", time: "חינם · כמה שניות" },
@@ -23,6 +30,7 @@ export type StudioState = "idle" | "busy" | "ready" | "error";
  *  the request keeps running because the component stays mounted. */
 export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose, hidden = false, onMinimize, onState }: { src: string; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void; hidden?: boolean; onMinimize?: () => void; onState?: (s: StudioState) => void }) {
   const [mode, setMode] = useState<Mode | null>(null);
+  const [view, setView] = useState<View>("front");
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [showOrig, setShowOrig] = useState(false);
@@ -47,7 +55,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose,
     setEditorial(null);
     setBusy("make");
     try {
-      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "ai_model" ? facts?.() ?? "" : "", m === "ai_model" ? info ?? [] : []);
+      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "ai_model" ? facts?.() ?? "" : "", m === "ai_model" ? info ?? [] : [], view);
       setEditorial(out.editorial);
       const img = out.blob;
       let blob = img;
@@ -164,6 +172,18 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose,
 
         {!result && (
           <div className="mx-auto mt-5 max-w-sm space-y-2.5">
+            <div className="rounded-2xl border border-espresso/10 bg-white p-4">
+              <p className="text-[0.95rem] text-espresso">מה רואים בתמונה?</p>
+              <p className="mt-0.5 text-[0.85rem] text-taupe">כדי שה-AI ישמור על הצד הזה ולא יהפוך אותו לחזית.</p>
+              <div role="radiogroup" aria-label="צד הפריט בתמונה" className="mt-3 grid grid-cols-4 gap-1.5">
+                {VIEWS.map((v) => (
+                  <button key={v.id} type="button" role="radio" aria-checked={view === v.id} disabled={!!busy} onClick={() => setView(v.id)}
+                    className={cn("h-10 rounded-full border text-[0.88rem] transition-colors", view === v.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 text-espresso active:bg-cream")}>
+                    {v.he}
+                  </button>
+                ))}
+              </div>
+            </div>
             <VoiceNotes value={notes} onChange={onNotes} disabled={!!busy} />
             <p className="px-1 pt-2 text-[0.85rem] text-taupe">ההנחיות חלות על סטודיו AI ועל הפקת האופנה. בלי הנחיות — ה-AI בוחר הכול לבד.</p>
             {MODES.map(({ id, icon: Icon, title, text, time }) => (
