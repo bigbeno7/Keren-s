@@ -136,6 +136,7 @@ export function Footer() {
               <p>{brand.showroomHe}</p>
               <p>וואטסאפ: <a href={`https://wa.me/${brand.whatsappIntl}`} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-ivory"><bdi dir="ltr">{brand.whatsapp}</bdi></a></p>
               <p>אימייל: <a href={`mailto:${brand.email}`} className="link-luxe hover:text-ivory"><bdi dir="ltr">{brand.email}</bdi></a></p>
+              <p><a href={brand.googleMaps} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-ivory">KEREN'S בגוגל</a></p>
               <p dir="ltr" className="latin text-right">{brand.instagramHandle}</p>
             </div>
           </nav>

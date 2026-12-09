@@ -22,6 +22,8 @@ export const brand = {
    * instead of opening WhatsApp.
    */
   whatsappIntl: "972586884212",
+  /** Google Business Profile (Maps) */
+  googleMaps: "https://maps.google.com/maps?cid=7430912539494887",
   showroomHe: "שואורום פרטי ביד בנימין · בתיאום מראש",
 } as const;
 
