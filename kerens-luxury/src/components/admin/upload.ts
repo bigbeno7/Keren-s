@@ -15,8 +15,8 @@ export async function uploadPhoto(full: Blob, thumb: Blob): Promise<string> {
 
 export interface Editorial { style: string; inspiration: string; styling: string; message: string }
 
-export async function studioImage(path: string, mode: string, notes = "", facts = "", info: string[] = [], view = "front"): Promise<{ blob: Blob; editorial: Editorial | null }> {
-  const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode, notes, facts, info, view }) });
+export async function studioImage(path: string, mode: string, notes = "", facts = "", info: string[] = [], view = "front", refs: string[] = []): Promise<{ blob: Blob; editorial: Editorial | null }> {
+  const r = await fetch("/admin/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, mode, notes, facts, info, view, refs }) });
   const type = r.headers.get("content-type") ?? "";
   if (r.ok && type.startsWith("image/")) return { blob: await r.blob(), editorial: null };
   if (!r.ok || !type.includes("ndjson")) throw await fail(r);

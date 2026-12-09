@@ -12,7 +12,7 @@ import { first } from "./db";
 export const AI_MODEL = "gpt-image-2";
 
 const KEEP =
-  "Preserve the garment exactly as in the photo: identical colour, fabric and texture, pattern, buttons, trims, embroidery, logos, length, sleeve length and silhouette. Do not redesign it, do not add or remove details. No text, no watermark, no logo overlays.";
+  "Colour fidelity is critical: keep the garment's true colour exactly as photographed — the same hue, shade, lightness and saturation. Do not whiten, brighten, darken, warm up or cool down the garment, and do not let the cream backdrop or the new lighting shift its colour: an ivory, cream, beige, stone or off-white garment keeps its exact shade and never turns pure white or a different beige. Preserve the garment exactly as in the photo: identical colour, fabric and texture, pattern, buttons, trims, embroidery, logos, length, sleeve length and silhouette. Do not redesign it, do not add or remove details. No text, no watermark, no logo overlays.";
 
 const MODEST_INLINE =
   "Tasteful modesty: shoulders covered (short sleeves are fine), no cleavage, hemline at the knee or longer, nothing sheer on the body and nothing skin-tight; sheer tights are fine; do not add layers under the garment.";
@@ -98,15 +98,26 @@ Fixed rules that override everything above: ${viewRule("ai_model", view)} ${KEEP
 Styling direction from the boutique owner (may be in Hebrew) — follow it where it applies, within the fixed rules: "${n}".` : ""}`;
 }
 
-export async function aiStudioBytes(path: string, mode: AIMode, notes = "", direction = "", view: View = "front") {
+/** Other photos of the same item, sent as colour references so every photo of the item stays consistent. */
+const refRule = (n: number, facts: string) =>
+  `${n ? `Reference images: the FIRST image is the photo to transform. The other ${n} image${n > 1 ? "s are" : " is"} the SAME garment photographed from other sides or already edited for the shop. Use them only as a colour and material reference — the garment in the result must be exactly the same colour, shade and fabric as in them, so all photos of this item look identical in colour. Do not copy their angle, view or composition. ` : ""}${facts ? `Verified details from the boutique (use the colour name as a check, not to recolour): ${facts}.` : ""}`.trim();
+
+export async function aiStudioBytes(path: string, mode: AIMode, notes = "", direction = "", view: View = "front", extra: { refs?: string[]; facts?: string } = {}) {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const got = await getPhoto(keyOf(path));
   if (!got?.value) throw new StudioError("התמונה לא נמצאה");
   const fd = new FormData();
   fd.append("model", AI_MODEL);
-  fd.append("prompt", direction ? editorialPrompt(direction, notes, view) : buildPrompt(mode, notes, view));
+  const refs = (await Promise.all((extra.refs ?? []).slice(0, 3).map(async (p) => {
+    const k = keyOf(p);
+    return (await getPhoto(`${k}-t`)) ?? (await getPhoto(k));
+  }))).filter((r) => r?.value);
+  const rule = refRule(refs.length, (extra.facts ?? "").slice(0, 300));
+  const prompt = direction ? editorialPrompt(direction, notes, view) : buildPrompt(mode, notes, view);
+  fd.append("prompt", rule ? `${prompt}\n\n${rule}` : prompt);
   fd.append("image[]", new File([got.value], "photo.jpg", { type: got.metadata?.type ?? "image/jpeg" }));
+  refs.forEach((r, i) => fd.append("image[]", new File([r!.value!], `ref${i + 1}.jpg`, { type: r!.metadata?.type ?? "image/jpeg" })));
   fd.append("size", "1024x1280");
   fd.append("quality", "high");
   fd.append("output_format", "jpeg");

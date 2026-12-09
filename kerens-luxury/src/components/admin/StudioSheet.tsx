@@ -28,7 +28,7 @@ export type StudioState = "idle" | "busy" | "ready" | "error";
 
 /** Full-screen studio. While an AI image is being made, Keren can minimise it (`hidden`) and keep editing the item;
  *  the request keeps running because the component stays mounted. */
-export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose, hidden = false, onMinimize, onState }: { src: string; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void; hidden?: boolean; onMinimize?: () => void; onState?: (s: StudioState) => void }) {
+export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDone, onClose, hidden = false, onMinimize, onState }: { src: string; refs?: string[]; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void; hidden?: boolean; onMinimize?: () => void; onState?: (s: StudioState) => void }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [view, setView] = useState<View>("front");
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
@@ -55,7 +55,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose,
     setEditorial(null);
     setBusy("make");
     try {
-      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "ai_model" ? facts?.() ?? "" : "", m === "ai_model" ? info ?? [] : [], view);
+      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "clean" ? "" : facts?.() ?? "", m === "ai_model" ? info ?? [] : [], view, m === "clean" ? [] : refs);
       setEditorial(out.editorial);
       const img = out.blob;
       let blob = img;

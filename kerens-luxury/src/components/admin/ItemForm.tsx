@@ -336,6 +336,7 @@ export function ItemForm({ item }: { item?: Item }) {
         <StudioSheet
           key={studio}
           src={studio}
+          refs={images.filter((x) => x !== studio).slice(0, 3)}
           hidden={studioHidden}
           onMinimize={() => setStudioHidden(true)}
           onState={setStudioState}
