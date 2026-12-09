@@ -12,7 +12,11 @@ import { first } from "./db";
 export const AI_MODEL = "gpt-image-2";
 
 const KEEP =
-  "Colour fidelity is critical: keep the garment's true colour exactly as photographed — the same hue, shade, lightness and saturation. Do not whiten, brighten, darken, warm up or cool down the garment, and do not let the cream backdrop or the new lighting shift its colour: an ivory, cream, beige, stone or off-white garment keeps its exact shade and never turns pure white or a different beige. Preserve the garment exactly as in the photo: identical colour, fabric and texture, pattern, buttons, trims, embroidery, logos, length, sleeve length and silhouette. Do not redesign it, do not add or remove details. No text, no watermark, no logo overlays.";
+  "Colour fidelity is critical: keep the garment's true colour exactly as photographed — the same hue, shade, lightness and saturation. Do not whiten, brighten, darken, warm up or cool down the garment, and do not let the cream backdrop or the new lighting shift its colour: an ivory, cream, beige, stone or off-white garment keeps its exact shade and never turns pure white or a different beige. Preserve the garment exactly as in the photo: identical colour, fabric and fabric texture (weave, knit, sheen), pattern, buttons, trims, embroidery, logos, length, sleeve length and silhouette. Do not redesign it, do not add or remove details. No text, no watermark, no logo overlays.";
+
+/** Snapshots are taken off the rail: storage creases must not reach the shop. */
+const PRESSED =
+  "Show the garment freshly steamed and pressed: remove every wrinkle, crease, crumple, fold line and hanger or storage mark, so the fabric lies smooth and falls and drapes naturally — never crumpled. Smoothing must not change the design: keep every intended pleat, dart, seam, gather, ruching, tuck, slit and the fabric's real texture and sheen exactly as they are, and keep the same colour, length, cut and silhouette.";
 
 const MODEST_INLINE =
   "Tasteful modesty: shoulders covered (short sleeves are fine), no cleavage, hemline at the knee or longer, nothing sheer on the body and nothing skin-tight; sheer tights are fine; do not add layers under the garment.";
@@ -22,8 +26,8 @@ const NO_BRANDS =
   "No brand names, logos or monograms anywhere except what is already on the garment itself: no shop signs, wall lettering, store names or branded displays in the scene, and all accessories (bag, shoes, jewellery, watch) are elegant but unbranded, with no visible logos, monogram hardware or recognisable signature designs of any fashion house.";
 
 const PROMPTS = {
-  ai_studio: `Turn this snapshot into a professional luxury e-commerce studio photograph of the same garment. Remove every person, hand, arm and body part, the hanger hook held by hand, and the whole background. Show the garment on an invisible ghost mannequin, centred, filling most of a 4:5 portrait frame, on a seamless soft, light cream (#F8F4ED) studio backdrop — pale and airy, never beige or grey with soft, even, diffused lighting and a subtle natural shadow beneath. ${KEEP}`,
-  ai_model: `Create a photorealistic luxury fashion editorial photograph of an elegant woman in her late twenties to early thirties wearing this exact garment, full length, standing naturally in a refined, softly lit setting that suits the garment, 4:5 portrait frame. Framing: the entire figure is inside the frame — clear space above the top of the head and below the shoes; never crop the head, face or feet. Natural beauty, polished hair and make-up, minimal fine jewellery, sophisticated accessories. ${MODEST_INLINE} ${NO_BRANDS} ${KEEP}`,
+  ai_studio: `Turn this snapshot into a professional luxury e-commerce studio photograph of the same garment. Remove every person, hand, arm and body part, the hanger hook held by hand, and the whole background. Show the garment on an invisible ghost mannequin, centred, filling most of a 4:5 portrait frame, on a seamless soft, light cream (#F8F4ED) studio backdrop — pale and airy, never beige or grey with soft, even, diffused lighting and a subtle natural shadow beneath. ${PRESSED} ${KEEP}`,
+  ai_model: `Create a photorealistic luxury fashion editorial photograph of an elegant woman in her late twenties to early thirties wearing this exact garment, full length, standing naturally in a refined, softly lit setting that suits the garment, 4:5 portrait frame. Framing: the entire figure is inside the frame — clear space above the top of the head and below the shoes; never crop the head, face or feet. Natural beauty, polished hair and make-up, minimal fine jewellery, sophisticated accessories. ${PRESSED} ${MODEST_INLINE} ${NO_BRANDS} ${KEEP}`,
 } as const;
 export type AIMode = keyof typeof PROMPTS;
 
