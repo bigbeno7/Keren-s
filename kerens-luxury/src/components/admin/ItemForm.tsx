@@ -34,6 +34,10 @@ export function ItemForm({ item }: { item?: Item }) {
   const [writing, setWriting] = useState(false);
   const [prevDesc, setPrevDesc] = useState<string | null>(null);
   const [descError, setDescError] = useState<string | null>(null);
+  /** Fields the AI just filled — highlighted until Keren edits them. */
+  const [filled, setFilled] = useState<string[]>([]);
+  const [sizeMissing, setSizeMissing] = useState(false);
+  const autoCls = "border-champagne bg-[#fbf6ec]";
 
   /** AI copy: reads the form, sends photos + fields; whatever is in the description box counts as Keren's notes. */
   async function writeDescription() {
@@ -50,18 +54,20 @@ export function ItemForm({ item }: { item?: Item }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ images, info, title: val("title"), designer: val("designer"), category: cat?.he ?? "", size: val("size"), color: val("color"), notes: desc.value }),
       });
-      const j = (await r.json().catch(() => null)) as { description?: string; title?: string; color?: string; designer?: string; size?: string; error?: string } | null;
+      const j = (await r.json().catch(() => null)) as { description?: string; title?: string; color?: string; designer?: string; size?: string; category?: string; error?: string } | null;
       if (!r.ok || !j?.description) throw new Error(j?.error ?? `השרת לא הגיב כמו שצריך (קוד ${r.status})`);
       setPrevDesc(desc.value);
       desc.value = j.description;
-      const t = f.elements.namedItem("title") as HTMLInputElement;
-      if (!t.value.trim() && j.title) t.value = j.title;
-      const c = f.elements.namedItem("color") as HTMLInputElement;
-      if (!c.value.trim() && j.color) c.value = j.color;
-      for (const k of ["designer", "size"] as const) {
+      const got: string[] = [];
+      for (const k of ["title", "designer", "size", "color"] as const) {
         const el = f.elements.namedItem(k) as HTMLInputElement | null;
-        if (el && !el.value.trim() && j[k]) el.value = j[k]!;
+        if (el && !el.value.trim() && j[k]) { el.value = j[k]!; got.push(k); }
       }
+      // New item still on the default category → take the AI's guess.
+      const catEl = f.elements.namedItem("category") as unknown as HTMLSelectElement;
+      if (!item && j.category && catEl.value === "ready-to-wear" && j.category !== catEl.value && categories.some((c) => c.id === j.category)) { catEl.value = j.category; got.push("category"); }
+      setFilled(got);
+      setSizeMissing(!val("size"));
     } catch (e) {
       setDescError(e instanceof Error ? e.message : "כתיבת התיאור לא הצליחה");
     } finally {
@@ -237,44 +243,14 @@ export function ItemForm({ item }: { item?: Item }) {
         <input ref={infoGallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files, "info"); e.target.value = ""; }} />
       </Card>
 
+      {/* 3 · description first: the AI reads the photos + labels and fills the details below */}
       <Card className="space-y-4">
-        <Field label="שם הפריט *">
-          <input name="title" defaultValue={item?.title} required placeholder="למשל: שמלת ערב סאטן עם שרוול ארוך" className={inputCls} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="קטגוריה">
-            <select name="category" defaultValue={item?.category ?? "ready-to-wear"} className={inputCls}>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.he}</option>)}
-            </select>
-          </Field>
-          <Field label="מותג / מעצב">
-            <input name="designer" defaultValue={item?.designer} list="designers" dir="auto" placeholder="Dior" className={inputCls} />
-            <datalist id="designers">{designers.map((d) => <option key={d.slug} value={d.name} />)}</datalist>
-          </Field>
-          <Field label="מידה">
-            <input name="size" defaultValue={item?.size} dir="auto" placeholder="38 / M" className={inputCls} />
-          </Field>
-          <Field label="צבע">
-            <input name="color" defaultValue={item?.color} placeholder="שחור" className={inputCls} />
-          </Field>
-          <Field label="מחיר השכרה (₪) *">
-            <input name="rental_price" defaultValue={item?.rental_price || ""} inputMode="numeric" placeholder="450" className={inputCls} dir="ltr" />
-          </Field>
-          <Field label="שווי הפריט (₪)" hint="לא מוצג ללקוחות">
-            <input name="value" defaultValue={item?.value || ""} inputMode="numeric" placeholder="6000" className={inputCls} dir="ltr" />
-          </Field>
-        </div>
-        <Field label="מצב">
-          <select name="condition" defaultValue={item?.condition ?? "excellent"} className={inputCls}>
-            {conditions.map((c) => <option key={c.id} value={c.id}>{c.he}</option>)}
-          </select>
-        </Field>
-        <Field label="תיאור לאתר" hint="אפשר לכתוב כמה מילים או פרטים מהתווית, ולבקש מה-AI לנסח מהם תיאור מלא.">
+        <Field label="תיאור לאתר" hint="אפשר לכתוב כמה מילים או פרטים מהתווית, ולבקש מה-AI לנסח מהם תיאור מלא. ה-AI ממלא גם שם, מותג, מידה וצבע (רק בשדות ריקים).">
           <textarea name="description" defaultValue={item?.description} rows={6} disabled={writing} placeholder="בד, גזרה, למה היא מיוחדת, לאיזה אירוע מתאימה…" className={cn(inputCls, "h-auto py-3 leading-relaxed")} />
         </Field>
         <div className="flex items-center gap-3">
-          <button type="button" onClick={writeDescription} disabled={writing || (!images.length && !info.length) || uploading > 0 || infoUploading > 0} className={cn(btnGhost, "flex-1 border-champagne/60")}>
-            {writing ? <><Loader2 className="h-4 w-4 animate-spin" /> כותבת תיאור…</> : <><Sparkles strokeWidth={1.4} className="h-4 w-4 text-champagne" /> כתיבת תיאור אוטומטי</>}
+          <button type="button" onClick={writeDescription} disabled={writing || (!images.length && !info.length) || uploading > 0 || infoUploading > 0} className={cn(btnPrimary, "flex-1 bg-champagne text-espresso")}>
+            {writing ? <><Loader2 className="h-4 w-4 animate-spin" /> קוראת את התמונות וכותבת…</> : <><Sparkles strokeWidth={1.4} className="h-4 w-4" /> כתיבת תיאור ומילוי פרטים</>}
           </button>
           {prevDesc !== null && !writing && (
             <button type="button" onClick={() => { const d = form.current?.elements.namedItem("description") as HTMLTextAreaElement; d.value = prevDesc; setPrevDesc(null); }} className="inline-flex items-center gap-1 text-[0.9rem] text-taupe">
@@ -285,6 +261,55 @@ export function ItemForm({ item }: { item?: Item }) {
         {!images.length && !info.length && <p className="text-[0.82rem] text-taupe">כדי לכתוב תיאור צריך קודם להעלות תמונה.</p>}
         {descError && <p role="alert" className="text-[0.92rem] text-[#7a3a24]">{descError}</p>}
       </Card>
+
+      {/* 4 · price */}
+      <Card className="space-y-4">
+        <p className="text-[0.9rem] text-mocha">מחיר</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="מחיר השכרה (₪) *">
+            <input name="rental_price" defaultValue={item?.rental_price || ""} inputMode="numeric" placeholder="450" className={inputCls} dir="ltr" />
+          </Field>
+          <Field label="שווי הפריט (₪)" hint="לא מוצג ללקוחות">
+            <input name="value" defaultValue={item?.value || ""} inputMode="numeric" placeholder="6000" className={inputCls} dir="ltr" />
+          </Field>
+        </div>
+      </Card>
+
+      {/* 5 · details — review what the AI filled */}
+      <div onInput={(e) => { const n = (e.target as HTMLInputElement).name; if (filled.includes(n)) setFilled((f) => f.filter((x) => x !== n)); }}>
+      <Card className="space-y-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[0.9rem] text-mocha">פרטי הפריט</p>
+          {filled.length > 0 && <p className="text-[0.8rem] text-[#8a6a2e]">מסומן בזהב = מולא אוטומטית, כדאי לבדוק</p>}
+        </div>
+        <Field label="שם הפריט *">
+          <input name="title" defaultValue={item?.title} required placeholder="למשל: שמלת ערב סאטן עם שרוול ארוך" className={cn(inputCls, filled.includes("title") && autoCls)} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="קטגוריה">
+            <select name="category" defaultValue={item?.category ?? "ready-to-wear"} className={cn(inputCls, filled.includes("category") && autoCls)}>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.he}</option>)}
+            </select>
+          </Field>
+          <Field label="מותג / מעצב">
+            <input name="designer" defaultValue={item?.designer} list="designers" dir="auto" placeholder="Dior" className={cn(inputCls, filled.includes("designer") && autoCls)} />
+            <datalist id="designers">{designers.map((d) => <option key={d.slug} value={d.name} />)}</datalist>
+          </Field>
+          <Field label="מידה">
+            <input name="size" defaultValue={item?.size} dir="auto" placeholder="38 / M" className={cn(inputCls, filled.includes("size") && autoCls)} />
+          </Field>
+          <Field label="צבע">
+            <input name="color" defaultValue={item?.color} placeholder="שחור" className={cn(inputCls, filled.includes("color") && autoCls)} />
+          </Field>
+        </div>
+        {sizeMissing && <p className="rounded-xl bg-cream px-3 py-2.5 text-[0.88rem] text-mocha">המידה לא זוהתה בתמונות. כדאי לצלם את תווית המידה מקרוב (בתמונות המידע) וללחוץ שוב, או לכתוב אותה ידנית.</p>}
+        <Field label="מצב">
+          <select name="condition" defaultValue={item?.condition ?? "excellent"} className={inputCls}>
+            {conditions.map((c) => <option key={c.id} value={c.id}>{c.he}</option>)}
+          </select>
+        </Field>
+      </Card>
+      </div>
 
       <Card>
         <Field label="סטטוס">

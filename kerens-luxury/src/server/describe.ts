@@ -31,13 +31,14 @@ export async function dataUrls(paths: string[], full = false) {
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["description", "title", "color", "designer", "size"],
+  required: ["description", "title", "color", "designer", "size", "category"],
   properties: {
     description: { type: "string", description: "תיאור לאתר: פסקה אחת של 60–110 מילים, ואחריה שורה שמתחילה ב'לשלב עם:' עם 2–3 הצעות סטיילינג בלי חגורה." },
     title: { type: "string", description: "שם קצר ומדויק לפריט בעברית (3–6 מילים), למשל 'שמלת טוויד משובצת עם שרוול קצר'." },
     color: { type: "string", description: "צבע או צבעוניות בכמה מילים בעברית." },
     designer: { type: "string", description: "בית האופנה כפי שכתוב בתווית (למשל Dior), או מחרוזת ריקה אם לא נראה בבירור." },
-    size: { type: "string", description: "המידה כפי שכתובה בתווית (למשל FR 38), או מחרוזת ריקה אם לא נראית." },
+    size: { type: "string", description: "המידה כפי שכתובה בתווית המידה או בתווית המותג. חפשי בכל תמונות המידע (גם תווית קטנה בתפר הצד או בצוואר): מספר עם שיטה (IT 40, FR 38, UK 10, US 6, DE 36) או אות (XS, S, M, L, XL). אם מופיעות כמה שיטות — כתבי את כולן כמו בתווית, למשל 'IT 40 / FR 36'. אם המידה לא נראית בבירור — מחרוזת ריקה; אל תנחשי לפי מראה הבגד." },
+    category: { type: "string", enum: ["ready-to-wear", "bags", "shoes", "jewelry", "accessories"], description: "קטגוריית הפריט: ready-to-wear לשמלות, חצאיות, חליפות, מעילים וביגוד; bags לתיקים; shoes לנעליים; jewelry לתכשיטים; accessories לשאר (צעיפים, חגורות, משקפיים)." },
   },
 } as const;
 
@@ -100,8 +101,8 @@ export async function describeItem(v: DescribeInput) {
     const json = (await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
     if (res.ok) {
       try {
-        const out = JSON.parse(outputText(json)) as { description: string; title: string; color: string; designer: string; size: string };
-        return { description: out.description.trim(), title: out.title.trim(), color: out.color.trim(), designer: out.designer.trim(), size: out.size.trim() };
+        const out = JSON.parse(outputText(json)) as { description: string; title: string; color: string; designer: string; size: string; category: string };
+        return { description: out.description.trim(), title: out.title.trim(), color: out.color.trim(), designer: out.designer.trim(), size: out.size.trim(), category: out.category };
       } catch {
         throw new StudioError("התקבלה תשובה לא תקינה. נסי שוב.");
       }
