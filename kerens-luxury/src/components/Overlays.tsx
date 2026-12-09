@@ -360,7 +360,8 @@ export function BagDrawer() {
             {items.length > 0 && !preview && (
               <div className="border-t border-espresso/10 px-6 pt-4 safe-bottom">
                 <dl className="space-y-1 text-[0.88rem]">
-                  <div className="hidden justify-between sm:flex"><dt className="text-mocha">השכרה</dt><dd className="tabular-nums">{formatPrice(t.rent)}</dd></div>
+                  <div className="hidden justify-between sm:flex"><dt className="text-mocha">השכרה</dt><dd className="tabular-nums">{formatPrice(t.full)}</dd></div>
+                  {t.discount > 0 && <div className="flex justify-between text-[#7a5a1e]"><dt>מחיר חליפה מלאה</dt><dd className="tabular-nums">−{formatPrice(t.discount)}</dd></div>}
                   {t.extras > 0 && <div className="hidden justify-between sm:flex"><dt className="text-mocha">ימים נוספים</dt><dd className="tabular-nums">{formatPrice(t.extras)}</dd></div>}
                   <div className="flex items-baseline justify-between sm:pt-1"><dt>סה״כ לתשלום מראש</dt><dd className="display text-2xl tabular-nums">{formatPrice(t.total)}</dd></div>
                 </dl>

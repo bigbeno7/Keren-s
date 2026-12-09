@@ -13,9 +13,9 @@ import { RecordButton } from "./VoiceNotes";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
 import { cn } from "@/lib/format";
 
-export interface SetOption { id: string; title: string; image: string; set_id: string }
+export interface SetOption { id: string; title: string; image: string; set_id: string; price: number }
 
-export function ItemForm({ item, others = [] }: { item?: Item; others?: SetOption[] }) {
+export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; others?: SetOption[]; setPrice?: number }) {
   /** Other pieces of the same outfit (a suit sold as separate pieces). */
   const [setMembers, setSetMembers] = useState<string[]>(() => (item?.set_id ? others.filter((o) => o.set_id === item.set_id).map((o) => o.id) : []));
   const [setOpen, setSetOpen] = useState(false);
@@ -355,6 +355,11 @@ export function ItemForm({ item, others = [] }: { item?: Item; others?: SetOptio
               );
             })}
           </ul>
+        )}
+        {setMembers.length > 0 && (
+          <Field label="מחיר לחליפה המלאה (₪)" hint={`לא חובה. כשמשריינים את כל החלקים יחד, זה המחיר במקום הסכום. שאר החלקים: ${others.filter((o) => setMembers.includes(o.id)).reduce((s, o) => s + o.price, 0).toLocaleString("he-IL")} ₪ + מחיר הפריט הזה. ריק = בלי הנחה.`}>
+            <input name="set_price" defaultValue={setPrice || ""} inputMode="numeric" placeholder="למשל 1200" dir="ltr" className={inputCls} />
+          </Field>
         )}
         <button type="button" onClick={() => setSetOpen((o) => !o)} className={cn(btnGhost, "w-full")}>
           <Layers strokeWidth={1.4} className="h-4 w-4" /> {setOpen ? "סגירת הרשימה" : setMembers.length ? "הוספה / הסרה של חלקים" : "חיבור לחלקים אחרים של החליפה"}

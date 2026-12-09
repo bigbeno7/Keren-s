@@ -55,6 +55,8 @@ export interface Product {
   held?: [string, string][];
   /** Live pieces: ids of the other pieces of the same outfit (suit/set) */
   setIds?: string[];
+  /** Price for the whole outfit when all its pieces are rented together (0/absent = sum of pieces) */
+  setPrice?: number;
   /** Days since it joined the boutique — drives "new arrivals" sort */
   addedDaysAgo: number;
   featured?: boolean;

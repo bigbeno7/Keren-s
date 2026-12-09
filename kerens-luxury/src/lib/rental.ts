@@ -1,3 +1,4 @@
+import { applySetPrices, setSavings, type SetLine } from "./sets";
 import type { Product } from "@/data/types";
 import { brand, rental } from "@/config/brand";
 import { formatPrice } from "./format";
@@ -44,11 +45,23 @@ export function isBooked(p: Product, event: string, extraDays = 0) {
 
 export const extrasCost = (extraDays: number) => extraDays * rental.extraDayFee;
 
+/** Product → set line (pieces of a set share the key made of all their ids). */
+export const productSetLine = (p: Product): SetLine => ({
+  id: p.id,
+  price: p.rentalPrice,
+  set: p.setIds?.length ? [p.id, ...p.setIds].sort().join("|") : "",
+  setSize: (p.setIds?.length ?? 0) + 1,
+  setPrice: p.setPrice ?? 0,
+});
+
 export function requestTotals(items: Product[], extraDays: number) {
-  const rent = items.reduce((s, p) => s + p.rentalPrice, 0);
+  const lines = applySetPrices(items.map(productSetLine));
+  const full = items.reduce((s, p) => s + p.rentalPrice, 0);
+  const discount = setSavings(lines);
+  const rent = full - discount;
   const extras = items.length * extrasCost(extraDays);
   const total = rent + extras;
-  return { rent, extras, total, hold: total };
+  return { full, discount, rent, extras, total, hold: total };
 }
 
 export function whatsappMessage(items: Product[], event: string, extraDays: number, name: string) {
@@ -60,6 +73,7 @@ export function whatsappMessage(items: Product[], event: string, extraDays: numb
     `תאריך האירוע: ${formatDate(event)}`,
     `איסוף: ${formatDate(pickupDate(event, extraDays))}${extraDays === 1 ? " (יום נוסף)" : extraDays ? ` (${extraDays} ימים נוספים)` : " (ערב לפני)"}`,
     `החזרה: ${formatDate(returnDate(event))}, ${rental.returnWindowHe}`,
+    t.discount ? `מחיר חליפה מלאה: הנחה של ${formatPrice(t.discount)}` : "",
     `סה״כ להשכרה: ${formatPrice(t.total)}`,
     name ? `שם: ${name}` : "",
     "קראתי ואני מסכימה לתקנון ההשכרה.",

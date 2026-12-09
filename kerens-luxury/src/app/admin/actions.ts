@@ -63,7 +63,7 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
   if (typeof setRaw === "string") {
     let members: string[] = [];
     try { members = (JSON.parse(setRaw) as unknown[]).filter((x): x is string => typeof x === "string" && /^[a-z0-9]{4,20}$/.test(x)).slice(0, 8); } catch { /* ignore */ }
-    await setItemSet(nid, members);
+    await setItemSet(nid, members, int(fd.get("set_price")));
   }
   revalidatePath("/", "layout");
   return { ok: true, data: nid };

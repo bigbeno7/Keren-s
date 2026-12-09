@@ -1,5 +1,6 @@
 "use client";
 
+import { applySetPrices } from "@/lib/sets";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
@@ -11,7 +12,7 @@ import { formatPrice, cn } from "@/lib/format";
 import { CustomerForm } from "./CustomerForm";
 import { Card, Field, inputCls, btnPrimary, btnGhost } from "./ui";
 
-export function RentalForm({ customers, items, preselectCustomer }: { customers: Customer[]; items: Item[]; preselectCustomer?: string }) {
+export function RentalForm({ customers, items, preselectCustomer, setPrices = {} }: { customers: Customer[]; items: Item[]; preselectCustomer?: string; setPrices?: Record<string, number> }) {
   const router = useRouter();
   const [custs, setCusts] = useState(customers);
   const [customerId, setCustomerId] = useState(preselectCustomer ?? "");
@@ -40,10 +41,18 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
   }, [event]);
 
   const extraDays = pickup && event ? Math.max(0, Math.round((Date.parse(addDays(event, -1)) - Date.parse(pickup)) / 86_400_000)) : 0;
-  const suggested = useMemo(() => {
-    const base = items.filter((i) => selected.includes(i.id)).reduce((s, i) => s + i.rental_price, 0);
-    return base + selected.length * extraDays * terms.extraDayFee;
-  }, [items, selected, extraDays]);
+  // Full-outfit price when all pieces of a set are selected together.
+  const priced = useMemo(() => applySetPrices(items.filter((i) => selected.includes(i.id)).map((i) => ({
+    id: i.id,
+    price: i.rental_price,
+    set: i.set_id,
+    setSize: i.set_id ? items.filter((o) => o.set_id === i.set_id).length : 1,
+    setPrice: i.set_id ? setPrices[i.set_id] ?? 0 : 0,
+  }))), [items, selected, setPrices]);
+  const suggested = useMemo(
+    () => priced.reduce((s, l) => s + l.final, 0) + selected.length * extraDays * terms.extraDayFee,
+    [priced, selected, extraDays],
+  );
 
   useEffect(() => {
     if (!selected.length || !pickup || !ret) { setBusy([]); return; }
@@ -60,7 +69,7 @@ export function RentalForm({ customers, items, preselectCustomer }: { customers:
         event_date: event,
         pickup_date: pickup,
         return_date: ret,
-        lines: items.filter((i) => selected.includes(i.id)).map((i) => ({ item_id: i.id, price: i.rental_price })),
+        lines: priced.map((l) => ({ item_id: l.id, price: l.final })),
         total: total === "" ? suggested : Number(total),
         notes,
       });

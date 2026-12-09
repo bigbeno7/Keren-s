@@ -11,7 +11,7 @@ export default async function NewItemPage() {
   return (
     <>
       <PageTitle title="פריט חדש" sub="מצלמים, ממלאים פרטים ושומרים" />
-      <ItemForm others={all.map((x) => ({ id: x.id, title: x.title, image: x.images[0] ?? "", set_id: x.set_id }))} />
+      <ItemForm others={all.map((x) => ({ id: x.id, title: x.title, image: x.images[0] ?? "", set_id: x.set_id, price: x.rental_price }))} />
     </>
   );
 }

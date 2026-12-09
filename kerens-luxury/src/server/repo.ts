@@ -83,7 +83,13 @@ export async function getItem(id: string) {
 export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id">;
 
 /** Make `id` + `members` one set (empty `members` → take `id` out of its set). Sets left with one piece dissolve. */
-export async function setItemSet(id: string, members: string[]) {
+/** Full-outfit price of each set (0 / missing = no special price). */
+export async function setPrices(): Promise<Record<string, number>> {
+  const rows = await all<{ id: string; price: number }>("SELECT id, price FROM item_sets");
+  return Object.fromEntries(rows.map((r) => [r.id, r.price]));
+}
+
+export async function setItemSet(id: string, members: string[], price = 0) {
   const ids = [...new Set(members.filter((m) => m !== id))];
   const me = await getItem(id);
   if (!me) return;
@@ -95,6 +101,7 @@ export async function setItemSet(id: string, members: string[]) {
     const all = [id, ...others.map((o) => o.id)];
     await run(`UPDATE items SET set_id = '' WHERE set_id = ? AND id NOT IN (${all.map(() => "?").join(",")})`, sid, ...all);
     await run(`UPDATE items SET set_id = ? WHERE id IN (${all.map(() => "?").join(",")})`, sid, ...all);
+    await run("INSERT INTO item_sets (id, price) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET price = excluded.price", sid, Math.max(0, Math.round(price)));
   }
   await run("UPDATE items SET set_id = '' WHERE set_id != '' AND set_id IN (SELECT set_id FROM items WHERE set_id != '' GROUP BY set_id HAVING COUNT(*) = 1)");
 }

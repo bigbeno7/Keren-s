@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone } from "@/server/repo";
+import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices } from "@/server/repo";
+import { applySetPrices } from "@/lib/sets";
 import { addDays } from "@/lib/rental";
 
 /**
@@ -30,7 +31,16 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
 
   const existing = await findCustomerByPhone(phone);
   const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email: "", notes: "נוספה מבקשה באתר" }));
-  const total = items.reduce((s, i) => s + i.rental_price, 0) + items.length * extra * 100;
+  // Full-outfit price when every published piece of a set is requested together.
+  const [published, prices] = items.some((i) => i.set_id) ? await Promise.all([listItems("published"), setPrices()]) : [[], {} as Record<string, number>];
+  const priced = applySetPrices(items.map((i) => ({
+    id: i.id,
+    price: i.rental_price,
+    set: i.set_id,
+    setSize: i.set_id ? published.filter((o) => o.set_id === i.set_id).length : 1,
+    setPrice: i.set_id ? prices[i.set_id] ?? 0 : 0,
+  })));
+  const total = priced.reduce((s, l) => s + l.final, 0) + items.length * extra * 100;
   await createRental({
     customer_id: customerId,
     event_date: event,
@@ -40,7 +50,7 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
     total,
     notes: existing && existing.name !== name ? `שם בבקשה: ${name}` : "",
     source: "site",
-    lines: items.map((i) => ({ item_id: i.id, price: i.rental_price })),
+    lines: priced.map((l) => ({ item_id: l.id, price: l.final })),
   });
   revalidatePath("/", "layout");
   return { ok: true as const, saved: true };

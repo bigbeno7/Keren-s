@@ -182,7 +182,8 @@ function Accordion({ title, children, defaultOpen = false }: { title: string; ch
 function OutfitBox({ p, set }: { p: Product; set: Product[] }) {
   const { addToBag, inBag, setBagOpen, notify, eventDate, extraDays } = useStore();
   const pieces = [p, ...set];
-  const total = pieces.reduce((s, x) => s + x.rentalPrice, 0);
+  const sum = pieces.reduce((s, x) => s + x.rentalPrice, 0);
+  const total = p.setPrice && p.setPrice < sum ? p.setPrice : sum;
   const taken = eventDate ? pieces.filter((x) => isBooked(x, eventDate, extraDays)) : [];
   const allIn = pieces.every((x) => inBag(x.id));
   const addAll = () => {
@@ -199,7 +200,7 @@ function OutfitBox({ p, set }: { p: Product; set: Product[] }) {
   return (
     <section aria-label="החליפה המלאה" className="mt-6 border border-champagne/50 bg-linen/60 p-4">
       <p className="tag">החליפה המלאה</p>
-      <p className="mt-2 text-[0.86rem] text-mocha">הפריט הזה הוא חלק מחליפה. אפשר לשריין כל חלק לבד, או את כולה יחד.</p>
+      <p className="mt-2 text-[0.86rem] text-mocha">הפריט הזה הוא חלק מחליפה. אפשר לשריין כל חלק לבד, או את כולה יחד{total < sum ? " — במחיר מיוחד" : ""}.</p>
       <ul className="mt-4 space-y-2.5">
         {pieces.map((x) => {
           const off = taken.includes(x);
@@ -221,8 +222,11 @@ function OutfitBox({ p, set }: { p: Product; set: Product[] }) {
         })}
       </ul>
       <div className="mt-4 flex items-baseline justify-between border-t border-espresso/10 pt-3 text-[0.92rem]">
-        <span className="text-taupe">כל החליפה</span>
-        <span className="display text-[1.3rem] tabular-nums">{formatPrice(total)}</span>
+        <span className="text-taupe">כל החליפה{total < sum ? <> · <span className="text-[#7a5a1e]">חיסכון של {formatPrice(sum - total)}</span></> : null}</span>
+        <span className="flex items-baseline gap-2">
+          {total < sum && <s className="text-[0.9rem] text-taupe tabular-nums">{formatPrice(sum)}</s>}
+          <span className="display text-[1.3rem] tabular-nums">{formatPrice(total)}</span>
+        </span>
       </div>
       <button type="button" onClick={addAll} disabled={taken.length > 0 && !allIn} className="btn-outline mt-3 w-full disabled:cursor-not-allowed disabled:opacity-40">
         {allIn ? "החליפה בבקשה · צפייה" : "הוספת החליפה המלאה לבקשה"}

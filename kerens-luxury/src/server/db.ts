@@ -70,6 +70,10 @@ const SCHEMA = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS posts_item ON posts(item_id)`,
+  `CREATE TABLE IF NOT EXISTS item_sets (
+    id TEXT PRIMARY KEY,
+    price INTEGER NOT NULL DEFAULT 0
+  )`,
 ];
 
 /** Columns added after launch (ALTER fails harmlessly when the column already exists). */
