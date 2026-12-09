@@ -8,7 +8,7 @@ import type { Item } from "@/server/repo";
 import { saveItemAction } from "@/app/admin/actions";
 import { uploadPhoto } from "./upload";
 import { resizeImage, frameImage } from "./resize";
-import { StudioSheet } from "./StudioSheet";
+import { StudioSheet, type StudioState } from "./StudioSheet";
 import { Field, inputCls, btnPrimary, btnGhost, Card } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -19,7 +19,16 @@ export function ItemForm({ item }: { item?: Item }) {
   const [infoUploading, setInfoUploading] = useState(0);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [studio, setStudio] = useState<string | null>(null);
+  const [studio, setStudioSrc] = useState<string | null>(null);
+  const [studioHidden, setStudioHidden] = useState(false);
+  const [studioState, setStudioState] = useState<StudioState>("idle");
+  /** Open the studio on a photo; if a job is already running (or waiting), bring that one back instead. */
+  const setStudio = (src: string | null) => {
+    if (src && studio && (studioState === "busy" || studioState === "ready")) { setStudioHidden(false); return; }
+    setStudioSrc(src);
+    setStudioHidden(false);
+    if (!src) setStudioState("idle");
+  };
   const [styleNotes, setStyleNotes] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const [writing, setWriting] = useState(false);
@@ -289,7 +298,11 @@ export function ItemForm({ item }: { item?: Item }) {
 
       {studio && (
         <StudioSheet
+          key={studio}
           src={studio}
+          hidden={studioHidden}
+          onMinimize={() => setStudioHidden(true)}
+          onState={setStudioState}
           info={info}
           facts={() => {
             const f = form.current;
@@ -312,10 +325,19 @@ export function ItemForm({ item }: { item?: Item }) {
           }}
         />
       )}
+      {studio && studioHidden && studioState !== "idle" && (
+        <button
+          type="button"
+          onClick={() => setStudioHidden(false)}
+          className={cn("fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-sm items-center justify-center gap-2 rounded-full px-5 py-3.5 text-[0.95rem] shadow-[0_10px_30px_-10px_rgba(42,29,21,0.45)] md:bottom-6", studioState === "busy" ? "bg-espresso text-ivory" : studioState === "ready" ? "bg-champagne text-espresso" : "bg-[#f4dcd3] text-[#7a3a24]")}
+        >
+          {studioState === "busy" ? <><Loader2 className="h-4 w-4 animate-spin" /> הסטודיו עובד על התמונה…</> : studioState === "ready" ? <><Sparkles className="h-4 w-4" /> התמונה מהסטודיו מוכנה · לצפייה</> : <>הסטודיו נתקל בבעיה · לפרטים</>}
+        </button>
+      )}
       {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
       <div className="flex gap-3">
-        <button type="submit" disabled={saving || uploading > 0} className={cn(btnPrimary, "flex-1")}>
-          {saving ? "שומרת…" : uploading ? "מעלה תמונות…" : "שמירה"}
+        <button type="submit" disabled={saving || uploading > 0 || studioState === "busy" || studioState === "ready"} className={cn(btnPrimary, "flex-1")}>
+          {saving ? "שומרת…" : uploading ? "מעלה תמונות…" : studioState === "busy" ? "ממתינה לסטודיו…" : studioState === "ready" ? "קודם לשמור את תמונת הסטודיו" : "שמירה"}
         </button>
         <button type="button" onClick={() => router.back()} className={btnGhost}>ביטול</button>
       </div>

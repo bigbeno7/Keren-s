@@ -17,7 +17,11 @@ const MODES: { id: Mode; icon: typeof Sparkles; title: string; text: string; tim
   { id: "ai_model", icon: UserRound, title: "הפקת אופנה על דוגמנית", text: "מנהל קריאייטיב AI מנתח את הפריט, בוחר דוגמנית, סטיילינג וסצנה שמתאימים לאופי שלו — ומסביר את הלוק. בלבוש צנוע. הדמיה בלבד — כדאי להשאיר גם תמונה אמיתית.", time: "OpenAI · כדקה" },
 ];
 
-export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose }: { src: string; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void }) {
+export type StudioState = "idle" | "busy" | "ready" | "error";
+
+/** Full-screen studio. While an AI image is being made, Keren can minimise it (`hidden`) and keep editing the item;
+ *  the request keeps running because the component stays mounted. */
+export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose, hidden = false, onMinimize, onState }: { src: string; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void; hidden?: boolean; onMinimize?: () => void; onState?: (s: StudioState) => void }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -28,10 +32,13 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
 
   useEffect(() => () => { if (result?.startsWith("blob:")) URL.revokeObjectURL(result); }, [result]);
   useEffect(() => {
+    if (hidden) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prev; };
-  }, []);
+  }, [hidden]);
+  const state: StudioState = busy === "make" ? "busy" : result ? "ready" : error ? "error" : "idle";
+  useEffect(() => { onState?.(state); }, [state, onState]);
 
   async function make(m: Mode) {
     setMode(m);
@@ -96,7 +103,7 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="צילום סטודיו" className="fixed inset-0 z-50 flex flex-col bg-ivory">
+    <div role="dialog" aria-modal="true" aria-label="צילום סטודיו" className={cn("fixed inset-0 z-50 flex-col bg-ivory", hidden ? "hidden" : "flex")}>
       <div className="flex items-center justify-between border-b border-espresso/10 px-4 py-3">
         <p className="display text-[1.3rem]">צילום סטודיו</p>
         <button type="button" onClick={onClose} aria-label="סגירה" className="grid h-10 w-10 place-items-center rounded-full active:bg-cream">
@@ -112,7 +119,12 @@ export function StudioSheet({ src, facts, info, notes, onNotes, onDone, onClose 
             <div className="absolute inset-0 grid place-items-center bg-ivory/70 text-center">
               <div>
                 <Loader2 className="mx-auto h-8 w-8 animate-spin text-mocha" />
-                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום. זה לוקח כדקה–שתיים — להשאיר את המסך פתוח…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
+                <p className="mt-3 text-[0.9rem] text-mocha">{mode === "clean" ? "מורידה רקע…" : mode === "ai_model" ? "מנתחת את הפריט ומפיקה את הצילום. זה לוקח כדקה–שתיים…" : "יוצרת תמונה, זה לוקח כחצי דקה…"}</p>
+                {mode !== "clean" && onMinimize && (
+                  <button type="button" onClick={onMinimize} className={cn(btnGhost, "mt-4 bg-white")}>
+                    להמשיך לעבוד על הפריט בינתיים
+                  </button>
+                )}
               </div>
             </div>
           )}
