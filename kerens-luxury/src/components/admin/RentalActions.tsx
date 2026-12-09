@@ -9,6 +9,7 @@ import { brand, rental as terms } from "@/config/brand";
 import { formatDate } from "@/lib/rental";
 import { formatPrice, cn } from "@/lib/format";
 import { waTo } from "./wa";
+import { PayQRButton } from "./PayQR";
 import { Card, btnPrimary, btnGhost, inputCls } from "./ui";
 
 export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; paymentLink: string; paymentNote: string }) {
@@ -39,7 +40,7 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
     `היי ${first}, כאן קרן מ-${brand.name} 🤍`,
     `לשריון ${items} לאירוע ב${formatDate(r.event_date)}:`,
     `סכום לתשלום: ${formatPrice(due)}`,
-    paymentLink ? `לתשלום: ${paymentLink}` : "",
+    paymentLink ? `${/bit(pay)?\.co\.il/.test(paymentLink) ? "לתשלום בביט" : "לתשלום"}: ${paymentLink}` : "",
     // No link and no note in Settings → pay by phone number (works in both bit and PayBox).
     paymentNote || (!paymentLink ? `אפשר לשלם בביט או בפייבוקס למספר ${brand.whatsapp} (קרן)` : ""),
     `ביטול מלא אפשרי בתוך ${terms.freeCancelHours} שעות מהשריון.`,
@@ -108,6 +109,7 @@ export function RentalActions({ r, paymentLink, paymentNote }: { r: RentalFull; 
             <button type="button" onClick={() => openWA(payText, () => r.payment_status === "unpaid" && act({ payment_status: "requested" as PaymentStatus }))} className={cn(btnPrimary, "w-full")}>
               <MessageCircle className="h-4 w-4" strokeWidth={1.4} /> שליחת בקשת תשלום · {formatPrice(due)}
             </button>
+            {paymentLink && <PayQRButton link={paymentLink} amount={due} className="w-full" />}
             {!paymentLink && !paymentNote && <p className="text-[0.85rem] text-taupe">ההודעה מבקשת תשלום בביט או בפייבוקס למספר {brand.whatsapp}. אפשר לשנות בהגדרות ← בקשות תשלום.</p>}
             <div className="flex gap-2">
               <input value={paid} onChange={(e) => setPaid(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(r.total)} dir="ltr" className={cn(inputCls, "flex-1")} aria-label="סכום ששולם" />

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { saveSettingsAction } from "@/app/admin/actions";
+import { PayQRButton } from "./PayQR";
 import { Card, Field, inputCls, btnPrimary } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -18,9 +19,10 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
     >
       <Card className="space-y-4">
         <p className="text-[0.9rem] text-mocha">בקשות תשלום</p>
-        <Field label="קישור לתשלום" hint="לא חובה. בלי קישור, ההודעה מבקשת תשלום בביט או בפייבוקס למספר של קרן. אפשר להוסיף קישור לדף תשלום (למשל מחשבונית ירוקה / פייבוקס לעסקים).">
+        <Field label="קישור לתשלום" hint="לא חובה. בלי קישור, ההודעה מבקשת תשלום בביט או בפייבוקס למספר של קרן. אפשר להדביק כאן את קישור הביט שלך (או דף תשלום אחר). עם קישור, יופיע גם כפתור להצגת QR ללקוחה בשואורום.">
           <input name="payment_link" defaultValue={settings.payment_link} type="url" dir="ltr" placeholder="https://" className={cn(inputCls, "text-right")} />
         </Field>
+        {settings.payment_link && <PayQRButton link={settings.payment_link} className="w-full" />}
         <Field label="הערה בבקשת תשלום" hint="אם תכתבי כאן משהו, הוא יחליף את שורת ברירת המחדל ('אפשר לשלם בביט או בפייבוקס למספר…')">
           <textarea name="payment_note" defaultValue={settings.payment_note} rows={2} className={cn(inputCls, "h-auto py-3")} />
         </Field>
