@@ -29,7 +29,7 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
 - Product IDs: only real website IDs (`KR-` + item id, upper-case, from the D1 `items` table).
   Never invent one. The sample catalog in `src/data/products.ts` (K-1001...) is fictional
   Unsplash stock and is recorded only as `sample_ref`, never as a product.
-- Keep original / processed / AI-generated separate (folder + `asset_type`). AI images must say
+- Keep original / processed / AI-generated separate (folder + `asset_type`: original | processed | ai_generated | stock | design | screenshot | video | unverified). AI images must say
   so in the file name or index; a concept rendering is not the real showroom.
 - Nothing counts as approved because it is on the site or in a folder. Approval = an index
   record with `approval_status=approved`, `approved_by` (Ben or Keren) and a date. Publish only
@@ -55,8 +55,16 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
   3 app icons, 2 site screenshots, 10 social-kit graphics) copied to `06` / `07`; 113/113
   size-verified, 0 duplicates, 0 failures; all `unreviewed`. Reference rows added for the 7
   images ChatGPT had already placed.
-- Not yet synced: the real `KR-` item photos. They live in Cloudflare KV (`MEDIA`), served
-  from `/media/p/...` and listed in D1 `items.images`. They are already processed by the admin
-  upload (resized/framed JPEG), so they are `processed`, not originals; the originals are on
-  Keren's phone. Reaching them needs network access to the live site or a Cloudflare API token
-  with read access to D1 and KV.
+- 2026-12-09, batch 002: the 41 gallery photos of the 19 published `KR-` items, read from the
+  live site (sitemap → product page JSON-LD `image` list → `/media/p/<key>` without `?w`, which
+  returns the stored KV file unchanged). 41/41 size-verified, 0 duplicates. Files are named
+  `KR-XXXX_NN_<type>_<kvkey>.jpg` (NN = gallery position). Classification by inspection:
+  22 `ai_generated` product renders (AI Studio ghost mannequin on the #F8F4ED cream backdrop)
+  → `03 - Product Photography`; 15 `ai_generated` on-model, 3 `unverified` grey-studio model
+  shots (origin/rights unknown) and 1 `screenshot` (phone UI visible, live on KR-QE5VN54B)
+  → `04 - Fashion Editorial`. No original garment photos exist on the site; they are on
+  Keren's phone. `asset_type=unverified` means the origin could not be determined.
+- Draft (unpublished) items are not public and were not synced; that needs read access to D1/KV
+  (Cloudflare API token). The admin does not record whether a photo came from AI Studio, so
+  classification of site photos is by inspection.
+- The KERENS-LUXURY cloud environment allows `kerensluxury.com` for this (read-only GETs).
