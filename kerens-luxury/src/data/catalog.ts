@@ -40,6 +40,13 @@ export const categories: Category[] = [
 
 export const conditions: Condition[] = [
   {
+    id: "new",
+    he: "חדש לגמרי",
+    short: "חדש",
+    descriptionHe: "פריט חדש שלא נלבש מעולם.",
+    grade: 5,
+  },
+  {
     id: "pristine",
     he: "כמו חדש",
     short: "כמו חדש",

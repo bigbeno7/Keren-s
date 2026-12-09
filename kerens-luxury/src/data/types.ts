@@ -1,6 +1,6 @@
 export type CategoryId = "bags" | "shoes" | "jewelry" | "accessories" | "ready-to-wear";
 
-export type ConditionId = "pristine" | "excellent" | "very-good" | "vintage";
+export type ConditionId = "new" | "pristine" | "excellent" | "very-good" | "vintage";
 
 export interface Category {
   id: CategoryId;
