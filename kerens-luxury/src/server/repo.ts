@@ -36,8 +36,7 @@ export interface Customer {
 }
 
 export type RentalStatus = "request" | "confirmed" | "picked_up" | "returned" | "cancelled";
-/** partial = some money came in, not all of it */
-export type PaymentStatus = "unpaid" | "requested" | "partial" | "paid";
+export type PaymentStatus = "unpaid" | "requested" | "paid";
 export interface Rental {
   id: string;
   number: number;
@@ -56,45 +55,8 @@ export interface Rental {
   notes: string;
   created_at: string;
   updated_at: string;
-  /* How the total was built (0 on rentals made before this was recorded). */
-  extra_days: number;
-  extra_day_fee: number;
-  set_discount: number;
-  /** Manual change to the price: negative = discount, positive = extra charge */
-  adjustment: number;
-  adjustment_note: string;
-  /** Security hold amount; -1 = not set (then it is the total, per the draft terms) */
-  deposit_amount: number;
-  /** Store credit used to pay for this rental */
-  credit_used: number;
-  picked_up_at: string;
-  returned_at: string;
-  hold_method: string;
-  hold_released_at: string;
-  /** Part of the hold Keren took for charges */
-  hold_captured: number;
-  /** Paper contract signed in the showroom */
-  contract_signed_at: string;
-  cancelled_at: string;
-  cancelled_by: string;
-  cancel_reason: string;
-  cancel_outcome: string;
-  refund_amount: number;
 }
-export interface RentalLine {
-  rental_id: string;
-  item_id: string;
-  /** What she pays for this piece (after the set discount) */
-  price: number;
-  /** The piece's own price at booking (0 on old rentals) */
-  list_price: number;
-  condition_out: string;
-  notes_out: string;
-  condition_in: string;
-  notes_in: string;
-}
-/** The hold amount: the one Keren set, or the rental total (draft terms: "בגובה סכום ההשכרה"). */
-export const depositOf = (r: Pick<Rental, "deposit_amount" | "total">) => (r.deposit_amount >= 0 ? r.deposit_amount : r.total);
+export interface RentalLine { rental_id: string; item_id: string; price: number }
 export interface RentalFull extends Rental {
   customer: Customer | null;
   lines: (RentalLine & { item: Item | null })[];
@@ -236,34 +198,24 @@ export async function getRental(id: string) {
   return r ? (await hydrate([r]))[0] : null;
 }
 
-export interface Clash { item_id: string; rental_id: string; number: number; pickup_date: string; reason: string }
-/**
- * What holds any of these items over [pickup, return] (inclusive): other rentals, and item blocks
- * (cleaner, repair…; number = 0 and reason set).
- */
-export async function conflicts(itemIds: string[], pickup: string, ret: string, exceptRental?: string): Promise<Clash[]> {
-  if (!itemIds.length) return [];
-  const ph = itemIds.map(() => "?").join(",");
-  return all<Clash>(
-    `SELECT ri.item_id, r.id AS rental_id, r.number, r.pickup_date, '' AS reason FROM rental_items ri JOIN rentals r ON r.id = ri.rental_id
-     WHERE ri.item_id IN (${ph})
+/** Rentals that hold any of these items over [pickup, return] (inclusive). */
+export async function conflicts(itemIds: string[], pickup: string, ret: string, exceptRental?: string) {
+  if (!itemIds.length) return [] as { item_id: string; rental_id: string; number: number }[];
+  return all<{ item_id: string; rental_id: string; number: number }>(
+    `SELECT ri.item_id, r.id AS rental_id, r.number FROM rental_items ri JOIN rentals r ON r.id = ri.rental_id
+     WHERE ri.item_id IN (${itemIds.map(() => "?").join(",")})
        AND r.status IN ('request','confirmed','picked_up')
-       AND r.pickup_date <= ? AND r.return_date >= ? AND r.id != ?
-     UNION ALL
-     SELECT item_id, rental_id, 0 AS number, from_date AS pickup_date, reason FROM item_blocks
-     WHERE item_id IN (${ph}) AND removed_at = '' AND from_date <= ? AND to_date >= ?`,
-    ...itemIds, ret, pickup, exceptRental ?? "", ...itemIds, ret, pickup,
+       AND r.pickup_date <= ? AND r.return_date >= ? AND r.id != ?`,
+    ...itemIds, ret, pickup, exceptRental ?? "",
   );
 }
 
-/** Dates (pickup..return) on which an item is held — rentals and blocks. */
+/** Dates (pickup..return) on which an item is held — used by the public calendar. */
 export async function heldRanges(itemId: string) {
   return all<{ pickup_date: string; return_date: string }>(
     `SELECT r.pickup_date, r.return_date FROM rentals r JOIN rental_items ri ON ri.rental_id = r.id
-     WHERE ri.item_id = ? AND r.status IN ('request','confirmed','picked_up') AND r.return_date >= date('now')
-     UNION ALL
-     SELECT from_date, to_date FROM item_blocks WHERE item_id = ? AND removed_at = '' AND to_date >= date('now')`,
-    itemId, itemId,
+     WHERE ri.item_id = ? AND r.status IN ('request','confirmed','picked_up') AND r.return_date >= date('now')`,
+    itemId,
   );
 }
 
@@ -276,68 +228,23 @@ export interface RentalInput {
   total: number;
   notes: string;
   source?: string;
-  lines: { item_id: string; price: number; list_price?: number }[];
-  extra_days?: number;
-  extra_day_fee?: number;
-  set_discount?: number;
-  adjustment?: number;
-  adjustment_note?: string;
-  deposit_amount?: number;
-  credit_used?: number;
+  lines: { item_id: string; price: number }[];
 }
-
-/**
- * Creates the rental only if none of its items is held over its dates (checked inside the same
- * INSERT, so two devices booking the same dress at the same moment cannot both win).
- * Returns null when the dates were taken meanwhile.
- */
-export async function createRental(v: RentalInput): Promise<{ id: string; number: number } | null> {
+export async function createRental(v: RentalInput) {
   const d = await db();
+  const id = newId(10);
   const t = now();
-  const ids = v.lines.map((l) => l.item_id);
-  const ph = ids.map(() => "?").join(",");
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const id = newId(10);
-    const n = (await first<{ n: number }>("SELECT COALESCE(MAX(number), 1000) + 1 AS n FROM rentals"))!.n + attempt;
-    try {
-      const res = await d.batch([
-        d.prepare(
-          `INSERT INTO rentals (id, number, customer_id, event_date, pickup_date, return_date, status, payment_status, total, paid, deposit_held, source, notes, created_at, updated_at,
-             extra_days, extra_day_fee, set_discount, adjustment, adjustment_note, deposit_amount, credit_used)
-           SELECT ?,?,?,?,?,?,?,'unpaid',?,0,0,?,?,?,?, ?,?,?,?,?,?,?
-           WHERE NOT EXISTS (
-             SELECT 1 FROM rental_items ri JOIN rentals r ON r.id = ri.rental_id
-             WHERE ri.item_id IN (${ph}) AND r.status IN ('request','confirmed','picked_up') AND r.pickup_date <= ? AND r.return_date >= ?
-           ) AND NOT EXISTS (
-             SELECT 1 FROM item_blocks WHERE item_id IN (${ph}) AND removed_at = '' AND from_date <= ? AND to_date >= ?
-           )`,
-        ).bind(
-          id, n, v.customer_id, v.event_date, v.pickup_date, v.return_date, v.status, v.total, v.source ?? "admin", v.notes, t, t,
-          v.extra_days ?? 0, v.extra_day_fee ?? 0, v.set_discount ?? 0, v.adjustment ?? 0, v.adjustment_note ?? "", v.deposit_amount ?? -1, v.credit_used ?? 0,
-          ...ids, v.return_date, v.pickup_date, ...ids, v.return_date, v.pickup_date,
-        ),
-        ...v.lines.map((l) => d.prepare(
-          "INSERT INTO rental_items (rental_id, item_id, price, list_price) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM rentals WHERE id = ?)",
-        ).bind(id, l.item_id, l.price, l.list_price ?? l.price, id)),
-      ]);
-      if (!res[0].meta.changes) return null;
-      return { id, number: n };
-    } catch (e) {
-      // Same number taken by a booking at the same moment → try the next one.
-      if (attempt < 3 && /UNIQUE/i.test(String(e))) continue;
-      throw e;
-    }
-  }
-  return null;
+  const n = (await first<{ n: number }>("SELECT COALESCE(MAX(number), 1000) + 1 AS n FROM rentals"))!.n;
+  await d.batch([
+    d.prepare(
+      `INSERT INTO rentals (id, number, customer_id, event_date, pickup_date, return_date, status, payment_status, total, paid, deposit_held, source, notes, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,'unpaid',?,0,0,?,?,?,?)`,
+    ).bind(id, n, v.customer_id, v.event_date, v.pickup_date, v.return_date, v.status, v.total, v.source ?? "admin", v.notes, t, t),
+    ...v.lines.map((l) => d.prepare("INSERT INTO rental_items (rental_id, item_id, price) VALUES (?,?,?)").bind(id, l.item_id, l.price)),
+  ]);
+  return { id, number: n };
 }
-
-/** Columns Keren's actions may change on a rental. */
-export type RentalPatch = Partial<Pick<Rental,
-  "status" | "payment_status" | "paid" | "deposit_held" | "notes" | "total" | "prev_status" | "event_date" | "pickup_date" | "return_date"
-  | "extra_days" | "extra_day_fee" | "set_discount" | "adjustment" | "adjustment_note" | "deposit_amount" | "credit_used"
-  | "picked_up_at" | "returned_at" | "hold_method" | "hold_released_at" | "hold_captured" | "contract_signed_at"
-  | "cancelled_at" | "cancelled_by" | "cancel_reason" | "cancel_outcome" | "refund_amount">>;
-export async function updateRental(id: string, patch: RentalPatch) {
+export async function updateRental(id: string, patch: Partial<Pick<Rental, "status" | "payment_status" | "paid" | "deposit_held" | "notes" | "total" | "prev_status">>) {
   const keys = Object.keys(patch) as (keyof typeof patch)[];
   if (!keys.length) return;
   await run(`UPDATE rentals SET ${keys.map((k) => `${k}=?`).join(", ")}, updated_at=? WHERE id=?`, ...keys.map((k) => patch[k]), now(), id);
@@ -526,11 +433,11 @@ export async function removeSubscriber(email: string) {
 
 /* ───────────── Dashboard ───────────── */
 export async function dashboard(today: string, tomorrow: string, weekEnd: string) {
-  const [pickups, returns, requests, unpaid, counts, fittings, leads, late, noShow, holds] = await Promise.all([
+  const [pickups, returns, requests, unpaid, counts, fittings, leads] = await Promise.all([
     all<Rental>("SELECT * FROM rentals WHERE status = 'confirmed' AND pickup_date BETWEEN ? AND ? ORDER BY pickup_date", today, tomorrow),
-    all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date BETWEEN ? AND ? ORDER BY return_date", today, tomorrow),
+    all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date <= ? ORDER BY return_date", tomorrow),
     all<Rental>("SELECT * FROM rentals WHERE status = 'request' ORDER BY created_at DESC"),
-    all<Rental>("SELECT * FROM rentals WHERE (status IN ('confirmed','picked_up') OR (status = 'returned' AND returned_at != '')) AND payment_status != 'paid' AND total - credit_used > 0 ORDER BY pickup_date"),
+    all<Rental>("SELECT * FROM rentals WHERE status IN ('confirmed','picked_up') AND payment_status != 'paid' ORDER BY pickup_date"),
     first<{ items: number; published: number; customers: number; active: number }>(
       `SELECT (SELECT COUNT(*) FROM items WHERE status != 'archived') AS items,
               (SELECT COUNT(*) FROM items WHERE status = 'published') AS published,
@@ -540,23 +447,17 @@ export async function dashboard(today: string, tomorrow: string, weekEnd: string
     // Booked fittings up to a week ahead — and past ones still waiting for an outcome.
     all<LeadRow>("SELECT * FROM leads WHERE status = 'fitting' AND fitting_at < ? ORDER BY fitting_at", weekEnd),
     all<LeadRow>("SELECT * FROM leads WHERE status = 'new' ORDER BY created_at DESC"),
-    // Still with the customer after the return date.
-    all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date < ? ORDER BY return_date", today),
-    // Booked but never picked up.
-    all<Rental>("SELECT * FROM rentals WHERE status = 'confirmed' AND pickup_date < ? ORDER BY pickup_date", today),
-    // Returned, security hold still open.
-    all<Rental>("SELECT * FROM rentals WHERE status = 'returned' AND deposit_held = 1 AND hold_released_at = '' ORDER BY return_date"),
   ]);
-  const [p, r, q, u, f, l, la, ns, h] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid), hydrateLeads(fittings), hydrateLeads(leads), hydrate(late), hydrate(noShow), hydrate(holds)]);
-  return { pickups: p, returns: r, requests: q, unpaid: u, fittings: f, leads: l, late: la, noShow: ns, holds: h, counts: counts! };
+  const [p, r, q, u, f, l] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid), hydrateLeads(fittings), hydrateLeads(leads)]);
+  return { pickups: p, returns: r, requests: q, unpaid: u, fittings: f, leads: l, counts: counts! };
 }
 
 /* ───────────── Settings ───────────── */
-export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on", "fitting_days", "fitting_hours", "fitting_slot", "advance_amount"] as const;
+export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on", "fitting_days", "fitting_hours", "fitting_slot"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export async function getSettings(): Promise<Record<SettingKey, string>> {
   const rows = await all<{ key: string; value: string }>("SELECT * FROM settings");
-  const out = { payment_link: "", payment_note: "", samples_on: "0", advance_amount: "", ...FITTING_DEFAULTS } as Record<SettingKey, string>;
+  const out = { payment_link: "", payment_note: "", samples_on: "0", ...FITTING_DEFAULTS } as Record<SettingKey, string>;
   for (const r of rows) if ((SETTING_KEYS as readonly string[]).includes(r.key)) out[r.key as SettingKey] = r.value;
   return out;
 }

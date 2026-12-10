@@ -33,14 +33,3 @@ export function applySetPrices<T extends SetLine>(lines: T[]): (T & { final: num
 }
 
 export const setSavings = (lines: { price: number; final: number }[]) => lines.reduce((s, l) => s + l.price - l.final, 0);
-
-/**
- * How many pieces each set has — the one rule used by the admin form, the site and the server:
- * every piece that is not archived counts (a draft piece is still part of the outfit, so the
- * full-outfit price needs it too).
- */
-export function setSizes(items: { set_id: string; status?: string }[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const i of items) if (i.set_id && i.status !== "archived") out[i.set_id] = (out[i.set_id] ?? 0) + 1;
-  return out;
-}

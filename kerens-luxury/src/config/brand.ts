@@ -43,11 +43,6 @@ export const rental = {
   creditValidityMonths: 12,
   returnWindowHe: "10:00–12:00",
   zipperFee: 100,
-  /**
-   * Late-return fee per day. DRAFT — not set: pending Keren + legal. While null, the return sheet
-   * asks for a free amount ("חיוב איחור") instead of suggesting days × fee. Not shown on /terms.
-   */
-  lateDayFee: null as number | null,
 } as const;
 
 export const prototypeNoticeShort = "חלק מהפריטים באתר הם לדוגמה בלבד";
