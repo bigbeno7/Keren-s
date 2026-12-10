@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "./useAct";
 import { useState, useTransition } from "react";
 import { saveOpenAIKeyAction } from "@/app/admin/actions";
 import { Card, Field, inputCls, btnGhost } from "./ui";
@@ -12,7 +13,7 @@ export function OpenAIKeyForm({ hint }: { hint: string }) {
   const [pending, start] = useTransition();
   const run = (fd: FormData, clear = false) => start(async () => {
     if (clear) fd.set("clear", "1");
-    const r = await saveOpenAIKeyAction(fd);
+    const r = await runAction(() => saveOpenAIKeyAction(fd));
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
     const k = String(fd.get("openai_key") ?? "").trim();
     setSaved(clear ? "" : `…${k.slice(-4)}`);
@@ -32,7 +33,7 @@ export function OpenAIKeyForm({ hint }: { hint: string }) {
         <div className="flex gap-2">
           <button type="submit" disabled={pending} className={cn(btnGhost, "flex-1")}>{pending ? "שומרת…" : "שמירת מפתח"}</button>
           {saved && (
-            <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="px-3 text-[0.92rem] text-taupe underline underline-offset-4">הסרה</button>
+            <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="inline-flex min-h-11 items-center px-2 text-[0.92rem] text-taupe underline underline-offset-4">הסרה</button>
           )}
         </div>
       </Card>

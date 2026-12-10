@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import type { RentalFull } from "@/server/repo";
 import { handoverAction, addPaymentAction } from "@/app/admin/rental-actions";
@@ -35,8 +37,8 @@ export function HandoverSheet({ r, hold, balance, photoCounts, onClose }: {
 
   const missing = [!paid && `לא שולם (${formatPrice(balance)})`, !held && "אין מסגרת ביטחון", !signed && "אין חוזה חתום"].filter(Boolean) as string[];
 
-  function submit() {
-    if (missing.length && !confirm(`חסר: ${missing.join(" · ")}\nלמסור בכל זאת?`)) return;
+  async function submit() {
+    if (missing.length && !await ask(`חסר: ${missing.join(" · ")}\nלמסור בכל זאת?`, { ok: "למסור בכל זאת" })) return;
     act(() => handoverAction(r.id, {
       lines: lines.map((l) => ({ item_id: l.item_id, condition_out: l.condition_out, notes_out: l.notes_out })),
       hold: { held, amount: Number(holdAmount) || 0, method: holdMethod },
@@ -47,7 +49,7 @@ export function HandoverSheet({ r, hold, balance, photoCounts, onClose }: {
   return (
     <Sheet title={`מסירה ללקוחה · #${r.number}`} onClose={onClose} footer={
       <>
-        {error && <p role="alert" className={cn(alertCls, "mb-2")}>{error}</p>}
+        {error && <Alert className="mb-2">{error}</Alert>}
         <button type="button" disabled={pending} onClick={submit} className={cn(btnPrimary, "w-full")}>{pending ? "שומרת…" : "מסירה ללקוחה"}</button>
         {missing.length > 0 && <p className="mt-1.5 text-center text-[0.85rem] text-[#7a3a24]">חסר: {missing.join(" · ")}</p>}
       </>

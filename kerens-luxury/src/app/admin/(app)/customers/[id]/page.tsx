@@ -2,13 +2,15 @@ import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle, Phone } from "lucide-react";
-import { getCustomer, rentalsForCustomer, leadsForCustomer } from "@/server/repo";
+import { getCustomer, rentalsForCustomer, leadsForCustomer, listCustomers } from "@/server/repo";
+import { CustomerTools } from "@/components/admin/CustomerTools";
 import { creditsFor } from "@/server/rentals";
 import { LeadCard } from "@/components/admin/LeadCard";
 import { CustomerForm } from "@/components/admin/CustomerForm";
 import { Card, Chip, PageTitle, btnGhost, AddButton } from "@/components/admin/ui";
 import { rentalStatus, paymentStatus } from "@/components/admin/labels";
 import { waTo } from "@/components/admin/wa";
+import { greetingMessage } from "@/lib/fitting";
 import { formatDate, formatDateY, todayIL } from "@/lib/rental";
 import { formatPrice } from "@/lib/format";
 
@@ -17,12 +19,12 @@ export const metadata = { title: "לקוחה" };
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const [c, rentals, leads, credits] = await Promise.all([getCustomer(id), rentalsForCustomer(id), leadsForCustomer(id), creditsFor(id)]);
+  const [c, rentals, leads, credits, all] = await Promise.all([getCustomer(id), rentalsForCustomer(id), leadsForCustomer(id), creditsFor(id), listCustomers()]);
   if (!c) notFound();
   const today = todayIL();
   const active = credits.filter((x) => x.expires_at >= today && x.left > 0);
   const creditLeft = active.reduce((s, x) => s + x.left, 0);
-  const wa = c.phone ? waTo(c.phone, `היי ${c.name.split(" ")[0]}, כאן קרן מ-KEREN’S 🤍`) : null;
+  const wa = c.phone ? waTo(c.phone, greetingMessage(c.name.split(" ")[0])) : null;
   // Money actually kept: payments minus refunds, on every rental (a cancelled one may have kept its payment).
   const spent = rentals.reduce((s, r) => s + r.paid, 0);
   return (
@@ -71,6 +73,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       )}
       <h2 className="mb-3 text-[1.1rem]">פרטים</h2>
       <CustomerForm customer={c} />
+      <CustomerTools customer={c} others={all} canDelete={!rentals.length && !leads.length && !credits.length} />
     </>
   );
 }

@@ -104,7 +104,7 @@ export function VoiceNotes({ value, onChange, disabled }: { value: string; onCha
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <RecordButton label="הקלטת הנחיות" disabled={disabled} onText={(text) => onChange(latest.current ? `${latest.current.trim()}\n${text}` : text)} />
-        {value && <button type="button" onClick={() => onChange("")} className="text-[0.88rem] text-taupe underline underline-offset-4">ניקוי</button>}
+        {value && <button type="button" onClick={() => onChange("")} className="inline-flex min-h-11 items-center px-2 text-[0.88rem] text-taupe underline underline-offset-4">ניקוי</button>}
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import Link from "next/link";
 import { MessageCircle, Check, Undo2, Printer, FileSignature, Pencil, X } from "lucide-react";
@@ -99,9 +101,9 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
               {waBtn("תזכורת איסוף", T.pickupText(tr), "תזכורת איסוף")}
               <Link href={`/admin/rentals/${r.id}/edit`} className={btnGhost}><Pencil className="h-4 w-4" strokeWidth={1.4} /> עריכה</Link>
             </div>
-            <button type="button" onClick={() => setSheet("cancel")} className="w-full py-2 text-[0.92rem] text-[#9a4a33]">ביטול השכרה</button>
+            <button type="button" onClick={() => setSheet("cancel")} className="min-h-11 w-full text-[0.92rem] text-[#9a4a33]">ביטול השכרה</button>
             {r.source === "site" && (
-              <button type="button" disabled={pending} onClick={() => act(() => setRentalStatusAction(r.id, "request"))} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.9rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול האישור (חזרה לבקשה)</button>
+              <button type="button" disabled={pending} onClick={() => act(() => setRentalStatusAction(r.id, "request"))} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[0.9rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול האישור (חזרה לבקשה)</button>
             )}
           </>
         )}
@@ -113,7 +115,7 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
               {daysLate > 0 ? waBtn("הודעת איחור", T.lateText(tr), "הודעת איחור") : waBtn("תזכורת החזרה", T.returnText(tr), "תזכורת החזרה")}
               <Link href={`/admin/rentals/${r.id}/edit`} className={btnGhost}>ימים נוספים</Link>
             </div>
-            <button type="button" disabled={pending} onClick={() => confirm("לבטל את המסירה? (ההשכרה תחזור למשוריין)") && act(() => setRentalStatusAction(r.id, "confirmed"))} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.9rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול: הפריטים עוד לא נאספו</button>
+            <button type="button" disabled={pending} onClick={() => void ask("לבטל את המסירה? (ההשכרה תחזור למשוריין)").then((ok) => ok && act(() => setRentalStatusAction(r.id, "confirmed")))} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[0.9rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול: הפריטים עוד לא נאספו</button>
           </>
         )}
         {r.status === "returned" && (
@@ -124,7 +126,7 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
               charges: charges.map((c) => ({ kind: c.kind, amount: c.amount, note: c.note })),
               hold, holdHeld: !!r.deposit_held, holdReleased: !!r.hold_released_at, captured: r.hold_captured, instagram: brand.instagramHandle,
             }), "סיכום ללקוחה")} className={cn(btnGhost, "w-full")}><MessageCircle className="h-4 w-4" strokeWidth={1.4} /> סיכום ללקוחה</button>
-            <button type="button" disabled={pending} onClick={() => confirm("לבטל את קבלת ההחזרה? חיובים וחסימות שנרשמו בה יוסרו.") && act(() => undoReturnAction(r.id))} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.9rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול: הפריטים עוד לא הוחזרו</button>
+            <button type="button" disabled={pending} onClick={() => void ask("לבטל את קבלת ההחזרה? חיובים וחסימות שנרשמו בה יוסרו.").then((ok) => ok && act(() => undoReturnAction(r.id)))} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[0.9rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> ביטול: הפריטים עוד לא הוחזרו</button>
           </>
         )}
         {r.status === "cancelled" && (
@@ -142,7 +144,7 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
                 <MessageCircle className="h-4 w-4" strokeWidth={1.4} /> {r.prev_status === "request" ? "הודעה ללקוחה: הפריט לא זמין" : r.cancelled_by === "keren" ? "הודעת התנצלות + הצעת פריט אחר" : "אישור ביטול ללקוחה"}
               </button>
             )}
-            <button type="button" disabled={pending} onClick={() => confirm("לשחזר את ההשכרה? החזר או זיכוי שנרשמו בביטול יבוטלו.") && act(() => restoreRentalAction(r.id))} className="flex w-full items-center justify-center gap-1.5 py-2 text-[0.92rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> שחזור ההשכרה</button>
+            <button type="button" disabled={pending} onClick={() => void ask("לשחזר את ההשכרה? החזר או זיכוי שנרשמו בביטול יבוטלו.").then((ok) => ok && act(() => restoreRentalAction(r.id)))} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[0.92rem] text-mocha"><Undo2 strokeWidth={1.5} className="h-4 w-4" /> שחזור ההשכרה</button>
           </>
         )}
       </Card>
@@ -159,7 +161,7 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
       {/* ── Security hold ── */}
       {!!r.deposit_held && <HoldCard r={r} hold={hold} chargesSum={r.charges} />}
 
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
 
       {sheet === "handover" && <HandoverSheet r={r} hold={hold} balance={balance} photoCounts={photoCounts.pickup} onClose={() => setSheet(null)} />}
       {sheet === "return" && <ReturnSheet r={r} daysLate={daysLate} photoCounts={photoCounts.return} onClose={() => setSheet(null)} onWarning={setWarning} />}
@@ -198,7 +200,7 @@ function ContractCard({ r, tr, openWA }: { r: RentalFull; tr: T.TextRental; open
       ) : null}
       <Link href={`/admin/rentals/${r.id}/contract`} className={cn(btnGhost, "w-full")}><Printer className="h-4 w-4" strokeWidth={1.4} /> הדפסה / PDF</Link>
       <p className="text-[0.78rem] text-taupe">נוסח החוזה הוא טיוטה — לאישור קרן ועו״ד.</p>
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </Card>
   );
 }
@@ -271,7 +273,7 @@ function PaymentsCard({ r, tr, balance, payments, charges, paymentLink, paymentN
               <span className="flex-1">{dt(p.created_at)} · {paymentKindHe[p.kind] ?? p.kind}{p.method && ` · ${paymentMethodHe[p.method] ?? p.method}`}{p.note && <span className="text-taupe"> · {p.note}</span>}</span>
               <span className="tabular-nums">{p.amount < 0 ? "−" : ""}{formatPrice(Math.abs(p.amount))}</span>
               {!p.removed_at && p.kind !== "deposit_hold" && p.kind !== "deposit_release" && (
-                <button type="button" aria-label="ביטול הרישום" disabled={pending} onClick={() => confirm("לבטל את הרישום הזה? (נשאר בהיסטוריה)") && act(() => removePaymentAction(r.id, p.id))} className="grid h-10 w-10 place-items-center text-mocha"><Undo2 className="h-4 w-4" strokeWidth={1.5} /></button>
+                <button type="button" aria-label="ביטול הרישום" disabled={pending} onClick={() => void ask("לבטל את הרישום הזה? (נשאר בהיסטוריה)").then((ok) => ok && act(() => removePaymentAction(r.id, p.id)))} className="grid h-11 w-11 place-items-center text-mocha"><Undo2 className="h-4 w-4" strokeWidth={1.5} /></button>
               )}
             </li>
           ))}
@@ -283,7 +285,7 @@ function PaymentsCard({ r, tr, balance, payments, charges, paymentLink, paymentN
           <Link href={`/admin/rentals/${r.id}/receipt`} className={btnGhost}><Printer className="h-4 w-4" strokeWidth={1.4} /> אישור תשלום</Link>
         </div>
       )}
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </Card>
   );
 }
@@ -306,12 +308,12 @@ function ChargesCard({ r, charges }: { r: RentalFull; charges: RentalCharge[] })
           <li key={c.id} className="flex items-center gap-2 py-2">
             <span className="flex-1">{chargeKindHe[c.kind] ?? c.kind}{c.note && <span className="text-taupe"> · {c.note}</span>}</span>
             <span className="tabular-nums">{formatPrice(c.amount)}</span>
-            <button type="button" aria-label="הסרת החיוב" disabled={pending} onClick={() => confirm("להסיר את החיוב?") && act(() => removeChargeAction(r.id, c.id))} className="grid h-10 w-10 place-items-center text-mocha"><X className="h-4 w-4" /></button>
+            <button type="button" aria-label="הסרת החיוב" disabled={pending} onClick={() => void ask("להסיר את החיוב?").then((ok) => ok && act(() => removeChargeAction(r.id, c.id)))} className="grid h-11 w-11 place-items-center text-mocha"><X className="h-4 w-4" /></button>
           </li>
         ))}
       </ul>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="text-[0.9rem] underline underline-offset-4">+ חיוב נוסף</button>
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center px-2 text-[0.9rem] underline underline-offset-4">+ חיוב נוסף</button>
       ) : (
         <div className="space-y-2 rounded-xl bg-cream p-3">
           <Choice label="סוג החיוב" value={kind} onChange={setKind} options={["zipper", "stain", "damage", "missing", "cleaning", "late", "other"].map((k) => ({ id: k, he: chargeKindHe[k] }))} />
@@ -322,7 +324,7 @@ function ChargesCard({ r, charges }: { r: RentalFull; charges: RentalCharge[] })
           <button type="button" disabled={pending || !Number(amount)} onClick={() => act(() => addChargeAction(r.id, { kind, amount: Number(amount), note }), () => { setOpen(false); setAmount(""); setNote(""); })} className={cn(btnPrimary, "w-full")}>הוספת חיוב</button>
         </div>
       )}
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </Card>
   );
 }
@@ -341,17 +343,17 @@ function HoldCard({ r, hold, chargesSum }: { r: RentalFull; hold: number; charge
       {r.hold_released_at ? (
         <>
           <p className={okCls}>{r.hold_captured ? `נגבו ${formatPrice(r.hold_captured)} מהמסגרת, היתרה שוחררה` : "המסגרת שוחררה במלואה"} ✓</p>
-          <button type="button" disabled={pending} onClick={() => confirm("לבטל את סגירת המסגרת?") && act(() => undoSettleAction(r.id))} className="flex w-full items-center justify-center gap-1.5 py-1 text-[0.88rem] text-mocha"><Undo2 className="h-3.5 w-3.5" strokeWidth={1.5} /> ביטול סגירת המסגרת</button>
+          <button type="button" disabled={pending} onClick={() => void ask("לבטל את סגירת המסגרת?").then((ok) => ok && act(() => undoSettleAction(r.id)))} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[0.88rem] text-mocha"><Undo2 className="h-3.5 w-3.5" strokeWidth={1.5} /> ביטול סגירת המסגרת</button>
         </>
       ) : r.status === "returned" ? (
         <>
           <p className="text-[0.9rem]">מסגרת {formatPrice(hold)} · חיובים {formatPrice(chargesSum)} → {capture ? `לגבות ${formatPrice(capture)} ולשחרר ${formatPrice(hold - capture)}` : `לשחרר ${formatPrice(hold)}`}</p>
           {capture > 0 && (
-            <button type="button" disabled={pending} onClick={() => confirm(`לרשום שנגבו ${formatPrice(capture)} מהמסגרת והיתרה שוחררה?`) && act(() => settleHoldAction(r.id, capture))} className={cn(btnPrimary, "w-full")}>
+            <button type="button" disabled={pending} onClick={() => void ask(`לרשום שנגבו ${formatPrice(capture)} מהמסגרת והיתרה שוחררה?`).then((ok) => ok && act(() => settleHoldAction(r.id, capture)))} className={cn(btnPrimary, "w-full")}>
               גבייה מהמסגרת {formatPrice(capture)} ושחרור היתרה
             </button>
           )}
-          <button type="button" disabled={pending} onClick={() => confirm(capture ? "לשחרר את כל המסגרת? (החיובים יישארו לתשלום בנפרד)" : "לרשום שהמסגרת שוחררה?") && act(() => settleHoldAction(r.id, 0))} className={cn(capture ? btnGhost : btnPrimary, "w-full")}>
+          <button type="button" disabled={pending} onClick={() => void ask(capture ? "לשחרר את כל המסגרת? (החיובים יישארו לתשלום בנפרד)" : "לרשום שהמסגרת שוחררה?").then((ok) => ok && act(() => settleHoldAction(r.id, 0)))} className={cn(capture ? btnGhost : btnPrimary, "w-full")}>
             {capture ? "שחרור מלא (החיובים בתשלום נפרד)" : "שחרור מלא"}
           </button>
           <p className="text-[0.78rem] text-taupe">הכפתורים רק רושמים מה עשית במסוף / בביט.</p>
@@ -359,7 +361,7 @@ function HoldCard({ r, hold, chargesSum }: { r: RentalFull; hold: number; charge
       ) : (
         <p className="text-[0.88rem] text-taupe">המסגרת פתוחה עד שהפריטים חוזרים.</p>
       )}
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </Card>
   );
 }

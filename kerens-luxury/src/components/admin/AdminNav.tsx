@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Shirt, CalendarDays, Users, Settings, MessageSquareHeart } from "lucide-react";
 import { cn } from "@/lib/format";
@@ -33,7 +33,7 @@ export function AdminNav({ badges = {} }: { badges?: Record<string, number> }) {
                 )}
               >
                 <span className="relative">
-                  <t.icon strokeWidth={active ? 1.8 : 1.3} className="h-[22px] w-[22px]" />
+                  <TabIcon icon={t.icon} active={active} />
                   {(badges[t.href] ?? 0) > 0 && (
                     <span aria-label={`${badges[t.href]} חדשות`} className="absolute -top-1.5 -left-2.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#b4553a] px-1 text-[0.68rem] leading-none text-ivory">
                       {badges[t.href]}
@@ -48,4 +48,10 @@ export function AdminNav({ badges = {} }: { badges?: Record<string, number> }) {
       </ul>
     </nav>
   );
+}
+
+/** The tab's icon; dims and pulses while its screen is loading (must sit inside the Link). */
+function TabIcon({ icon: Icon, active }: { icon: typeof Home; active: boolean }) {
+  const { pending } = useLinkStatus();
+  return <Icon strokeWidth={active || pending ? 1.8 : 1.3} className={cn("h-[22px] w-[22px] transition-opacity", pending && "animate-pulse opacity-50")} />;
 }

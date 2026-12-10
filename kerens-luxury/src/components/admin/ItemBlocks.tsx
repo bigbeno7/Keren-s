@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import type { ItemBlock } from "@/server/rentals";
 import { addBlockAction, endBlockAction } from "@/app/admin/rental-actions";
@@ -31,14 +33,14 @@ export function ItemBlocks({ itemId, blocks }: { itemId: string; blocks: ItemBlo
               {reasonHe[b.reason] ?? "חסום"} · מ{formatDate(b.from_date)}{b.to_date === OPEN ? " (עד שתסמני)" : ` עד ${formatDate(b.to_date)}`}
               {b.note && <span className="block text-[0.82rem] text-taupe">{b.note}</span>}
             </span>
-            <button type="button" disabled={pending} onClick={() => confirm("לסמן שהפריט זמין שוב?") && act(() => endBlockAction(b.id))} className={cn(btnGhost, "h-10 px-3 text-[0.85rem]")}>
+            <button type="button" disabled={pending} onClick={() => void ask("לסמן שהפריט זמין שוב?").then((ok) => ok && act(() => endBlockAction(b.id)))} className={cn(btnGhost, "h-11 px-3 text-[0.85rem]")}>
               {b.reason === "cleaning" ? "חזר מהניקוי" : b.reason === "repair" ? "חזר מהתיקון" : "הסרת החסימה"}
             </button>
           </li>
         ))}
       </ul>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="text-[0.9rem] underline underline-offset-4">+ חסימת תאריכים</button>
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center px-2 text-[0.9rem] underline underline-offset-4">+ חסימת תאריכים</button>
       ) : (
         <div className="space-y-2 rounded-xl bg-cream p-3">
           <Choice label="סיבה" value={reason} options={REASONS} onChange={setReason} />
@@ -50,7 +52,7 @@ export function ItemBlocks({ itemId, blocks }: { itemId: string; blocks: ItemBlo
           <button type="button" disabled={pending || !from} onClick={() => act(() => addBlockAction(itemId, { from, to, reason, note }), () => { setOpen(false); setNote(""); setTo(""); })} className={cn(btnPrimary, "w-full")}>חסימה</button>
         </div>
       )}
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </Card>
   );
 }

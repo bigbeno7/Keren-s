@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import { X } from "lucide-react";
 import type { RentalFull } from "@/server/repo";
@@ -43,10 +45,10 @@ export function ReturnSheet({ r, daysLate, photoCounts, onClose, onWarning }: {
     });
   }
 
-  function submit() {
+  async function submit() {
     if (charges.some((c) => !(Number(c.amount) > 0))) { setError("לכל חיוב צריך סכום — או להסיר אותו (✕)"); return; }
     const bad = lines.filter((l) => l.condition_in !== "ok");
-    if (bad.length && !confirm(`${bad.map((l) => l.title).join(", ")} ייחסמו להשכרות חדשות עד שתסמני שחזרו מהניקוי/תיקון. להמשיך?`)) return;
+    if (bad.length && !await ask(`${bad.map((l) => l.title).join(", ")} ייחסמו להשכרות חדשות עד שתסמני שחזרו מהניקוי/תיקון. להמשיך?`)) return;
     act(() => returnAction(r.id, {
       lines: lines.map((l) => ({ item_id: l.item_id, condition_in: l.condition_in, notes_in: l.notes_in })),
       charges: charges.map((c) => ({ item_id: c.item_id, kind: c.kind, amount: Number(c.amount), note: c.note })),
@@ -57,7 +59,7 @@ export function ReturnSheet({ r, daysLate, photoCounts, onClose, onWarning }: {
   return (
     <Sheet title={`קבלת החזרה · #${r.number}`} onClose={onClose} footer={
       <>
-        {error && <p role="alert" className={cn(alertCls, "mb-2")}>{error}</p>}
+        {error && <Alert className="mb-2">{error}</Alert>}
         <button type="button" disabled={pending} onClick={submit} className={cn(btnPrimary, "w-full")}>
           {pending ? "שומרת…" : sum ? `הפריטים הוחזרו · חיובים ${formatPrice(sum)}` : "הפריטים הוחזרו"}
         </button>

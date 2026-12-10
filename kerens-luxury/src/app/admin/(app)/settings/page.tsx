@@ -27,7 +27,7 @@ export default async function SettingsPage() {
       <MetaForm pageId={pageId} hasToken={!!metaToken} igLinked={!!igId} />
       <PasswordForm />
       <form action={logoutAction} className="mt-10">
-        <button type="submit" className="text-[0.9rem] text-taupe underline underline-offset-4">יציאה מהחשבון</button>
+        <button type="submit" className="inline-flex min-h-11 items-center px-2 text-[0.9rem] text-taupe underline underline-offset-4">יציאה מהחשבון</button>
       </form>
     </>
   );

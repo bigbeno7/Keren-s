@@ -1,5 +1,7 @@
 "use client";
 
+import { Alert } from "./Alert";
+import { runAction } from "./useAct";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -19,7 +21,7 @@ export function QuickLead() {
   function go() {
     setError(null);
     start(async () => {
-      const r = await quickLeadAction(phone, source);
+      const r = await runAction(() => quickLeadAction(phone, source));
       if (!r.ok) { setError({ text: r.error, lead: r.dup?.id }); return; }
       router.push(`/admin/leads/${r.data}`);
     });
@@ -37,9 +39,9 @@ export function QuickLead() {
       </div>
       <button type="button" onClick={go} disabled={pending || phone.replace(/\D/g, "").length < 9} className={cn(btnPrimary, "w-full")}>{pending ? "פותחת…" : "פתיחת פנייה ושליחת קישור"}</button>
       {error && (
-        <div role="alert" className={alertCls}>
+        <Alert watch={error.text}>
           {error.text} {error.lead && <Link href={`/admin/leads/${error.lead}`} className="underline underline-offset-4">לפנייה שלה</Link>}
-        </div>
+        </Alert>
       )}
     </Card>
   );

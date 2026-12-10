@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, CalendarCheck, CalendarX, Copy, Link2, MessageCircle, Phone, BellRing, Send } from "lucide-react";
@@ -8,7 +10,7 @@ import {
   setLeadStatusAction, setFittingAction, cancelFittingAction, markLeadMessageAction, fittingOutcomeAction, setFollowUpAction, mergeLeadAction,
 } from "@/app/admin/actions";
 import {
-  fittingCalendarLink, linkMessage, splitFitting, reminderMessage, noShowMessage, followUpMessage, thinkingMessage, formatFitting, lostReasons,
+  fittingCalendarLink, linkMessage, replyMessage, greetingMessage, splitFitting, reminderMessage, noShowMessage, followUpMessage, thinkingMessage, formatFitting, lostReasons,
 } from "@/lib/fitting";
 import { addDays, formatDate } from "@/lib/rental";
 import { waTo } from "./wa";
@@ -65,6 +67,8 @@ export function LeadActions({ l, link, now, others = [] }: { l: LeadFull; link: 
     });
   }
   const toRental = `/admin/rentals/new?lead=${l.id}`;
+  /** Nothing sent to her yet: the WhatsApp button opens with the first reply (thanks + when can you come). */
+  const firstContact = l.status === "new" && !l.link_sent_at && !l.fitting_at && !l.notified_at;
   const updatePending = !!l.keren_event_msg && !!l.keren_event_at && l.keren_event_at > l.notified_at;
   const due = l.status === "new" && (l.follow_up_at ? l.follow_up_at <= today : !!l.link_sent_at && Date.now() - Date.parse(l.link_sent_at) > 2 * 86_400_000 && !(l.customer_action_at > l.link_sent_at && l.customer_action !== "פתחה את הקישור"));
 
@@ -73,7 +77,7 @@ export function LeadActions({ l, link, now, others = [] }: { l: LeadFull; link: 
       {phone && (
         <div className="grid grid-cols-2 gap-2">
           <a href={`tel:${phone}`} className={btnGhost}><Phone strokeWidth={1.4} className="h-4 w-4" /> חיוג</a>
-          <a {...wa(`היי ${first}, כאן קרן מ-KEREN’S 🤍`, null)} className={btnGhost}><MessageCircle strokeWidth={1.4} className="h-4 w-4" /> וואטסאפ</a>
+          <a {...wa(firstContact ? replyMessage(first, l.event_date) : greetingMessage(first), null)} className={btnGhost}><MessageCircle strokeWidth={1.4} className="h-4 w-4" /> וואטסאפ</a>
         </div>
       )}
 
@@ -94,7 +98,7 @@ export function LeadActions({ l, link, now, others = [] }: { l: LeadFull; link: 
             <button type="button" disabled={pending} onClick={() => act(() => fittingOutcomeAction(l.id, "rented"))} className={cn(btnPrimary, "h-14")}>שכרה · פתיחת השכרה</button>
             <button type="button" disabled={pending} aria-pressed={outcome === "thinking"} onClick={() => setOutcome(outcome === "thinking" ? null : "thinking")} className={cn(btnGhost, "h-14", outcome === "thinking" && "border-espresso")}>חושבת</button>
             <button type="button" disabled={pending} aria-pressed={outcome === "not_relevant"} onClick={() => setOutcome(outcome === "not_relevant" ? null : "not_relevant")} className={cn(btnGhost, "h-14", outcome === "not_relevant" && "border-espresso")}>לא רלוונטי</button>
-            <button type="button" disabled={pending} onClick={() => { if (confirm("לסמן שהיא לא הגיעה? המדידה תימחק, והפנייה נשארת פתוחה.")) act(() => fittingOutcomeAction(l.id, "no_show")); }} className={cn(btnGhost, "h-14")}>לא הגיעה</button>
+            <button type="button" disabled={pending} onClick={() => { void ask("לסמן שהיא לא הגיעה? המדידה תימחק, והפנייה נשארת פתוחה.").then((ok) => { if (ok) act(() => fittingOutcomeAction(l.id, "no_show")); }); }} className={cn(btnGhost, "h-14")}>לא הגיעה</button>
           </div>
           {outcome === "thinking" && (
             <div className="space-y-2 rounded-xl bg-cream p-3">
@@ -169,7 +173,7 @@ export function LeadActions({ l, link, now, others = [] }: { l: LeadFull; link: 
           )}
           <p className="text-[0.82rem] text-taupe">אחרי הקביעה מופיע כפתור עם הודעה מוכנה ללקוחה.</p>
           {booked && !past && (
-            <button type="button" onClick={() => { if (confirm("לבטל את המדידה? הפנייה נשארת פתוחה, ואפשר לקבוע מועד חדש.")) act(() => cancelFittingAction(l.id)); }} disabled={pending} className="flex h-11 w-full items-center justify-center gap-2 text-[0.9rem] text-[#7a3a24]">
+            <button type="button" onClick={() => { void ask("לבטל את המדידה? הפנייה נשארת פתוחה, ואפשר לקבוע מועד חדש.").then((ok) => { if (ok) act(() => cancelFittingAction(l.id)); }); }} disabled={pending} className="flex h-11 w-full items-center justify-center gap-2 text-[0.9rem] text-[#7a3a24]">
               <CalendarX strokeWidth={1.4} className="h-4 w-4" /> היא לא מגיעה · ביטול המדידה
             </button>
           )}
@@ -206,14 +210,14 @@ export function LeadActions({ l, link, now, others = [] }: { l: LeadFull; link: 
           {others.map((o) => (
             <div key={o.id} className="flex flex-wrap items-center gap-3">
               <Link href={`/admin/leads/${o.id}`} className="underline underline-offset-4">פנייה מ-{formatDate(o.created_at.slice(0, 10))}</Link>
-              <button type="button" disabled={pending} onClick={() => { if (confirm("להעביר את הפרטים מכאן לפנייה השנייה ולסגור את זו ככפילות?")) act(() => mergeLeadAction(l.id, o.id), (r) => { if (r.data) location.assign(`/admin/leads/${r.data}`); }); }} className="h-10 rounded-full border border-current px-3 text-[0.85rem]">מיזוג לתוכה</button>
+              <button type="button" disabled={pending} onClick={() => { void ask("להעביר את הפרטים מכאן לפנייה השנייה ולסגור את זו ככפילות?").then((ok) => { if (ok) act(() => mergeLeadAction(l.id, o.id), (r) => { if (r.data) location.assign(`/admin/leads/${r.data}`); }); }); }} className="h-11 rounded-full border border-current px-3 text-[0.85rem]">מיזוג לתוכה</button>
             </div>
           ))}
         </div>
       )}
       {l.status === "won" && l.rental_id && <Link href={`/admin/rentals/${l.rental_id}`} className={cn(btnGhost, "w-full")}>להשכרה שנפתחה ←</Link>}
       {l.status === "lost" && <button type="button" disabled={pending} onClick={() => act(() => setLeadStatusAction(l.id, "open"))} className={cn(btnGhost, "w-full")}>פתיחה מחדש</button>}
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </div>
   );
 }

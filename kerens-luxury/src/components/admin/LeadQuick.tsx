@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import Link from "next/link";
 import { BellRing, MessageCircle, Phone, CalendarOff } from "lucide-react";
@@ -39,7 +41,7 @@ export function LeadWaButton({ id, phone, text, what, label, done }: { id: strin
 export function CloseLeadButton({ id }: { id: string }) {
   const { act, pending } = useAct();
   return (
-    <button type="button" disabled={pending} onClick={() => { if (confirm("לסגור את הפנייה כלא רלוונטית?")) act(() => setLeadStatusAction(id, "lost", "לא ענתה")); }} className="h-11 px-2 text-[0.85rem] text-taupe underline underline-offset-4">
+    <button type="button" disabled={pending} onClick={() => { void ask("לסגור את הפנייה כלא רלוונטית?").then((ok) => { if (ok) act(() => setLeadStatusAction(id, "lost", "לא ענתה")); }); }} className="h-11 px-2 text-[0.85rem] text-taupe underline underline-offset-4">
       סגירה כלא רלוונטי
     </button>
   );
@@ -52,7 +54,7 @@ export function CloseTodayButton({ date }: { date: string }) {
   return (
     <div className="space-y-2">
       {hit === null ? (
-        <button type="button" disabled={pending} onClick={() => { if (confirm("לסגור את היום למדידות? הקישורים לא יציעו יותר מועדים להיום.")) act(() => addFittingBlockAction({ date, note: "סגירת היום" }), (r) => setHit((r.data as AffectedFitting[]) ?? [])); }} className={cn(btnGhost, "w-full text-[0.9rem]")}>
+        <button type="button" disabled={pending} onClick={() => { void ask("לסגור את היום למדידות? הקישורים לא יציעו יותר מועדים להיום.").then((ok) => { if (ok) act(() => addFittingBlockAction({ date, note: "סגירת היום" }), (r) => setHit((r.data as AffectedFitting[]) ?? [])); }); }} className={cn(btnGhost, "w-full text-[0.9rem]")}>
           <CalendarOff strokeWidth={1.4} className="h-4 w-4" /> סגירת היום למדידות
         </button>
       ) : (
@@ -66,7 +68,7 @@ export function CloseTodayButton({ date }: { date: string }) {
           ))}
         </div>
       )}
-      {error && <p className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "./useAct";
 import { useRef, useState, useTransition } from "react";
 import { changePasswordAction } from "@/app/admin/actions";
 import { Card, Field, inputCls, btnGhost } from "./ui";
@@ -13,7 +14,7 @@ export function PasswordForm() {
     <form
       ref={ref}
       action={(fd) => start(async () => {
-        const r = await changePasswordAction(fd);
+        const r = await runAction(() => changePasswordAction(fd));
         setMsg(r.ok ? { ok: true, text: "הסיסמה הוחלפה ✓" } : { ok: false, text: r.error });
         if (r.ok) ref.current?.reset();
       })}

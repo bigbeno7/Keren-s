@@ -1,5 +1,7 @@
 "use client";
 
+import { Alert } from "./Alert";
+import { runAction } from "./useAct";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -7,6 +9,7 @@ import { Check } from "lucide-react";
 import type { Customer, Item, Lead } from "@/server/repo";
 import { saveLeadAction } from "@/app/admin/actions";
 import { splitFitting } from "@/lib/fitting";
+import { searchCustomers } from "@/lib/search";
 import { formatPrice, cn } from "@/lib/format";
 import { CustomerForm } from "./CustomerForm";
 import { leadSources } from "./labels";
@@ -43,7 +46,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
   const fit = splitFitting(lead?.fitting_at ?? "");
 
   const customer = custs.find((c) => c.id === customerId);
-  const filteredCusts = q.trim() ? custs.filter((c) => c.name.includes(q.trim()) || (q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, "")))) : custs.slice(0, 6);
+  const filteredCusts = searchCustomers(custs, q);
   const filteredItems = itemQ.trim() ? items.filter((i) => `${i.title} ${i.designer} ${i.size} ${i.color}`.toLowerCase().includes(itemQ.trim().toLowerCase())) : items;
 
   function submit(fd: FormData, extra: Record<string, string> = {}) {
@@ -55,7 +58,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
     for (const [k, v] of Object.entries(extra)) fd.set(k, v);
     setLastFd(fd);
     start(async () => {
-      const r = await saveLeadAction(lead?.id ?? null, fd);
+      const r = await runAction(() => saveLeadAction(lead?.id ?? null, fd));
       if (!r.ok) { setError(r.error); if (r.dup || r.confirm) setAsk({ dup: r.dup, confirm: r.confirm }); return; }
       router.push(`/admin/leads/${r.data}`);
       router.refresh();
@@ -70,7 +73,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
         {customer ? (
           <div className="flex items-center justify-between rounded-xl bg-cream px-4 py-3">
             <span>{customer.name} <bdi dir="ltr" className="ms-2 text-[0.92rem] text-taupe">{customer.phone}</bdi></span>
-            <button type="button" onClick={() => setCustomerId("")} className="text-[0.9rem] underline underline-offset-4">החלפה</button>
+            <button type="button" onClick={() => setCustomerId("")} className="inline-flex min-h-11 items-center px-2 text-[0.9rem] underline underline-offset-4">החלפה</button>
           </div>
         ) : addingCustomer ? (
           <CustomerForm defaults={draft ? { name: draft.name, phone: draft.phone, email: draft.email } : undefined} onSaved={(id, name, phone) => { setCusts((c) => [{ id, name, phone, email: "", notes: "", created_at: "" }, ...c]); setCustomerId(id); setAddingCustomer(false); }} />
@@ -91,7 +94,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
         )}
       </Card>
 
-      <form action={(fd) => submit(fd)} className="space-y-5">
+      <form onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="space-y-5">
         {/* 2. What she wants */}
         <Card className="space-y-4">
           <p className="text-[0.9rem] text-mocha">2 · מה היא מחפשת</p>
@@ -103,7 +106,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
             <span className="mb-1.5 block text-[0.9rem] text-mocha">איך הגיעה</span>
             <div className="flex flex-wrap gap-2">
               {leadSources.map((s) => (
-                <button key={s} type="button" aria-pressed={source === s} onClick={() => setSource(s)} className={cn("rounded-full border px-3.5 py-1.5 text-[0.9rem]", source === s ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
+                <button key={s} type="button" aria-pressed={source === s} onClick={() => setSource(s)} className={cn("h-11 rounded-full border px-3.5 text-[0.9rem]", source === s ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
                   {s}
                 </button>
               ))}
@@ -125,7 +128,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
         <Card>
           <div className="flex items-center justify-between">
             <p className="text-[0.9rem] text-mocha">4 · פריטים להכין למדידה {selected.length > 0 && `(${selected.length})`}</p>
-            {!showItems && <button type="button" onClick={() => setShowItems(true)} className="text-[0.9rem] underline underline-offset-4">בחירה</button>}
+            {!showItems && <button type="button" onClick={() => setShowItems(true)} className="inline-flex min-h-11 items-center px-2 text-[0.9rem] underline underline-offset-4">בחירה</button>}
           </div>
           {showItems && (
             <>
@@ -158,7 +161,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
         </Card>
 
         {error && (
-          <div role="alert" className="space-y-2 rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">
+          <Alert className="space-y-2" watch={error}>
             <p>{error}</p>
             {ask?.dup && (
               <div className="grid grid-cols-1 gap-2">
@@ -169,11 +172,11 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
             {ask?.confirm && (
               <button type="button" disabled={pending} onClick={() => lastFd && submit(lastFd, { force: "1" })} className={cn(btnPrimary, "w-full")}>לקבוע בכל זאת</button>
             )}
-          </div>
+          </Alert>
         )}
         <div className="flex gap-3">
           <button type="submit" disabled={pending || !customerId} className={cn(btnPrimary, "flex-1")}>{pending ? "שומרת…" : lead ? "שמירה" : "שמירת פנייה"}</button>
-          <button type="button" onClick={() => router.back()} className={btnGhost}>ביטול</button>
+          <button type="button" onClick={() => router.push(lead ? `/admin/leads/${lead.id}` : "/admin/leads")} className={btnGhost}>ביטול</button>
         </div>
       </form>
     </div>

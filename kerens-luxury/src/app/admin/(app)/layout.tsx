@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/server/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { ConfirmHost } from "@/components/admin/ConfirmSheet";
 import { countNewLeads } from "@/server/repo";
 import { Wordmark } from "@/components/Wordmark";
 
@@ -19,6 +20,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       </header>
       <main className="mx-auto max-w-3xl px-4 pt-5 pb-[calc(84px+env(safe-area-inset-bottom))] md:ps-60 md:pb-16">{children}</main>
       <AdminNav badges={{ "/admin/leads": newLeads }} />
+      <ConfirmHost />
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "./useAct";
 import { useState, useTransition } from "react";
 import { saveSettingsAction } from "@/app/admin/actions";
 import { PayQRButton } from "./PayQR";
@@ -14,10 +15,10 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
   const [pending, start] = useTransition();
   return (
     <form
-      action={(fd) => start(async () => {
-        const r = await saveSettingsAction(fd);
+      onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); start(async () => {
+        const r = await runAction(() => saveSettingsAction(fd));
         setMsg(r.ok ? { ok: true, text: "נשמר ✓" } : { ok: false, text: r.error });
-      })}
+      }); }}
       className="space-y-4"
     >
       <Card className="space-y-4">

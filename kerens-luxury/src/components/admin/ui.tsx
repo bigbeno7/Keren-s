@@ -86,3 +86,18 @@ export function Choice<T extends string>({ value, options, onChange, label }: { 
 export const alertCls = "rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]";
 export const okCls = "rounded-xl bg-[#e3e9dd] px-4 py-3 text-[0.9rem] text-[#3d5230]";
 export const noteCls = "rounded-xl bg-[#f3e3c3] px-4 py-3 text-[0.9rem] text-[#6b4a12]";
+
+/** Filter tab / chip (a link): 44px high. */
+export const tabCls = (on: boolean) =>
+  cn("flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[0.92rem] whitespace-nowrap", on ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white");
+
+/** A plain GET search box (works without JavaScript); `keep` = other query params to carry along. */
+export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholder: string; keep?: Record<string, string> }) {
+  return (
+    <form role="search" className="mb-4 flex gap-2">
+      {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <input name="q" defaultValue={q} type="search" enterKeyHint="search" placeholder={placeholder} aria-label={placeholder} className={inputCls} />
+      {q && <Link href={`?${new URLSearchParams(keep)}`} className="inline-flex h-12 shrink-0 items-center px-3 text-[0.9rem] text-mocha underline underline-offset-4">ניקוי</Link>}
+    </form>
+  );
+}

@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
-import { Camera, CalendarPlus, MessageSquareHeart } from "lucide-react";
+import { Camera, CalendarPlus, MessageSquareHeart, UserPlus } from "lucide-react";
 import { dashboard, ensureLeadToken, type LeadFull, type RentalFull } from "@/server/repo";
 import { nextBookings, creditsExpiring, openBlocks } from "@/server/rentals";
 import { Card } from "@/components/admin/ui";
@@ -68,14 +68,15 @@ export default async function Dashboard() {
         {d.counts.active} השכרות פעילות · {d.counts.published} פריטים באתר · {d.counts.customers} לקוחות
       </p>
 
-      <div className="mt-5 grid grid-cols-3 gap-2">
+      <div className="mt-5 grid grid-cols-2 gap-2">
         {[
-          { href: "/admin/items/new", he: "פריט חדש", icon: Camera },
           { href: "/admin/rentals/new", he: "השכרה חדשה", icon: CalendarPlus },
           { href: "/admin/leads/new", he: "פנייה חדשה", icon: MessageSquareHeart },
+          { href: "/admin/customers/new", he: "לקוחה חדשה", icon: UserPlus },
+          { href: "/admin/items/new", he: "פריט חדש", icon: Camera },
         ].map((a) => (
           <Link key={a.href} href={a.href}>
-            <Card className="flex flex-col items-center gap-2 py-4 text-center text-[0.9rem] active:bg-cream">
+            <Card className="flex items-center justify-center gap-2.5 py-3.5 text-center text-[0.92rem] active:bg-cream">
               <a.icon strokeWidth={1.3} className="h-6 w-6" />
               {a.he}
             </Card>

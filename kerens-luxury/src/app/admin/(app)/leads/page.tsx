@@ -31,7 +31,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       </Link>
       <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {tabs.map((t) => (
-          <Link key={t.id} href={`/admin/leads?f=${t.id}`} className={cn("flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[0.92rem]", filter === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
+          <Link key={t.id} href={`/admin/leads?f=${t.id}`} className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[0.92rem]", filter === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
             {t.he}
             {t.id !== "closed" && (counts[t.id] ?? 0) > 0 && <span className={cn("tabular-nums text-[0.8rem]", filter === t.id ? "text-ivory/70" : "text-taupe")}>{counts[t.id]}</span>}
           </Link>

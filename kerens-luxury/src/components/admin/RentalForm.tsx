@@ -1,5 +1,7 @@
 "use client";
 
+import { runAction } from "./useAct";
+import { Alert } from "./Alert";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
@@ -9,6 +11,7 @@ import { createRentalAction, updateRentalDetailsAction, creditInfoAction } from 
 import { rental as terms } from "@/config/brand";
 import { addDays, formatDate, formatDateY, priceRental, extraDaysOf, daysBetween, todayIL } from "@/lib/rental";
 import { setSizes } from "@/lib/sets";
+import { searchCustomers } from "@/lib/search";
 import { formatPrice, cn } from "@/lib/format";
 import { CustomerForm } from "./CustomerForm";
 import { Card, Field, inputCls, btnPrimary, btnGhost, Chip, Choice, alertCls, noteCls } from "./ui";
@@ -74,7 +77,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
   const itemsLocked = edit && initial?.status === "picked_up";
 
   const customer = custs.find((c) => c.id === customerId);
-  const filteredCusts = q.trim() ? custs.filter((c) => c.name.includes(q.trim()) || c.phone.includes(q.replace(/\D/g, ""))) : custs.slice(0, 6);
+  const filteredCusts = searchCustomers(custs, q);
   const filteredItems = itemQ.trim() ? items.filter((i) => `${i.title} ${i.designer} ${i.size}`.toLowerCase().includes(itemQ.trim().toLowerCase())) : items;
 
   // Store credit of the chosen customer.
@@ -85,12 +88,15 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
     return () => { live = false; };
   }, [customerId, initial?.rentalId]);
 
-  // New event date → default pickup (evening before) and return (the day after), per the terms.
+  // New event date → pickup and return move with it, keeping any extra days Keren chose.
+  // First date (or nothing chosen yet) → the terms' defaults: evening before, the day after.
   function changeEvent(v: string) {
+    const prev = event;
     setEvent(v);
     if (!v) return;
-    setPickup(addDays(v, -1));
-    setRet(addDays(v, 1));
+    const shift = prev && pickup && ret ? daysBetween(prev, v) : null;
+    setPickup(shift !== null ? addDays(pickup, shift) : addDays(v, -1));
+    setRet(shift !== null ? addDays(ret, shift) : addDays(v, 1));
   }
 
   const x = event && pickup && ret ? extraDaysOf(event, pickup, ret) : { early: 0, late: 0, total: 0 };
@@ -141,11 +147,11 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
     };
     start(async () => {
       if (edit) {
-        const r = await updateRentalDetailsAction(initial!.rentalId, body);
+        const r = await runAction(() => updateRentalDetailsAction(initial!.rentalId, body));
         if (!r.ok) { setError(r.error); return; }
         router.push(`/admin/rentals/${initial!.rentalId}`);
       } else {
-        const r = await createRentalAction({ ...body, customer_id: customerId, lead_id: leadId });
+        const r = await runAction(() => createRentalAction({ ...body, customer_id: customerId, lead_id: leadId }));
         if (!r.ok) { setError(r.error); return; }
         router.push(`/admin/rentals/${r.data}?new=1`);
       }
@@ -173,7 +179,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
         {customer ? (
           <div className="flex items-center justify-between rounded-xl bg-cream px-4 py-3">
             <span>{customer.name} <bdi dir="ltr" className="ms-2 text-[0.92rem] text-taupe">{customer.phone}</bdi></span>
-            {!edit && <button type="button" onClick={() => setCustomerId("")} className="text-[0.9rem] underline underline-offset-4">החלפה</button>}
+            {!edit && <button type="button" onClick={() => setCustomerId("")} className="inline-flex min-h-11 items-center px-2 text-[0.9rem] underline underline-offset-4">החלפה</button>}
           </div>
         ) : addingCustomer ? (
           <CustomerForm onSaved={(id, name, phone) => { setCusts((c) => [{ id, name, phone, email: "", notes: "", created_at: "" }, ...c]); setCustomerId(id); setAddingCustomer(false); }} />
@@ -213,7 +219,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
               <Choice label="החזרה" value={returnChoice} options={returnOptions} onChange={(id) => setRet(returnOptions.find((o) => o.id === id)!.date)} />
               {x.late > 0 && <p className="mt-1 text-[0.82rem] text-[#6b4a12]">החזרה מאוחרת מתומחרת כמו יום נוסף ({formatPrice(terms.extraDayFee)} ליום) — טיוטה, לאישור קרן ועו״ד</p>}
             </div>
-            <button type="button" onClick={() => setManualDates(true)} className="text-[0.88rem] text-mocha underline underline-offset-4">עקיפה ידנית (תאריכים אחרים)</button>
+            <button type="button" onClick={() => setManualDates(true)} className="inline-flex min-h-11 items-center px-2 text-[0.88rem] text-mocha underline underline-offset-4">עקיפה ידנית (תאריכים אחרים)</button>
           </>
         )}
         {event && manualDates && (
@@ -329,7 +335,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
         <Field label="הערות"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="תיקון אורך, איסוף ע״י אמא…" className={cn(inputCls, "h-auto py-3")} /></Field>
       </Card>
 
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
       <div>
         <button type="button" onClick={submit} disabled={pending || missing.length > 0} className={cn(btnPrimary, "w-full")}>
           {pending ? "שומרת…" : edit ? `שמירת השינויים · ${formatPrice(price.total)}` : `שריון השכרה · ${formatPrice(price.total)}`}

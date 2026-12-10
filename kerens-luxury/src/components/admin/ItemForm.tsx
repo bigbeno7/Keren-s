@@ -1,5 +1,8 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { runAction } from "./useAct";
+import { Alert } from "./Alert";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch, Layers, Check } from "lucide-react";
@@ -23,6 +26,24 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
   const router = useRouter();
   const [images, setImages] = useState<string[]>(item?.images ?? []);
   const [info, setInfo] = useState<string[]>(item?.info_images ?? []);
+  /** Photos taken off the item: kept (never deleted) and can be brought back. */
+  const [removed, setRemoved] = useState<string[]>(item?.removed_images ?? []);
+  const takeOff = (src: string) => setRemoved((r) => [src, ...r.filter((x) => x !== src)]);
+  const removePhoto = (src: string) => { setImages((im) => im.filter((x) => x !== src)); takeOff(src); };
+  const removeInfo = (src: string) => { setInfo((im) => im.filter((x) => x !== src)); takeOff(src); };
+  const restore = (src: string) => { setRemoved((r) => r.filter((x) => x !== src)); setImages((im) => [...im, src]); };
+  /** Unsaved changes: asks before leaving. */
+  const [typed, setDirty] = useState(false);
+  const saved = useRef(false);
+  const dirty = typed || JSON.stringify([images, info]) !== JSON.stringify([item?.images ?? [], item?.info_images ?? []]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { if (!saved.current) e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  /** The save stopped to ask (the piece is booked) — the same save again with force. */
+  const [askMsg, setAsk] = useState<string | null>(null);
   const [infoUploading, setInfoUploading] = useState(0);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +126,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
         const thumb = await resizeImage(new File([full], "t.jpg", { type: "image/jpeg" }), 640, 0.8);
         const path = await uploadPhoto(full, thumb);
         setImages((im) => im.map((x) => (x === src ? path : x)));
+        takeOff(src);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "ההתאמה לא הצליחה");
@@ -142,42 +164,50 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
     }
   }
 
-  function submit(fd: FormData) {
+  async function submit(fd: FormData, force = false) {
     fd.set("images", JSON.stringify(images));
     fd.set("info_images", JSON.stringify(info));
+    fd.set("removed_images", JSON.stringify(removed));
     fd.set("set_members", JSON.stringify(setMembers));
+    if (force) fd.set("force", "1");
     setError(null);
+    setAsk(null);
+    const status = String(fd.get("status"));
+    if (!force && status === "archived" && item?.status !== "archived" && !await ask("להעביר לארכיון?\nהפריט יוסר מהאתר ומהרשימה להשכרות חדשות. אפשר להחזיר אותו מהארכיון בכל עת.", { ok: "להעביר לארכיון" })) return;
     startSave(async () => {
-      let r;
-      try { r = await saveItemAction(item?.id ?? null, fd); }
-      catch { setError("השמירה לא הצליחה (בעיית תקשורת עם השרת). נסי שוב."); return; }
-      if (!r.ok) { setError(r.error); return; }
+      const r = await runAction(() => saveItemAction(item?.id ?? null, fd));
+      if (!r.ok) { if (r.confirm) setAsk(r.error); else setError(r.error); return; }
+      setDirty(false);
+      saved.current = true;
       router.push("/admin/items");
       router.refresh();
     });
   }
 
   return (
-    <form ref={form} action={submit} className="space-y-5">
+    <form ref={form} onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }} onInput={() => setDirty(true)} className="space-y-5">
       <Card>
         <p className="mb-3 text-[0.9rem] text-mocha">תמונות · הראשונה היא התמונה הראשית באתר</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {images.map((src, i) => (
-            <div key={src} className="relative aspect-[4/5] overflow-hidden rounded-xl bg-cream">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${src}?w=640`} alt="" className="h-full w-full object-cover" />
-              {i === 0 && <span className="absolute top-1.5 right-1.5 rounded-full bg-espresso/80 px-2 py-0.5 text-[0.75rem] text-ivory">ראשית</span>}
-              <div className="absolute inset-x-1.5 bottom-1.5 flex justify-between">
+            <div key={src} className="overflow-hidden rounded-xl border border-espresso/8 bg-cream">
+              <div className="relative aspect-[4/5]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`${src}?w=640`} alt="" className="h-full w-full object-cover" />
+                {i === 0 && <span className="absolute top-1.5 right-1.5 rounded-full bg-espresso/80 px-2 py-0.5 text-[0.75rem] text-ivory">ראשית</span>}
+              </div>
+              {/* Under the photo, apart from each other: no mis-taps on a small screen. */}
+              <div className="flex divide-x divide-espresso/8 bg-white">
                 {i > 0 ? (
-                  <button type="button" aria-label="קביעה כתמונה ראשית" onClick={() => setImages((im) => [src, ...im.filter((x) => x !== src)])} className="grid h-8 w-8 place-items-center rounded-full bg-white/90">
-                    <Star strokeWidth={1.5} className="h-4 w-4" />
+                  <button type="button" aria-label="קביעה כתמונה ראשית" onClick={() => setImages((im) => [src, ...im.filter((x) => x !== src)])} className="grid h-11 flex-1 place-items-center">
+                    <Star strokeWidth={1.5} className="h-[18px] w-[18px]" />
                   </button>
-                ) : <span />}
-                <button type="button" aria-label="צילום סטודיו" onClick={() => setStudio(src)} className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-champagne">
-                  <Sparkles strokeWidth={1.5} className="h-4 w-4" />
+                ) : <span className="h-11 flex-1" />}
+                <button type="button" aria-label="צילום סטודיו" onClick={() => setStudio(src)} className="grid h-11 flex-1 place-items-center text-champagne">
+                  <Sparkles strokeWidth={1.5} className="h-[18px] w-[18px]" />
                 </button>
-                <button type="button" aria-label="מחיקת תמונה" onClick={() => setImages((im) => im.filter((x) => x !== src))} className="grid h-8 w-8 place-items-center rounded-full bg-white/90">
-                  <Trash2 strokeWidth={1.5} className="h-4 w-4" />
+                <button type="button" aria-label="הסרת תמונה" onClick={() => removePhoto(src)} className="grid h-11 flex-1 place-items-center">
+                  <Trash2 strokeWidth={1.5} className="h-[18px] w-[18px]" />
                 </button>
               </div>
             </div>
@@ -191,7 +221,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
         {offFrame.length > 0 && (
           <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-cream px-3 py-2.5 text-[0.9rem] text-mocha">
             <span>{offFrame.length === 1 ? "תמונה אחת לא בגודל של האתר ועלולה להיחתך" : `${offFrame.length} תמונות לא בגודל של האתר ועלולות להיחתך`}</span>
-            <button type="button" onClick={fixFrames} disabled={framing} className="shrink-0 rounded-full bg-espresso px-3 py-1.5 text-[0.85rem] text-ivory disabled:opacity-60">
+            <button type="button" onClick={fixFrames} disabled={framing} className="inline-flex h-11 shrink-0 items-center rounded-full bg-espresso px-4 text-[0.88rem] text-ivory disabled:opacity-60">
               {framing ? "מתאימה…" : "התאמה אוטומטית"}
             </button>
           </div>
@@ -208,6 +238,22 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
           <button type="button" onClick={() => setStudio(images[0])} disabled={uploading > 0} className={cn(btnPrimary, "mt-2 w-full bg-champagne text-espresso")}>
             <Sparkles strokeWidth={1.4} className="h-5 w-5" /> צילום סטודיו / על דוגמנית
           </button>
+        )}
+        {removed.length > 0 && (
+          <details className="mt-3 rounded-xl bg-cream px-3">
+            <summary className="flex h-11 cursor-pointer items-center text-[0.9rem] text-mocha">תמונות שהוסרו ({removed.length}) · אפשר להחזיר</summary>
+            <ul className="grid grid-cols-3 gap-2 pb-3">
+              {removed.map((src) => (
+                <li key={src} className="overflow-hidden rounded-lg bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`${src}?w=640`} alt="" className="aspect-[4/5] w-full object-cover opacity-80" loading="lazy" />
+                  <button type="button" onClick={() => restore(src)} className="flex h-11 w-full items-center justify-center gap-1 text-[0.85rem]">
+                    <Undo2 strokeWidth={1.5} className="h-4 w-4" /> החזרה
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
@@ -227,8 +273,8 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
               <div key={src} className="relative aspect-square overflow-hidden rounded-lg bg-cream">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`${src}?w=640`} alt="" className="h-full w-full object-cover" />
-                <button type="button" aria-label="מחיקת תמונת מידע" onClick={() => setInfo((im) => im.filter((x) => x !== src))} className="absolute bottom-1 left-1 grid h-7 w-7 place-items-center rounded-full bg-white/90">
-                  <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
+                <button type="button" aria-label="הסרת תמונת מידע" onClick={() => removeInfo(src)} className="absolute bottom-0 left-0 grid h-11 w-11 place-items-center">
+                  <span className="grid h-8 w-8 place-items-center rounded-full bg-white/90"><Trash2 strokeWidth={1.5} className="h-4 w-4" /></span>
                 </button>
               </div>
             ))}
@@ -348,7 +394,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {o.image ? <img src={`${o.image}?w=640`} alt="" className="h-12 w-10 rounded-md object-cover" /> : <span className="h-12 w-10 rounded-md bg-white" />}
                   <span className="flex-1 text-[0.92rem]">{o.title}</span>
-                  <button type="button" onClick={() => toggleMember(id)} aria-label={`הוצאה מהסט: ${o.title}`} className="grid h-9 w-9 place-items-center rounded-full text-taupe active:bg-white">
+                  <button type="button" onClick={() => toggleMember(id)} aria-label={`הוצאה מהסט: ${o.title}`} className="grid h-11 w-11 place-items-center rounded-full text-taupe active:bg-white">
                     <Trash2 strokeWidth={1.5} className="h-4 w-4" />
                   </button>
                 </li>
@@ -421,6 +467,8 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
           onNotes={setStyleNotes}
           onClose={() => setStudio(null)}
           onDone={(path, replace) => {
+            // Replaced by the render: the original photo is kept with the removed ones.
+            if (replace && images.includes(studio)) takeOff(studio);
             setImages((im) => {
               const i = im.indexOf(studio);
               if (i < 0) return [...im, path];
@@ -442,12 +490,18 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
           {studioState === "busy" ? <><Loader2 className="h-4 w-4 animate-spin" /> הסטודיו עובד על התמונה…</> : studioState === "ready" ? <><Sparkles className="h-4 w-4" /> התמונה מהסטודיו מוכנה · לצפייה</> : <>הסטודיו נתקל בבעיה · לפרטים</>}
         </button>
       )}
-      {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
+      {error && <Alert>{error}</Alert>}
+      {askMsg && (
+        <Alert className="space-y-2" watch={askMsg}>
+          <p>{askMsg}</p>
+          <button type="button" disabled={saving} onClick={() => form.current && submit(new FormData(form.current), true)} className={cn(btnPrimary, "w-full")}>לשמור בכל זאת</button>
+        </Alert>
+      )}
       <div className="flex gap-3">
         <button type="submit" disabled={saving || uploading > 0 || studioState === "busy" || studioState === "ready"} className={cn(btnPrimary, "flex-1")}>
           {saving ? "שומרת…" : uploading ? "מעלה תמונות…" : studioState === "busy" ? "ממתינה לסטודיו…" : studioState === "ready" ? "קודם לשמור את תמונת הסטודיו" : "שמירה"}
         </button>
-        <button type="button" onClick={() => router.back()} className={btnGhost}>ביטול</button>
+        <button type="button" onClick={async () => { if (!dirty || await ask("לצאת בלי לשמור?\nהשינויים בטופס לא יישמרו.", { ok: "לצאת" })) { setDirty(false); router.push("/admin/items"); } }} className={btnGhost}>ביטול</button>
       </div>
     </form>
   );

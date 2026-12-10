@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "./useAct";
 import { useState, useTransition } from "react";
 import { saveMetaAction } from "@/app/admin/actions";
 import { Card, Field, inputCls, btnGhost } from "./ui";
@@ -15,7 +16,7 @@ export function MetaForm({ pageId, hasToken, igLinked }: { pageId: string; hasTo
 
   const run = (fd: FormData, clear = false) => start(async () => {
     if (clear) fd.set("clear", "1");
-    const r = await saveMetaAction(fd);
+    const r = await runAction(() => saveMetaAction(fd));
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
     if (clear) { setConnected(false); setIg(false); setStatus(null); setMsg({ ok: true, text: "החיבור הוסר" }); return; }
     setConnected(true);
@@ -44,7 +45,7 @@ export function MetaForm({ pageId, hasToken, igLinked }: { pageId: string; hasTo
         {msg && <p role="status" className={cn("rounded-xl px-4 py-3 text-[0.9rem]", msg.ok ? "bg-[#e3e9dd] text-[#3d5230]" : "bg-[#f4dcd3] text-[#7a3a24]")}>{msg.text}</p>}
         <div className="flex gap-2">
           <button type="submit" disabled={pending} className={cn(btnGhost, "flex-1")}>{pending ? "בודקת חיבור…" : "שמירה ובדיקת חיבור"}</button>
-          {connected && <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="px-3 text-[0.92rem] text-taupe underline underline-offset-4">ניתוק</button>}
+          {connected && <button type="button" disabled={pending} onClick={() => run(new FormData(), true)} className="inline-flex min-h-11 items-center px-2 text-[0.92rem] text-taupe underline underline-offset-4">ניתוק</button>}
         </div>
       </Card>
     </form>

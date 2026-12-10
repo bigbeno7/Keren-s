@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import { CalendarOff, Trash2 } from "lucide-react";
 import { addFittingBlockAction, removeFittingBlockAction, type AffectedFitting } from "@/app/admin/actions";
@@ -59,7 +61,7 @@ export function FittingBlocks({ blocks, affected }: { blocks: FittingBlockRow[];
           <AffectedList list={hit} />
         </div>
       ) : <p className="text-[0.88rem] text-[#3d5230]">נסגר ✓ אין מדידות קבועות במועד הזה.</p>)}
-      {error && <p role="alert" className={alertCls}>{error}</p>}
+      {error && <Alert>{error}</Alert>}
       {blocks.length > 0 && (
         <ul className="divide-y divide-espresso/8 border-t border-espresso/8">
           {blocks.map((b) => (
@@ -69,7 +71,7 @@ export function FittingBlocks({ blocks, affected }: { blocks: FittingBlockRow[];
                   <p className="text-[0.95rem]">{dayName.format(new Date(`${b.date}T00:00:00Z`))} {formatDate(b.date)} · {b.start ? <bdi dir="ltr">{b.start}–{b.end}</bdi> : "כל היום"}</p>
                   {b.note && <p className="truncate text-[0.85rem] text-taupe">{b.note}</p>}
                 </div>
-                <button type="button" aria-label="פתיחה מחדש" disabled={pending} onClick={() => { if (confirm("לפתוח שוב את המועד הזה למדידות?")) act(() => removeFittingBlockAction(b.id)); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-espresso/15 bg-white">
+                <button type="button" aria-label="פתיחה מחדש" disabled={pending} onClick={() => { void ask("לפתוח שוב את המועד הזה למדידות?").then((ok) => { if (ok) act(() => removeFittingBlockAction(b.id)); }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-espresso/15 bg-white">
                   <Trash2 strokeWidth={1.4} className="h-4 w-4" />
                 </button>
               </div>

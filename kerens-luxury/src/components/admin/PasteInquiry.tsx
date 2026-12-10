@@ -1,5 +1,7 @@
 "use client";
 
+import { runAction } from "./useAct";
+import { Alert } from "./Alert";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -26,7 +28,7 @@ export function PasteInquiry({ customers, items, preselectCustomer }: { customer
     if (!value.trim()) return;
     setError(null);
     start(async () => {
-      const r = await parseInquiryAction(value);
+      const r = await runAction(() => parseInquiryAction(value));
       if (!r.ok) { setError(r.error); return; }
       const d = r.data!;
       if (d.existingLead) { router.push(`/admin/leads/${d.existingLead}`); return; }
@@ -92,7 +94,7 @@ export function PasteInquiry({ customers, items, preselectCustomer }: { customer
             {notice.openLead && <> יש לה כבר <Link href={`/admin/leads/${notice.openLead}`} className="underline underline-offset-4">פנייה פתוחה</Link>. אפשר לעדכן אותה במקום לפתוח חדשה.</>}
           </p>
         )}
-        {error && <p role="alert" className="mt-3 rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
+        {error && <Alert className="mt-3">{error}</Alert>}
       </Card>
       <LeadForm key={round} customers={customers} items={items} preselectCustomer={preselectCustomer} draft={draft} />
     </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "./useAct";
 import { useRef, useState, useTransition } from "react";
 import { saveSettingsAction } from "@/app/admin/actions";
 import { uploadPhoto } from "./upload";
@@ -18,7 +19,7 @@ function Slot({ name, label, hint, value, tall }: { name: "hero_image" | "hero_i
   async function save(path: string) {
     const fd = new FormData();
     fd.set(name, path);
-    const r = await saveSettingsAction(fd);
+    const r = await runAction(() => saveSettingsAction(fd));
     if (!r.ok) throw new Error(r.error);
   }
 

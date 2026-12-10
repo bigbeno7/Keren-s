@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "./useAct";
 import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { addRentalPhotoAction } from "@/app/admin/rental-actions";
@@ -24,7 +25,7 @@ export function PhotoButton({ rentalId, itemId, stage, count = 0 }: { rentalId: 
         const full = await resizeImage(f, 1600, 0.85);
         const thumb = await resizeImage(f, 640, 0.8);
         const path = await uploadPhoto(full, thumb);
-        const r = await addRentalPhotoAction(rentalId, itemId, stage, path);
+        const r = await runAction(() => addRentalPhotoAction(rentalId, itemId, stage, path));
         if (!r.ok) throw new Error(r.error);
         setAdded((n) => n + 1);
       }

@@ -1,5 +1,7 @@
 "use client";
 
+import { ask } from "./ConfirmSheet";
+import { Alert } from "./Alert";
 import { useState } from "react";
 import type { RentalFull } from "@/server/repo";
 import { cancelRentalAction } from "@/app/admin/rental-actions";
@@ -32,9 +34,12 @@ export function CancelSheet({ r, noShow = false, onClose }: { r: RentalFull; noS
     setOutcome(b === "keren" ? "refund" : noShow ? "none" : tier.outcome);
   };
 
-  function submit() {
-    const what = request ? "לדחות את הבקשה?" : "לבטל את ההשכרה? התאריכים ישתחררו להשכרות אחרות.";
-    if (!confirm(what)) return;
+  async function submit() {
+    const money = outcome === "refund" ? `החזר ${formatPrice(Number(amount) || 0)}` : outcome === "credit" ? `זיכוי ${formatPrice(Number(amount) || 0)}` : "בלי החזר";
+    const what = request
+      ? "לדחות את הבקשה?\nהתאריכים ישתחררו באתר."
+      : `לבטל את ההשכרה #${r.number}?\n${[`שולם עד עכשיו: ${formatPrice(r.paid)}`, r.paid > 0 && money, `מסגרת ביטחון: ${r.deposit_held ? "נלקחה" : "לא נלקחה"}`].filter(Boolean).join(" · ")}\nהתאריכים ישתחררו להשכרות אחרות.`;
+    if (!(await ask(what, { ok: request ? "כן, לדחות" : "כן, לבטל" }))) return;
     act(() => cancelRentalAction(r.id, { by, reason, outcome: request ? "none" : outcome, amount: Number(amount) || 0, method }), onClose);
   }
 
@@ -42,7 +47,7 @@ export function CancelSheet({ r, noShow = false, onClose }: { r: RentalFull; noS
   return (
     <Sheet title={request ? "דחיית הבקשה" : `ביטול השכרה #${r.number}`} onClose={onClose} footer={
       <>
-        {error && <p role="alert" className={cn(alertCls, "mb-2")}>{error}</p>}
+        {error && <Alert className="mb-2">{error}</Alert>}
         <button type="button" disabled={pending} onClick={submit} className={cn(btnPrimary, "w-full bg-[#9a4a33]")}>
           {pending ? "שומרת…" : request ? "דחיית הבקשה" : outcome === "refund" && n ? `ביטול · החזר ${formatPrice(n)}` : outcome === "credit" && n ? `ביטול · זיכוי ${formatPrice(n)}` : "ביטול ההשכרה"}
         </button>
