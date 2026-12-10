@@ -71,3 +71,6 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
 - 2026-12-10, batch claude_001: the new home cover (AI-generated, invented model wearing KR-ZH4D4GIC +
   KR-XWTPA2TY), desktop and phone versions, copied to `06 - Website Media`; approved by Ben 2026-12-10.
   In the repo as `public/images/hero-cover-ai*.jpg` (the hero default; a cover set in admin settings overrides it).
+- 2026-12-10, batch claude_002: two home-page images in the cover style (same invented model):
+  the editorial card for KR-6UEADWA5 and the private-fitting band; copied to `06 - Website Media`, approved by Ben.
+  In the repo as `public/images/editorial-ivory-suit-ai.jpg` and `fitting-atelier-ai.jpg` (set in `brand.ts`).
