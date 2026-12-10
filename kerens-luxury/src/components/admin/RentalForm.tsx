@@ -12,15 +12,24 @@ import { formatPrice, cn } from "@/lib/format";
 import { CustomerForm } from "./CustomerForm";
 import { Card, Field, inputCls, btnPrimary, btnGhost } from "./ui";
 
-export function RentalForm({ customers, items, preselectCustomer, setPrices = {} }: { customers: Customer[]; items: Item[]; preselectCustomer?: string; setPrices?: Record<string, number> }) {
+export function RentalForm({ customers, items, preselectCustomer, preselectEvent, preselectItems, leadId, setPrices = {} }: {
+  customers: Customer[];
+  items: Item[];
+  preselectCustomer?: string;
+  /** Filled in when the rental is opened from an inquiry (lead). */
+  preselectEvent?: string;
+  preselectItems?: string[];
+  leadId?: string;
+  setPrices?: Record<string, number>;
+}) {
   const router = useRouter();
   const [custs, setCusts] = useState(customers);
   const [customerId, setCustomerId] = useState(preselectCustomer ?? "");
   const [q, setQ] = useState("");
   const [addingCustomer, setAddingCustomer] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>((preselectItems ?? []).filter((id) => items.some((i) => i.id === id)));
   const [itemQ, setItemQ] = useState("");
-  const [event, setEvent] = useState("");
+  const [event, setEvent] = useState(preselectEvent ?? "");
   const [pickup, setPickup] = useState("");
   const [ret, setRet] = useState("");
   const [total, setTotal] = useState<string>("");
@@ -72,6 +81,7 @@ export function RentalForm({ customers, items, preselectCustomer, setPrices = {}
         lines: priced.map((l) => ({ item_id: l.id, price: l.final })),
         total: total === "" ? suggested : Number(total),
         notes,
+        lead_id: leadId,
       });
       if (!r.ok) { setError(r.error); return; }
       router.push(`/admin/rentals/${r.data}`);

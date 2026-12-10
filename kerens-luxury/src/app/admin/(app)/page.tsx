@@ -1,9 +1,11 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
-import { Camera, CalendarPlus, UserPlus } from "lucide-react";
+import { Camera, CalendarPlus, MessageSquareHeart } from "lucide-react";
 import { dashboard } from "@/server/repo";
 import { Card } from "@/components/admin/ui";
 import { RentalCard } from "@/components/admin/RentalCard";
+import { LeadCard } from "@/components/admin/LeadCard";
+import { nowIL } from "@/lib/fitting";
 import { addDays } from "@/lib/rental";
 
 export const metadata = { title: "ראשי" };
@@ -26,7 +28,8 @@ function Section({ title, empty, children, count }: { title: string; empty: stri
 export default async function Dashboard() {
   await requireAdmin();
   const today = todayIL();
-  const d = await dashboard(today, addDays(today, 1));
+  const d = await dashboard(today, addDays(today, 1), addDays(today, 8));
+  const now = nowIL();
   const hour = Number(new Intl.DateTimeFormat("en", { timeZone: "Asia/Jerusalem", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const hello = hour < 12 ? "בוקר טוב" : hour < 18 ? "צהריים טובים" : "ערב טוב";
   return (
@@ -40,7 +43,7 @@ export default async function Dashboard() {
         {[
           { href: "/admin/items/new", he: "פריט חדש", icon: Camera },
           { href: "/admin/rentals/new", he: "השכרה חדשה", icon: CalendarPlus },
-          { href: "/admin/customers/new", he: "לקוחה חדשה", icon: UserPlus },
+          { href: "/admin/leads/new", he: "פנייה חדשה", icon: MessageSquareHeart },
         ].map((a) => (
           <Link key={a.href} href={a.href}>
             <Card className="flex flex-col items-center gap-2 py-4 text-center text-[0.9rem] active:bg-cream">
@@ -51,6 +54,12 @@ export default async function Dashboard() {
         ))}
       </div>
 
+      <Section title="מדידות השבוע" empty="אין מדידות קבועות בשבוע הקרוב." count={d.fittings.length}>
+        {d.fittings.map((l) => <li key={l.id}><LeadCard l={l} now={now} /></li>)}
+      </Section>
+      <Section title="פניות בלי מדידה" empty="כל הפניות טופלו." count={d.leads.length}>
+        {d.leads.map((l) => <li key={l.id}><LeadCard l={l} /></li>)}
+      </Section>
       <Section title="בקשות חדשות מהאתר" empty="אין בקשות שממתינות." count={d.requests.length}>
         {d.requests.map((r) => <li key={r.id}><RentalCard r={r} /></li>)}
       </Section>

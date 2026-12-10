@@ -1,0 +1,18 @@
+import { requireAdmin } from "@/server/auth";
+import { listCustomers, listItems } from "@/server/repo";
+import { LeadForm } from "@/components/admin/LeadForm";
+import { PageTitle } from "@/components/admin/ui";
+
+export const metadata = { title: "פנייה חדשה" };
+
+export default async function NewLeadPage({ searchParams }: { searchParams: Promise<{ customer?: string }> }) {
+  await requireAdmin();
+  const { customer } = await searchParams;
+  const [customers, items] = await Promise.all([listCustomers(), listItems()]);
+  return (
+    <>
+      <PageTitle title="פנייה חדשה" sub="לקוחה פנתה ועוד לא בחרה פריט" />
+      <LeadForm customers={customers} items={items} preselectCustomer={customer} />
+    </>
+  );
+}

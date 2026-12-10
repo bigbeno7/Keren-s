@@ -1,4 +1,4 @@
-import type { RentalStatus, PaymentStatus, ItemStatus } from "@/server/repo";
+import type { RentalStatus, PaymentStatus, ItemStatus, LeadStatus } from "@/server/repo";
 
 export const rentalStatus: Record<RentalStatus, { he: string; tone: string }> = {
   request: { he: "בקשה חדשה", tone: "bg-[#f3e3c3] text-[#6b4a12]" },
@@ -19,3 +19,13 @@ export const itemStatus: Record<ItemStatus, { he: string; tone: string }> = {
   published: { he: "באתר", tone: "bg-[#e3e9dd] text-[#3d5230]" },
   archived: { he: "בארכיון", tone: "bg-linen text-taupe" },
 };
+
+export const leadStatus: Record<LeadStatus, { he: string; tone: string }> = {
+  new: { he: "בקשר", tone: "bg-[#f3e3c3] text-[#6b4a12]" },
+  fitting: { he: "נקבעה מדידה", tone: "bg-[#dfe6ef] text-[#2f4560]" },
+  won: { he: "הפכה להשכרה", tone: "bg-[#e3e9dd] text-[#3d5230]" },
+  lost: { he: "לא רלוונטי", tone: "bg-linen text-taupe" },
+};
+
+/** Where inquiries come from. */
+export const leadSources = ["וואטסאפ", "אינסטגרם", "פייסבוק", "טלפון", "המלצה", "האתר", "אחר"] as const;

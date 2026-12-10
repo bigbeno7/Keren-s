@@ -70,6 +70,22 @@ const SCHEMA = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS posts_item ON posts(item_id)`,
+  `CREATE TABLE IF NOT EXISTS leads (
+    id TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    event_date TEXT NOT NULL DEFAULT '',
+    wanted TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    fitting_at TEXT NOT NULL DEFAULT '',
+    items TEXT NOT NULL DEFAULT '[]',
+    rental_id TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS leads_status ON leads(status, fitting_at)`,
+  `CREATE INDEX IF NOT EXISTS leads_customer ON leads(customer_id)`,
   `CREATE TABLE IF NOT EXISTS item_sets (
     id TEXT PRIMARY KEY,
     price INTEGER NOT NULL DEFAULT 0

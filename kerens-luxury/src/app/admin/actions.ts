@@ -7,7 +7,7 @@ import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
   saveItem, setItemSet, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
-  findCustomerByPhone, setSecretSetting, getInternal, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, getCustomer, type LeadStatus, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -103,6 +103,8 @@ export async function createRentalAction(input: {
   lines: { item_id: string; price: number }[];
   total: number;
   notes: string;
+  /** The inquiry this rental came from — marked as closed with this rental. */
+  lead_id?: string;
 }): Promise<Result<string>> {
   await requireAdmin();
   const { customer_id, event_date, pickup_date, return_date } = input;
@@ -119,8 +121,55 @@ export async function createRentalAction(input: {
     notes: input.notes.slice(0, 2000),
     lines: input.lines.map((l) => ({ item_id: l.item_id, price: Math.max(0, Math.round(l.price)) })),
   });
+  if (input.lead_id) {
+    const lead = await getLead(input.lead_id);
+    if (lead && lead.customer_id === customer_id) await setLeadStatus(lead.id, "won", id);
+  }
   revalidatePath("/", "layout");
   return { ok: true, data: id };
+}
+
+/* ───────────── Leads (inquiries + fittings) ───────────── */
+const isTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+export async function saveLeadAction(id: string | null, fd: FormData): Promise<Result<string>> {
+  await requireAdmin();
+  const customer_id = str(fd.get("customer_id"), 40);
+  if (!customer_id || !(await getCustomer(customer_id))) return { ok: false, error: "בחרי לקוחה" };
+  const event_date = str(fd.get("event_date"), 10);
+  if (event_date && !isDate(event_date)) return { ok: false, error: "תאריך האירוע לא תקין" };
+  const fDate = str(fd.get("fitting_date"), 10);
+  const fTime = str(fd.get("fitting_time"), 5);
+  if (fDate && !isDate(fDate)) return { ok: false, error: "תאריך המדידה לא תקין" };
+  if (fTime && !isTime(fTime)) return { ok: false, error: "שעת המדידה לא תקינה" };
+  if (fTime && !fDate) return { ok: false, error: "חסר תאריך למדידה" };
+  if (fDate && !fTime) return { ok: false, error: "חסרה שעה למדידה" };
+  const fitting_at = fDate ? `${fDate}T${fTime}` : "";
+  let items: string[] = [];
+  try { items = (JSON.parse(str(fd.get("items"), 2000)) as unknown[]).filter((x): x is string => typeof x === "string" && /^[a-z0-9]{4,20}$/.test(x)).slice(0, 12); } catch { /* none */ }
+  const before = id ? await getLead(id) : null;
+  if (id && !before) return { ok: false, error: "הפנייה לא נמצאה" };
+  // A booked time makes it a fitting; clearing the time puts it back in contact. Closed leads stay closed.
+  let status: LeadStatus = before?.status ?? "new";
+  if (status === "new" || status === "fitting") status = fitting_at ? "fitting" : "new";
+  const nid = await saveLead(id, {
+    customer_id, event_date, fitting_at, items, status,
+    wanted: str(fd.get("wanted"), 1000),
+    source: str(fd.get("source"), 40),
+    notes: str(fd.get("notes"), 2000),
+  });
+  revalidatePath("/admin", "layout");
+  return { ok: true, data: nid };
+}
+
+export async function setLeadStatusAction(id: string, status: "lost" | "open"): Promise<Result> {
+  await requireAdmin();
+  const lead = await getLead(id);
+  if (!lead) return { ok: false, error: "הפנייה לא נמצאה" };
+  if (lead.status === "won") return { ok: false, error: "הפנייה כבר הפכה להשכרה" };
+  await setLeadStatus(id, status === "lost" ? "lost" : lead.fitting_at ? "fitting" : "new");
+  revalidatePath("/admin", "layout");
+  return { ok: true };
 }
 
 const STATUSES: RentalStatus[] = ["request", "confirmed", "picked_up", "returned", "cancelled"];

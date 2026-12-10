@@ -249,9 +249,88 @@ export async function updateRental(id: string, patch: Partial<Pick<Rental, "stat
   await run(`UPDATE rentals SET ${keys.map((k) => `${k}=?`).join(", ")}, updated_at=? WHERE id=?`, ...keys.map((k) => patch[k]), now(), id);
 }
 
+/* ───────────── Leads (inquiries + fitting appointments) ───────────── */
+/** new = in contact · fitting = fitting booked · won = became a rental · lost = not going ahead */
+export type LeadStatus = "new" | "fitting" | "won" | "lost";
+export interface Lead {
+  id: string;
+  customer_id: string;
+  status: LeadStatus;
+  /** "YYYY-MM-DD" or "" */
+  event_date: string;
+  /** What she is looking for, in her words */
+  wanted: string;
+  source: string;
+  /** Israel local time "YYYY-MM-DDTHH:MM", or "" */
+  fitting_at: string;
+  /** Pieces to prepare for the fitting */
+  items: string[];
+  rental_id: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+type LeadRow = Omit<Lead, "items"> & { items: string };
+export interface LeadFull extends Lead {
+  customer: Customer | null;
+  pieces: Item[];
+}
+
+async function hydrateLeads(rows: LeadRow[]): Promise<LeadFull[]> {
+  if (!rows.length) return [];
+  const leads = rows.map((r) => ({ ...r, items: safeJSON(r.items) }));
+  const custIds = [...new Set(leads.map((l) => l.customer_id))];
+  const itemIds = [...new Set(leads.flatMap((l) => l.items))];
+  const [custs, items] = await Promise.all([
+    all<Customer>(`SELECT * FROM customers WHERE id IN (${custIds.map(() => "?").join(",")})`, ...custIds),
+    itemIds.length ? all<ItemRow>(`SELECT * FROM items WHERE id IN (${itemIds.map(() => "?").join(",")})`, ...itemIds).then((r) => r.map(toItem)) : Promise.resolve([] as Item[]),
+  ]);
+  return leads.map((l) => ({
+    ...l,
+    customer: custs.find((c) => c.id === l.customer_id) ?? null,
+    pieces: l.items.map((id) => items.find((i) => i.id === id)).filter((i): i is Item => !!i),
+  }));
+}
+
+export async function listLeads(filter: "open" | "closed" = "open") {
+  const sql = filter === "open"
+    // Booked fittings first (soonest first), then inquiries still in contact (newest first).
+    ? "SELECT * FROM leads WHERE status IN ('new','fitting') ORDER BY status = 'new', fitting_at, created_at DESC LIMIT 200"
+    : "SELECT * FROM leads WHERE status IN ('won','lost') ORDER BY updated_at DESC LIMIT 200";
+  return hydrateLeads(await all<LeadRow>(sql));
+}
+export async function leadsForCustomer(customerId: string) {
+  return hydrateLeads(await all<LeadRow>("SELECT * FROM leads WHERE customer_id = ? ORDER BY created_at DESC", customerId));
+}
+export async function getLead(id: string) {
+  const r = await first<LeadRow>("SELECT * FROM leads WHERE id = ?", id);
+  return r ? (await hydrateLeads([r]))[0] : null;
+}
+export type LeadInput = Pick<Lead, "customer_id" | "event_date" | "wanted" | "source" | "fitting_at" | "items" | "notes" | "status">;
+export async function saveLead(id: string | null, v: LeadInput) {
+  const t = now();
+  if (id) {
+    await run(
+      "UPDATE leads SET customer_id=?, event_date=?, wanted=?, source=?, fitting_at=?, items=?, notes=?, status=?, updated_at=? WHERE id=?",
+      v.customer_id, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, v.status, t, id,
+    );
+    return id;
+  }
+  const nid = newId(8);
+  await run(
+    "INSERT INTO leads (id, customer_id, status, event_date, wanted, source, fitting_at, items, rental_id, notes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'',?,?,?)",
+    nid, v.customer_id, v.status, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, t, t,
+  );
+  return nid;
+}
+export async function setLeadStatus(id: string, status: LeadStatus, rentalId?: string) {
+  if (rentalId !== undefined) await run("UPDATE leads SET status=?, rental_id=?, updated_at=? WHERE id=?", status, rentalId, now(), id);
+  else await run("UPDATE leads SET status=?, updated_at=? WHERE id=?", status, now(), id);
+}
+
 /* ───────────── Dashboard ───────────── */
-export async function dashboard(today: string, tomorrow: string) {
-  const [pickups, returns, requests, unpaid, counts] = await Promise.all([
+export async function dashboard(today: string, tomorrow: string, weekEnd: string) {
+  const [pickups, returns, requests, unpaid, counts, fittings, leads] = await Promise.all([
     all<Rental>("SELECT * FROM rentals WHERE status = 'confirmed' AND pickup_date BETWEEN ? AND ? ORDER BY pickup_date", today, tomorrow),
     all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date <= ? ORDER BY return_date", tomorrow),
     all<Rental>("SELECT * FROM rentals WHERE status = 'request' ORDER BY created_at DESC"),
@@ -262,9 +341,12 @@ export async function dashboard(today: string, tomorrow: string) {
               (SELECT COUNT(*) FROM customers) AS customers,
               (SELECT COUNT(*) FROM rentals WHERE status IN ('confirmed','picked_up')) AS active`,
     ),
+    // Booked fittings up to a week ahead — and past ones still waiting for an outcome.
+    all<LeadRow>("SELECT * FROM leads WHERE status = 'fitting' AND fitting_at < ? ORDER BY fitting_at", weekEnd),
+    all<LeadRow>("SELECT * FROM leads WHERE status = 'new' ORDER BY created_at DESC"),
   ]);
-  const [p, r, q, u] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid)]);
-  return { pickups: p, returns: r, requests: q, unpaid: u, counts: counts! };
+  const [p, r, q, u, f, l] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid), hydrateLeads(fittings), hydrateLeads(leads)]);
+  return { pickups: p, returns: r, requests: q, unpaid: u, fittings: f, leads: l, counts: counts! };
 }
 
 /* ───────────── Settings ───────────── */

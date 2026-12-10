@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Shirt, CalendarDays, Users, Settings } from "lucide-react";
+import { Home, Shirt, CalendarDays, Users, Settings, MessageSquareHeart } from "lucide-react";
 import { cn } from "@/lib/format";
 
 const tabs = [
   { href: "/admin", he: "ראשי", icon: Home },
+  { href: "/admin/leads", he: "פניות", icon: MessageSquareHeart },
   { href: "/admin/rentals", he: "השכרות", icon: CalendarDays },
   { href: "/admin/items", he: "פריטים", icon: Shirt },
   { href: "/admin/customers", he: "לקוחות", icon: Users },

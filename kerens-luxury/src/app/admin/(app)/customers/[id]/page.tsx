@@ -2,7 +2,8 @@ import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle, Phone } from "lucide-react";
-import { getCustomer, rentalsForCustomer } from "@/server/repo";
+import { getCustomer, rentalsForCustomer, leadsForCustomer } from "@/server/repo";
+import { LeadCard } from "@/components/admin/LeadCard";
 import { CustomerForm } from "@/components/admin/CustomerForm";
 import { Card, Chip, PageTitle, btnGhost, AddButton } from "@/components/admin/ui";
 import { rentalStatus, paymentStatus } from "@/components/admin/labels";
@@ -15,7 +16,7 @@ export const metadata = { title: "לקוחה" };
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const [c, rentals] = await Promise.all([getCustomer(id), rentalsForCustomer(id)]);
+  const [c, rentals, leads] = await Promise.all([getCustomer(id), rentalsForCustomer(id), leadsForCustomer(id)]);
   if (!c) notFound();
   const wa = c.phone ? waTo(c.phone, `היי ${c.name.split(" ")[0]}, כאן קרן מ-KEREN’S 🤍`) : null;
   const spent = rentals.filter((r) => r.status !== "cancelled").reduce((s, r) => s + r.paid, 0);
@@ -27,6 +28,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           <a href={`tel:${c.phone}`} className={btnGhost}><Phone strokeWidth={1.4} className="h-4 w-4" /> חיוג</a>
           {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={btnGhost}><MessageCircle strokeWidth={1.4} className="h-4 w-4" /> וואטסאפ</a>}
         </div>
+      )}
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[1.1rem]">פניות ומדידות</h2>
+        <Link href={`/admin/leads/new?customer=${c.id}`} className="text-[0.9rem] underline underline-offset-4">+ פנייה</Link>
+      </div>
+      {leads.length === 0 ? (
+        <p className="mb-8 text-[0.95rem] text-taupe">אין פניות.</p>
+      ) : (
+        <ul className="mb-8 space-y-2">{leads.map((l) => <li key={l.id}><LeadCard l={l} /></li>)}</ul>
       )}
       <h2 className="mb-3 text-[1.1rem]">השכרות</h2>
       {rentals.length === 0 ? (
