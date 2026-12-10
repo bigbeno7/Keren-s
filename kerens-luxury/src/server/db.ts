@@ -269,6 +269,8 @@ const COLUMNS = [
   `CREATE INDEX IF NOT EXISTS leads_rental ON leads(rental_id)`,
   // Site requests: id made in the browser, so a second tap / the WhatsApp message point to the same request.
   `ALTER TABLE rentals ADD COLUMN ref TEXT NOT NULL DEFAULT ''`,
+  // Photos taken off an item (or replaced by a studio render): kept, never deleted, so they can be restored.
+  `ALTER TABLE items ADD COLUMN removed_images TEXT NOT NULL DEFAULT '[]'`,
 ];
 
 /**

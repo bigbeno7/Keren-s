@@ -8,11 +8,10 @@ import { formatFitting, nowIL, fittingMessage, rescheduleMessage, cancelMessage,
 import { addDays, formatDate, todayIL } from "@/lib/rental";
 import { brand } from "@/config/brand";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
-import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
-  saveItem, setItemSet, getItem, saveCustomer, conflicts, setSetting, getSettings, normPhone, ensureLeadToken,
-  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail,
+  saveItem, setItemSet, setRemovedImages, rentalsForItem, getItem, saveCustomer, conflicts, setSetting, getSettings, normPhone, ensureLeadToken,
+  findCustomerByPhone, otherCustomerWithPhone, customerHistory, mergeCustomers, deleteCustomer, setSecretSetting, getInternal, saveLead, getLead, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail,
   patchLead, appendLeadNote, fittingsOverlapping, addFittingBlock, removeFittingBlock, listFittingBlocks, fittingsOn, getRentalByRef,
   type LeadStatus, type ItemInput, type CustomerInput, type SettingKey, SETTING_KEYS, type LeadFull,
 } from "@/server/repo";
@@ -61,14 +60,22 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
   if (!v.title) return { ok: false, error: "חסר שם לפריט" };
   if (v.status === "published" && !v.images.length) return { ok: false, error: "כדי לפרסם צריך לפחות תמונה אחת" };
   if (v.status === "published" && !v.rental_price) return { ok: false, error: "כדי לפרסם צריך מחיר השכרה" };
-  // Remove photos that were taken off the item.
-  if (id) {
-    const before = await getItem(id);
-    const kept = [...v.images, ...v.info_images];
-    const removed = [...(before?.images ?? []), ...(before?.info_images ?? [])].filter((p) => !kept.includes(p));
-    await Promise.all(removed.map(deletePhoto));
+  // Photos taken off the item are never deleted (originals are kept): they move to "removed",
+  // where Keren can bring them back. Those she removed before the first save count too.
+  const before = id ? await getItem(id) : null;
+  if (id && !before) return { ok: false, error: "הפריט לא נמצא" };
+  const kept = new Set([...v.images, ...v.info_images]);
+  const removed = [...new Set([...paths("removed_images"), ...(before?.removed_images ?? []), ...(before?.images ?? []), ...(before?.info_images ?? [])])].filter((p) => !kept.has(p));
+  // Archiving / unpublishing a piece that is booked: it would drop out of the rental form and the site.
+  if (before && v.status !== before.status && v.status !== "published") {
+    const active = (await rentalsForItem(before.id)).filter((r) => r.status === "picked_up" || (["request", "confirmed"].includes(r.status) && r.return_date >= todayIL()));
+    if (active.length && fd.get("force") !== "1") {
+      const r = active[0];
+      return { ok: false, confirm: true, error: `לפריט יש ${active.length === 1 ? "השכרה פעילה" : `${active.length} השכרות פעילות`}: #${r.number}, ${formatDate(r.pickup_date)}–${formatDate(r.return_date)}. ההשכרה נשארת, אבל הפריט ${v.status === "archived" ? "יעבור לארכיון ו" : ""}לא יופיע באתר.` };
+    }
   }
   const nid = await saveItem(id, v);
+  await setRemovedImages(nid, removed);
   // Other pieces of the same outfit (suit/set). Absent field = leave the set as it is.
   const setRaw = fd.get("set_members");
   if (typeof setRaw === "string") {
@@ -92,8 +99,9 @@ export async function saveCustomerAction(id: string | null, fd: FormData): Promi
   // A first WhatsApp message often has no name yet: the phone stands in until she tells it.
   if (!v.name && normPhone(v.phone).length >= 9) v.name = phoneName(v.phone);
   if (!v.name) return { ok: false, error: "חסר שם או טלפון" };
-  if (!id && v.phone) {
-    const dup = await findCustomerByPhone(v.phone);
+  if (v.phone) {
+    // New card or an edit: one phone, one customer (pasted messages and site requests find her by it).
+    const dup = id ? await otherCustomerWithPhone(v.phone, id) : await findCustomerByPhone(v.phone);
     if (dup) return { ok: false, error: `כבר קיימת לקוחה עם הטלפון הזה: ${dup.name}`, dup: { id: dup.id, name: dup.name, phone: dup.phone } };
   }
   if (v.email && !isEmail(v.email.trim())) return { ok: false, error: "כתובת האימייל לא תקינה" };
@@ -102,6 +110,22 @@ export async function saveCustomerAction(id: string | null, fd: FormData): Promi
   if (fd.get("consent") === "1" && v.email) await addSubscriber({ email: v.email, name: v.name, phone: v.phone, customer_id: nid, source: "נוספה באדמין" });
   revalidatePath("/admin", "layout");
   return { ok: true, data: nid };
+}
+
+/** Two cards of the same woman: `dropId`'s history moves to `keepId`, then `dropId` is deleted. */
+export async function mergeCustomersAction(keepId: string, dropId: string): Promise<Result<string>> {
+  await requireAdmin();
+  if (!(await mergeCustomers(keepId, dropId))) return { ok: false, error: "לא נמצאו שתי לקוחות שונות לאיחוד" };
+  revalidatePath("/admin", "layout");
+  return { ok: true, data: keepId };
+}
+export async function deleteCustomerAction(id: string): Promise<Result> {
+  await requireAdmin();
+  const h = await customerHistory(id);
+  if (h.rentals || h.leads || h.credits) return { ok: false, error: "יש לה היסטוריה (השכרות, פניות או זיכוי), ולכן לא מוחקים. אם זה כרטיס כפול — איחוד עם הכרטיס השני." };
+  await deleteCustomer(id);
+  revalidatePath("/admin", "layout");
+  return { ok: true };
 }
 
 /* ───────────── Rentals ───────────── */

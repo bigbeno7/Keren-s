@@ -1,4 +1,5 @@
 import "server-only";
+import { normPhone } from "@/lib/search";
 import { all, first, run, now, newId, db } from "./db";
 import { FITTING_DEFAULTS } from "@/lib/slots";
 import { contractFingerprint, type ContractState } from "@/lib/contract";
@@ -19,13 +20,15 @@ export interface Item {
   images: string[];
   /** Reference photos (labels, care tags, close-ups) — read by the AI, never shown on the site */
   info_images: string[];
+  /** Photos taken off the item (newest first). Kept in storage so Keren can bring them back. */
+  removed_images: string[];
   /** Pieces that make one outfit (suit: jacket + skirt…) share a set_id; each piece still rents on its own. */
   set_id: string;
   status: ItemStatus;
   created_at: string;
   updated_at: string;
 }
-type ItemRow = Omit<Item, "images" | "info_images" | "set_id"> & { images: string; info_images?: string; set_id?: string };
+type ItemRow = Omit<Item, "images" | "info_images" | "removed_images" | "set_id"> & { images: string; info_images?: string; removed_images?: string; set_id?: string };
 
 export interface Customer {
   id: string;
@@ -117,7 +120,7 @@ export function rentalFingerprint(r: Rental, lines: RentalLine[]) {
   });
 }
 
-const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]") });
+const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]"), removed_images: safeJSON(r.removed_images ?? "[]") });
 function safeJSON(s: string): string[] {
   try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; }
 }
@@ -136,7 +139,7 @@ export async function getItem(id: string) {
   const r = await first<ItemRow>("SELECT * FROM items WHERE id = ?", id);
   return r ? toItem(r) : null;
 }
-export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id">;
+export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images">;
 
 /** Make `id` + `members` one set (empty `members` → take `id` out of its set). Sets left with one piece dissolve. */
 /** Full-outfit price of each set (0 / missing = no special price). */
@@ -161,6 +164,10 @@ export async function setItemSet(id: string, members: string[], price = 0) {
   }
   await run("UPDATE items SET set_id = '' WHERE set_id != '' AND set_id IN (SELECT set_id FROM items WHERE set_id != '' GROUP BY set_id HAVING COUNT(*) = 1)");
 }
+/** Photos taken off an item: remembered (never deleted from storage) so they can be restored. */
+export async function setRemovedImages(id: string, paths: string[]) {
+  await run("UPDATE items SET removed_images = ? WHERE id = ?", JSON.stringify(paths.slice(0, 60)), id);
+}
 export async function saveItem(id: string | null, v: ItemInput) {
   const t = now();
   if (id) {
@@ -180,11 +187,7 @@ export async function saveItem(id: string | null, v: ItemInput) {
 }
 
 /* ───────────── Customers ───────────── */
-export const normPhone = (p: string) => {
-  const d = p.replace(/\D/g, "");
-  if (d.startsWith("972")) return "0" + d.slice(3);
-  return d;
-};
+export { normPhone };
 export async function listCustomers(q = "") {
   const like = `%${q.trim()}%`;
   return q.trim()
@@ -197,6 +200,45 @@ export async function getCustomer(id: string) {
 export async function findCustomerByPhone(phone: string) {
   const p = normPhone(phone);
   return p ? first<Customer>("SELECT * FROM customers WHERE phone = ?", p) : null;
+}
+/** Another customer with this phone (editing must not create a second one). */
+export async function otherCustomerWithPhone(phone: string, exceptId: string) {
+  const p = normPhone(phone);
+  return p ? first<Customer>("SELECT * FROM customers WHERE phone = ? AND id != ?", p, exceptId) : null;
+}
+/** What hangs on a customer card — a card with history is merged, never deleted. */
+export async function customerHistory(id: string) {
+  const r = await first<{ rentals: number; leads: number; credits: number }>(
+    `SELECT (SELECT COUNT(*) FROM rentals WHERE customer_id = ?1) AS rentals,
+            (SELECT COUNT(*) FROM leads WHERE customer_id = ?1) AS leads,
+            (SELECT COUNT(*) FROM customer_credits WHERE customer_id = ?1) AS credits`, id,
+  );
+  return r ?? { rentals: 0, leads: 0, credits: 0 };
+}
+/**
+ * Duplicate cards: everything of `dropId` (rentals, inquiries, credit, mailing list) moves to
+ * `keepId`; missing phone / e-mail are taken over and the notes joined; then the duplicate goes.
+ * One batch, so it happens entirely or not at all.
+ */
+export async function mergeCustomers(keepId: string, dropId: string) {
+  const [keep, drop] = await Promise.all([getCustomer(keepId), getCustomer(dropId)]);
+  if (!keep || !drop || keep.id === drop.id) return false;
+  const notes = [keep.notes, drop.notes && `(מהכרטיס של ${drop.name}) ${drop.notes}`].filter(Boolean).join("\n").slice(0, 2000);
+  const d = await db();
+  await d.batch([
+    d.prepare("UPDATE rentals SET customer_id = ? WHERE customer_id = ?").bind(keepId, dropId),
+    d.prepare("UPDATE leads SET customer_id = ? WHERE customer_id = ?").bind(keepId, dropId),
+    d.prepare("UPDATE customer_credits SET customer_id = ? WHERE customer_id = ?").bind(keepId, dropId),
+    d.prepare("UPDATE subscribers SET customer_id = ? WHERE customer_id = ?").bind(keepId, dropId),
+    d.prepare("UPDATE customers SET phone = ?, email = ?, notes = ? WHERE id = ?").bind(keep.phone || drop.phone, keep.email || drop.email, notes, keepId),
+    d.prepare("DELETE FROM customers WHERE id = ?").bind(dropId),
+  ]);
+  return true;
+}
+/** Only a card with no history (a typo, a test). */
+export async function deleteCustomer(id: string) {
+  await run("UPDATE subscribers SET customer_id = '' WHERE customer_id = ?", id);
+  await run("DELETE FROM customers WHERE id = ?", id);
 }
 export type CustomerInput = Pick<Customer, "name" | "phone" | "email" | "notes">;
 export async function saveCustomer(id: string | null, v: CustomerInput) {
@@ -250,7 +292,7 @@ async function hydrate(rows: Rental[]): Promise<RentalFull[]> {
   });
 }
 
-export async function listRentals(filter: "active" | "request" | "done" | "all" = "active") {
+export async function listRentals(filter: "active" | "request" | "done" | "all" = "active", q = "") {
   const where = {
     active: "status IN ('confirmed','picked_up')",
     request: "status = 'request'",
@@ -258,7 +300,39 @@ export async function listRentals(filter: "active" | "request" | "done" | "all" 
     all: "1=1",
   }[filter];
   const order = filter === "done" ? "event_date DESC" : "pickup_date ASC";
-  return hydrate(await all<Rental>(`SELECT * FROM rentals WHERE ${where} ORDER BY ${order} LIMIT 200`));
+  const t = q.trim().replace(/^#/, "");
+  if (!t) return hydrate(await all<Rental>(`SELECT * FROM rentals WHERE ${where} ORDER BY ${order} LIMIT 200`));
+  // Search: customer name or phone, rental number, or a piece's title / designer — in every status.
+  const like = `%${t}%`;
+  const digits = normPhone(t);
+  return hydrate(await all<Rental>(
+    `SELECT r.* FROM rentals r LEFT JOIN customers c ON c.id = r.customer_id
+     WHERE c.name LIKE ?1 OR (?2 != '' AND c.phone LIKE '%' || ?2 || '%') OR CAST(r.number AS TEXT) = ?3
+        OR EXISTS (SELECT 1 FROM rental_items ri JOIN items i ON i.id = ri.item_id WHERE ri.rental_id = r.id AND (i.title LIKE ?1 OR i.designer LIKE ?1))
+     ORDER BY r.event_date DESC LIMIT 100`,
+    like, digits.length >= 3 ? digits : "", t,
+  ));
+}
+/** Each piece's next (or current) booking: pieces with the customer first, then by pickup date. */
+export async function nextBookingByItem(today: string) {
+  const rows = await all<{ item_id: string; number: number; pickup_date: string; return_date: string; status: RentalStatus }>(
+    `SELECT ri.item_id, r.number, r.pickup_date, r.return_date, r.status FROM rental_items ri JOIN rentals r ON r.id = ri.rental_id
+     WHERE r.status = 'picked_up' OR (r.status IN ('request','confirmed') AND r.return_date >= ?)
+     ORDER BY CASE r.status WHEN 'picked_up' THEN 0 ELSE 1 END, r.pickup_date`, today,
+  );
+  const out: Record<string, (typeof rows)[number]> = {};
+  for (const r of rows) out[r.item_id] ??= r;
+  return out;
+}
+/** Last rental event or inquiry per customer ("YYYY-MM-DD"), for the customers list. */
+export async function lastActivityByCustomer() {
+  const rows = await all<{ customer_id: string; d: string }>(
+    `SELECT customer_id, MAX(d) AS d FROM (
+       SELECT customer_id, event_date AS d FROM rentals WHERE status != 'cancelled'
+       UNION ALL SELECT customer_id, substr(created_at, 1, 10) AS d FROM leads
+     ) GROUP BY customer_id`,
+  );
+  return Object.fromEntries(rows.map((r) => [r.customer_id, r.d]));
 }
 export async function rentalsForCustomer(customerId: string) {
   return hydrate(await all<Rental>("SELECT * FROM rentals WHERE customer_id = ? ORDER BY event_date DESC", customerId));

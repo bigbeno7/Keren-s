@@ -71,6 +71,9 @@ export const changeCutoffHours = (v: string | undefined) => {
 /** Fitting outcome labels. */
 export const lostReasons = ["לא מצאה מידה", "מחיר", "מצאה במקום אחר", "האירוע בוטל", "אחר"] as const;
 
+/** Opening line of a message Keren writes herself. */
+export const greetingMessage = (firstName: string) => `היי ${firstName}, כאן קרן מ-${brand.name} 🤍`;
+
 /** First reply to a new inquiry: thanks + asks when she can come. */
 export function replyMessage(firstName: string, eventDate: string) {
   const ev = eventDate ? ` לאירוע ב${formatDate(eventDate)}` : "";
