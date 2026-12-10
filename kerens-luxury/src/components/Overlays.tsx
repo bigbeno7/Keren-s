@@ -15,6 +15,7 @@ import { DesignerName } from "./DesignerName";
 import { brand, rental } from "@/config/brand";
 import { RentalPicker } from "./RentalPicker";
 import { submitSiteRequest } from "@/app/(site)/actions";
+import { LEAD_KEY } from "./PersonalView";
 import { isBooked, requestTotals, whatsappLink, whatsappMessage } from "@/lib/rental";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -249,6 +250,18 @@ export function BagDrawer() {
   const [phone, setPhone] = useState("");
   const [agree, setAgree] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  // Came from her personal inquiry link: fill in her details and join the request to that inquiry.
+  const [leadToken, setLeadToken] = useState<string | undefined>();
+  useEffect(() => {
+    if (!bagOpen) return;
+    try {
+      const l = JSON.parse(localStorage.getItem(LEAD_KEY) || "null") as { token?: string; name?: string; phone?: string } | null;
+      if (!l?.token) return;
+      setLeadToken(l.token);
+      setName((v) => v || l.name || "");
+      setPhone((v) => v || l.phone || "");
+    } catch { /* ignore */ }
+  }, [bagOpen]);
   const items = bag.map((id) => products.find((p) => p.id === id)).filter(Boolean) as typeof products;
   const t = requestTotals(items, extraDays);
   const conflicts = eventDate ? items.filter((p) => isBooked(p, eventDate, extraDays)) : [];
@@ -263,8 +276,11 @@ export function BagDrawer() {
     if (!agree) return notify("נא לאשר את תקנון ההשכרה");
     if (hasLive) {
       // Save the request in Keren's app (fire-and-forget, so WhatsApp still opens on iOS).
-      submitSiteRequest({ productIds: items.map((p) => p.id), eventDate, extraDays, name: name.trim(), phone })
-        .then((r) => { if (!r.ok) notify("לא הצלחנו לשמור את הבקשה", r.error); })
+      submitSiteRequest({ productIds: items.map((p) => p.id), eventDate, extraDays, name: name.trim(), phone, leadToken })
+        .then((r) => {
+          if (!r.ok) notify("לא הצלחנו לשמור את הבקשה", r.error);
+          else if (leadToken) { try { localStorage.removeItem(LEAD_KEY); } catch { /* ignore */ } }
+        })
         .catch(() => notify("לא הצלחנו לשמור את הבקשה", "ההודעה בוואטסאפ עדיין תגיע לקרן."));
     }
     const text = whatsappMessage(items, eventDate, extraDays, name.trim());

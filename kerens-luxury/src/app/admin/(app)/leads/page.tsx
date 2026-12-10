@@ -22,6 +22,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageTitle title="פניות ומדידות" sub="לקוחות שפנו ועוד לא בחרו פריט" action={<AddButton href="/admin/leads/new" label="פנייה" />} />
+      <Link href="/admin/leads/new" className="mb-4 flex items-center justify-between rounded-xl bg-cream px-4 py-3 text-[0.92rem]">
+        <span>לקוחה כתבה בוואטסאפ? מדביקים את ההודעה והפנייה נפתחת</span><span className="text-taupe">←</span>
+      </Link>
       <div className="mb-4 flex gap-2">
         {tabs.map((t) => (
           <Link key={t.id} href={`/admin/leads?f=${t.id}`} className={cn("rounded-full border px-4 py-1.5 text-[0.92rem]", filter === t.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>

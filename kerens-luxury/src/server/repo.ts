@@ -1,5 +1,6 @@
 import "server-only";
 import { all, first, run, now, newId, db } from "./db";
+import { FITTING_DEFAULTS } from "@/lib/slots";
 
 /* ───────────── Types ───────────── */
 export type ItemStatus = "draft" | "published" | "archived";
@@ -267,10 +268,20 @@ export interface Lead {
   items: string[];
   rental_id: string;
   notes: string;
+  /** Secret for the customer's personal page /i/<token> */
+  token: string;
+  /** Last thing she did on her page (shown to Keren), and when */
+  customer_action: string;
+  customer_action_at: string;
+  /** When Keren last opened the inquiry */
+  seen_at: string;
   created_at: string;
   updated_at: string;
 }
 type LeadRow = Omit<Lead, "items"> & { items: string };
+/** Something for Keren to look at: a new inquiry she has not opened, or the customer did something since. */
+export const leadIsUnseen = (l: Pick<Lead, "status" | "seen_at" | "customer_action_at">) =>
+  (l.status === "new" && !l.seen_at) || (!!l.customer_action_at && l.customer_action_at > l.seen_at);
 export interface LeadFull extends Lead {
   customer: Customer | null;
   pieces: Item[];
@@ -322,14 +333,59 @@ export async function saveLead(id: string | null, v: LeadInput) {
 export async function insertLead(nid: string, v: LeadInput) {
   const t = now();
   await run(
-    "INSERT INTO leads (id, customer_id, status, event_date, wanted, source, fitting_at, items, rental_id, notes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'',?,?,?)",
-    nid, v.customer_id, v.status, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, t, t,
+    "INSERT INTO leads (id, customer_id, status, event_date, wanted, source, fitting_at, items, rental_id, notes, token, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'',?,?,?,?)",
+    nid, v.customer_id, v.status, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, newId(16), t, t,
   );
   return nid;
 }
 export async function setLeadStatus(id: string, status: LeadStatus, rentalId?: string) {
   if (rentalId !== undefined) await run("UPDATE leads SET status=?, rental_id=?, updated_at=? WHERE id=?", status, rentalId, now(), id);
   else await run("UPDATE leads SET status=?, updated_at=? WHERE id=?", status, now(), id);
+}
+
+export async function setLeadFitting(id: string, fittingAt: string) {
+  await run("UPDATE leads SET fitting_at = ?, status = 'fitting', updated_at = ? WHERE id = ?", fittingAt, now(), id);
+}
+/** Inquiries with something new for Keren — the badge on the admin tab. */
+export async function countNewLeads() {
+  return (await first<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM leads WHERE (status = 'new' AND seen_at = '') OR (customer_action_at != '' AND customer_action_at > seen_at)`,
+  ))?.n ?? 0;
+}
+export async function cancelLeadFitting(id: string) {
+  await run("UPDATE leads SET fitting_at = '', status = 'new', updated_at = ? WHERE id = ?", now(), id);
+}
+export async function markLeadSeen(id: string) {
+  await run("UPDATE leads SET seen_at = ? WHERE id = ?", now(), id);
+}
+
+/* Personal link: the customer books a fitting / adds details / goes on to rent — all lands here. */
+export async function ensureLeadToken(id: string) {
+  const r = await first<{ token: string }>("SELECT token FROM leads WHERE id = ?", id);
+  if (!r) return "";
+  if (r.token) return r.token;
+  const t = newId(16);
+  await run("UPDATE leads SET token = ? WHERE id = ? AND token = ''", t, id);
+  return (await first<{ token: string }>("SELECT token FROM leads WHERE id = ?", id))!.token;
+}
+export async function getLeadByToken(token: string) {
+  if (!/^[a-z0-9]{16}$/.test(token)) return null;
+  const r = await first<LeadRow>("SELECT * FROM leads WHERE token = ?", token);
+  return r ? (await hydrateLeads([r]))[0] : null;
+}
+export async function recordCustomerAction(id: string, action: string, patch: { fitting_at?: string; event_date?: string; wanted?: string; status?: LeadStatus; rental_id?: string } = {}) {
+  const keys = Object.keys(patch) as (keyof typeof patch)[];
+  const t = now();
+  await run(
+    `UPDATE leads SET ${keys.map((k) => `${k} = ?, `).join("")}customer_action = ?, customer_action_at = ?, updated_at = ? WHERE id = ?`,
+    ...keys.map((k) => patch[k]), action.slice(0, 200), t, t, id,
+  );
+}
+/** Fitting times already booked (status fitting) in a date range — hidden from the slot picker. */
+export async function bookedFittings(fromDate: string, toDate: string) {
+  return (await all<{ fitting_at: string }>(
+    "SELECT fitting_at FROM leads WHERE status = 'fitting' AND fitting_at >= ? AND fitting_at < ?", fromDate, toDate,
+  )).map((r) => r.fitting_at);
 }
 
 /** The newest inquiry of this customer that is still open, if any. */
@@ -397,11 +453,11 @@ export async function dashboard(today: string, tomorrow: string, weekEnd: string
 }
 
 /* ───────────── Settings ───────────── */
-export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on"] as const;
+export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on", "fitting_days", "fitting_hours", "fitting_slot"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export async function getSettings(): Promise<Record<SettingKey, string>> {
   const rows = await all<{ key: string; value: string }>("SELECT * FROM settings");
-  const out = { payment_link: "", payment_note: "", samples_on: "0" } as Record<SettingKey, string>;
+  const out = { payment_link: "", payment_note: "", samples_on: "0", ...FITTING_DEFAULTS } as Record<SettingKey, string>;
   for (const r of rows) if ((SETTING_KEYS as readonly string[]).includes(r.key)) out[r.key as SettingKey] = r.value;
   return out;
 }

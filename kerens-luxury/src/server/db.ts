@@ -106,6 +106,11 @@ const COLUMNS = [
   `ALTER TABLE items ADD COLUMN info_images TEXT NOT NULL DEFAULT '[]'`,
   `ALTER TABLE rentals ADD COLUMN prev_status TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE items ADD COLUMN set_id TEXT NOT NULL DEFAULT ''`,
+  // Inquiries: personal link for the customer, what she did there, and when Keren last looked.
+  `ALTER TABLE leads ADD COLUMN token TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN customer_action TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN customer_action_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN seen_at TEXT NOT NULL DEFAULT ''`,
 ];
 
 let ready: Promise<void> | null = null;

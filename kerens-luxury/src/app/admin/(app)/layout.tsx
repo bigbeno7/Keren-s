@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { requireAdmin } from "@/server/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { countNewLeads } from "@/server/repo";
 import { Wordmark } from "@/components/Wordmark";
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
+  const newLeads = await countNewLeads().catch(() => 0);
   return (
     <>
       {/* Larger type across the admin app (everything is rem-based). */}
@@ -16,7 +18,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 pt-5 pb-[calc(84px+env(safe-area-inset-bottom))] md:ps-60 md:pb-16">{children}</main>
-      <AdminNav />
+      <AdminNav badges={{ "/admin/leads": newLeads }} />
     </>
   );
 }

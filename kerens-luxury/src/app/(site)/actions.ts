@@ -1,8 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices, getLead, insertLead, openLeadForCustomer, setCustomerEmailIfEmpty, addSubscriber, isEmail, normEmail } from "@/server/repo";
+import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices, getLead, insertLead, openLeadForCustomer, setCustomerEmailIfEmpty, addSubscriber, isEmail, normEmail,
+  getLeadByToken, ensureLeadToken, recordCustomerAction, bookedFittings, getSettings } from "@/server/repo";
 import { isRef } from "@/lib/inquiry";
+import { freeSlots, parseRules, slotRangeEnd } from "@/lib/slots";
+import { formatFitting, nowIL } from "@/lib/fitting";
+import { formatDate } from "@/lib/rental";
 import { applySetPrices } from "@/lib/sets";
 import { addDays } from "@/lib/rental";
 
@@ -10,7 +14,7 @@ import { addDays } from "@/lib/rental";
  * Public: a customer sends a rental request from the website. Live pieces are
  * saved as a "request" in Keren's admin app (sample pieces are skipped).
  */
-export async function submitSiteRequest(input: { productIds: string[]; eventDate: string; extraDays: number; name: string; phone: string }) {
+export async function submitSiteRequest(input: { productIds: string[]; eventDate: string; extraDays: number; name: string; phone: string; leadToken?: string }) {
   const phone = normPhone(String(input.phone ?? ""));
   const name = String(input.name ?? "").trim().slice(0, 120);
   const event = String(input.eventDate ?? "");
@@ -30,7 +34,9 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
   const c = await conflicts(items.map((i) => i.id), pickup, ret);
   if (c.length) return { ok: false as const, error: "אחד הפריטים כבר משוריין בתאריכים האלה. נסי תאריך אחר." };
 
-  const existing = await findCustomerByPhone(phone);
+  // Came from her personal inquiry link → same customer, and the inquiry moves on to this request.
+  const lead = input.leadToken ? await getLeadByToken(String(input.leadToken)) : null;
+  const existing = lead?.customer ?? (await findCustomerByPhone(phone));
   const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email: "", notes: "נוספה מבקשה באתר" }));
   // Full-outfit price when every published piece of a set is requested together.
   const [published, prices] = items.some((i) => i.set_id) ? await Promise.all([listItems("published"), setPrices()]) : [[], {} as Record<string, number>];
@@ -42,7 +48,7 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
     setPrice: i.set_id ? prices[i.set_id] ?? 0 : 0,
   })));
   const total = priced.reduce((s, l) => s + l.final, 0) + items.length * extra * 100;
-  await createRental({
+  const { id: rentalId } = await createRental({
     customer_id: customerId,
     event_date: event,
     pickup_date: pickup,
@@ -53,6 +59,9 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
     source: "site",
     lines: priced.map((l) => ({ item_id: l.id, price: l.final })),
   });
+  if (lead && (lead.status === "new" || lead.status === "fitting")) {
+    await recordCustomerAction(lead.id, `שלחה בקשת השכרה לאירוע ב${formatDate(event)}`, { status: "won", rental_id: rentalId });
+  }
   revalidatePath("/", "layout");
   return { ok: true as const, saved: true };
 }
@@ -77,7 +86,8 @@ export async function submitInquiry(input: {
   if (!/^0\d{8,9}$/.test(phone)) return { ok: false as const, error: "נא להזין מספר טלפון תקין" };
   if (email && !isEmail(email)) return { ok: false as const, error: "כתובת האימייל לא תקינה" };
   if (event && !/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
-  if (await getLead(ref)) return { ok: true as const }; // double tap
+  const again = await getLead(ref);
+  if (again) return { ok: true as const, token: await ensureLeadToken(again.id) }; // double tap
 
   const existing = await findCustomerByPhone(phone);
   const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email, notes: "נוספה מטופס מדידה באתר" }));
@@ -94,7 +104,8 @@ export async function submitInquiry(input: {
 
   // Writing again within half an hour (e.g. adding a detail)? Keep one inquiry.
   const open = existing ? await openLeadForCustomer(existing.id) : null;
-  if (!(open && Date.now() - Date.parse(open.created_at) < 30 * 60_000)) {
+  const recent = open && Date.now() - Date.parse(open.created_at) < 30 * 60_000 ? open : null;
+  if (!recent) {
     await insertLead(ref, {
       customer_id: customerId,
       status: "new",
@@ -108,7 +119,7 @@ export async function submitInquiry(input: {
   }
   if (email && input.consent) await addSubscriber({ email, name, phone, customer_id: customerId, source: "טופס מדידה" });
   revalidatePath("/admin", "layout");
-  return { ok: true as const };
+  return { ok: true as const, token: await ensureLeadToken(recent?.id ?? ref) };
 }
 
 /** Public: the "monthly letter" sign-up in the footer — signing up is the consent. */
@@ -117,5 +128,42 @@ export async function subscribeNewsletter(emailRaw: string, website?: string) {
   const email = normEmail(String(emailRaw ?? "")).slice(0, 120);
   if (!isEmail(email)) return { ok: false as const, error: "כתובת האימייל לא תקינה" };
   await addSubscriber({ email, source: "מכתב חודשי באתר" });
+  return { ok: true as const };
+}
+
+/* ───────────── Personal inquiry page (/i/<token>) ───────────── */
+async function openLeadByToken(token: string) {
+  const l = await getLeadByToken(String(token ?? ""));
+  return l && (l.status === "new" || l.status === "fitting") ? l : null;
+}
+
+/** Free fitting times for her page (her own current booking stays selectable). */
+export async function fittingSlots(token: string) {
+  const l = await openLeadByToken(token);
+  if (!l) return [];
+  const now = nowIL();
+  const booked = (await bookedFittings(now.slice(0, 10), slotRangeEnd(now))).filter((b) => b !== l.fitting_at);
+  return freeSlots(parseRules(await getSettings()), now, booked);
+}
+
+export async function bookFittingByToken(token: string, at: string) {
+  const l = await openLeadByToken(token);
+  if (!l) return { ok: false as const, error: "הקישור כבר לא פעיל. כתבי לקרן בוואטסאפ." };
+  const ok = (await fittingSlots(token)).some((d) => d.times.some((t) => `${d.date}T${t}` === at));
+  if (!ok) return { ok: false as const, error: "המועד הזה כבר נתפס. בחרי מועד אחר." };
+  const change = l.status === "fitting" && l.fitting_at && l.fitting_at !== at;
+  await recordCustomerAction(l.id, `${change ? "שינתה" : "קבעה"} מדידה ל${formatFitting(at)}`, { fitting_at: at, status: "fitting" });
+  revalidatePath("/admin", "layout");
+  return { ok: true as const };
+}
+
+export async function updateInquiryByToken(token: string, input: { eventDate?: string; wanted?: string }) {
+  const l = await openLeadByToken(token);
+  if (!l) return { ok: false as const, error: "הקישור כבר לא פעיל." };
+  const event = String(input.eventDate ?? "");
+  if (event && !/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
+  const wanted = String(input.wanted ?? "").trim().slice(0, 1000);
+  await recordCustomerAction(l.id, "עדכנה פרטים", { event_date: event || l.event_date, wanted: wanted || l.wanted });
+  revalidatePath("/admin", "layout");
   return { ok: true as const };
 }

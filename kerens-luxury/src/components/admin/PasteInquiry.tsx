@@ -69,7 +69,20 @@ export function PasteInquiry({ customers, items, preselectCustomer }: { customer
           placeholder="הדביקי כאן את ההודעה"
           className={cn(inputCls, "h-auto py-3")}
         />
-        <button type="button" onClick={() => read()} disabled={pending || !text.trim()} className={cn(btnGhost, "mt-2 w-full")}>{pending ? "קוראת…" : "מילוי הפרטים מההודעה"}</button>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={async () => {
+              try { const v = await navigator.clipboard.readText(); if (v.trim()) { setText(v); read(v); } else setError("הלוח ריק. העתיקי קודם את ההודעה בוואטסאפ."); }
+              catch { setError("הדפדפן לא איפשר לקרוא את הלוח. לחצי לחיצה ארוכה בתיבה ובחרי \"הדבק\"."); }
+            }}
+            className={btnGhost}
+          >
+            <ClipboardPaste strokeWidth={1.4} className="h-4 w-4" /> הדבקה
+          </button>
+          <button type="button" onClick={() => read()} disabled={pending || !text.trim()} className={btnGhost}>{pending ? "קוראת…" : "מילוי הפרטים"}</button>
+        </div>
         {found.length > 0 && <p className="mt-3 text-[0.85rem] text-mocha">זוהו: {found.join(" · ")}. כדאי לעבור על הפרטים לפני שמירה.</p>}
         {round > 0 && found.length === 0 && <p className="mt-3 text-[0.85rem] text-mocha">לא זוהו שם, טלפון או תאריך. הטקסט נכנס לשדה &quot;מה היא מחפשת&quot;, ואת השאר ממלאים ידנית.</p>}
         {notice?.customer && (

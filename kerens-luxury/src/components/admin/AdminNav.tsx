@@ -14,7 +14,8 @@ const tabs = [
   { href: "/admin/settings", he: "הגדרות", icon: Settings },
 ];
 
-export function AdminNav() {
+/** `badges`: count shown on a tab (e.g. new inquiries from the website). */
+export function AdminNav({ badges = {} }: { badges?: Record<string, number> }) {
   const path = usePathname();
   return (
     <nav aria-label="ניווט ניהול" className="fixed inset-x-0 bottom-0 z-40 border-t border-espresso/10 bg-ivory/95 backdrop-blur-xl safe-bottom md:inset-x-auto md:inset-y-0 md:right-0 md:w-56 md:border-t-0 md:border-s md:pt-24">
@@ -31,7 +32,14 @@ export function AdminNav() {
                   active ? "text-espresso md:bg-cream" : "text-taupe",
                 )}
               >
-                <t.icon strokeWidth={active ? 1.8 : 1.3} className="h-[22px] w-[22px]" />
+                <span className="relative">
+                  <t.icon strokeWidth={active ? 1.8 : 1.3} className="h-[22px] w-[22px]" />
+                  {(badges[t.href] ?? 0) > 0 && (
+                    <span aria-label={`${badges[t.href]} חדשות`} className="absolute -top-1.5 -left-2.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#b4553a] px-1 text-[0.68rem] leading-none text-ivory">
+                      {badges[t.href]}
+                    </span>
+                  )}
+                </span>
                 {t.he}
               </Link>
             </li>

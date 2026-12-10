@@ -2,15 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Check, MessageCircle } from "lucide-react";
 import { submitInquiry } from "@/app/(site)/actions";
-import { inquiryMessage, makeRef } from "@/lib/inquiry";
+import { makeRef } from "@/lib/inquiry";
 import { whatsappLink, todayISO } from "@/lib/rental";
 import { brand } from "@/config/brand";
 import { cn } from "@/lib/format";
-import { useStore } from "./Store";
 
 const field = "h-14 w-full border-b border-espresso/25 bg-transparent transition-colors focus:border-espresso focus:outline-none";
 const SLOTS = ["בוקר", "צהריים", "ערב", "סוף שבוע"];
@@ -18,11 +18,14 @@ const SLOTS = ["בוקר", "צהריים", "ערב", "סוף שבוע"];
 type Item = { code: string; name: string; image?: string; size?: string };
 
 export function FittingView({ item }: { item?: Item }) {
-  const { notify } = useStore();
+  const router = useRouter();
   const [errors, setErrors] = useState<Record<string, boolean>>({});
+  const [ref] = useState(makeRef); // one id per visit: a second tap does not create a second inquiry
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [slots, setSlots] = useState<string[]>([]);
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState<{ text: string; link: string | null } | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -36,7 +39,6 @@ export function FittingView({ item }: { item?: Item }) {
     setErrors(err);
     if (Object.keys(err).length) return;
 
-    const ref = makeRef();
     const times = [slots.join(", "), get("days")].filter(Boolean).join(" · ");
     const fields = {
       ref,
@@ -48,15 +50,19 @@ export function FittingView({ item }: { item?: Item }) {
       times: times || undefined,
       item: item ? { code: item.code, name: item.name } : undefined,
     };
-    // Save in Keren's app in the background, so WhatsApp opens on the tap itself (iOS).
+    // Goes straight into Keren's app; she replies to the customer from there.
+    setSending(true);
+    setFailed(null);
     submitInquiry({ ...fields, item: item?.code, consent: f.get("consent") === "1", website: get("website") })
-      .then((r) => { if (!r.ok) notify("לא הצלחנו לשמור את הפרטים", r.error); })
-      .catch(() => notify("לא הצלחנו לשמור את הפרטים", "ההודעה בוואטסאפ עדיין תגיע לקרן."));
-    const text = inquiryMessage(fields);
-    const link = whatsappLink(text);
-    if (link) window.open(link, "_blank", "noopener");
-    setSent({ text, link });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+      .then((r) => {
+        if (!r.ok) { setFailed(r.error); return; }
+        // Straight on to her personal page: pick a fitting time, or go on to rent.
+        if (r.token) { router.push(`/i/${r.token}`); return; }
+        setSent(fields.name.split(" ")[0]);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      })
+      .catch(() => setFailed("לא הצלחנו לשלוח. בדקי את החיבור ונסי שוב, או כתבי לקרן בוואטסאפ."))
+      .finally(() => setSending(false));
   };
 
   return (
@@ -67,24 +73,18 @@ export function FittingView({ item }: { item?: Item }) {
             {sent ? (
               <motion.div key="ok" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="text-center" role="status">
                 <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-espresso"><Check strokeWidth={1} className="h-7 w-7" /></span>
-                <h1 className="display mt-6 text-[2.4rem]">כמעט סיימנו</h1>
-                <p className="mx-auto mt-3 max-w-md text-mocha">
-                  {sent.link ? "נפתחה הודעה בוואטסאפ עם הפרטים שלך. לוחצים שליחה, וקרן חוזרת אלייך לתיאום המדידה." : "ההודעה מוכנה. באב-הטיפוס מספר הוואטסאפ עוד לא הוגדר."}
+                <h1 className="display mt-6 text-[2.4rem]">תודה{sent ? `, ${sent}` : ""}. קיבלנו.</h1>
+                <p className="mx-auto mt-3 max-w-md leading-[1.9] text-mocha">
+                  הפרטים הגיעו לקרן. היא תחזור אלייך בוואטסאפ לתיאום מועד המדידה בשואורום.
                 </p>
-                {sent.link && (
-                  <a href={sent.link} target="_blank" rel="noopener noreferrer" className="btn-primary mt-8 inline-flex">
-                    <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> הוואטסאפ לא נפתח? לחצי כאן
-                  </a>
-                )}
-                <pre dir="rtl" className="mx-auto mt-8 max-w-md whitespace-pre-wrap bg-cream p-4 text-start font-[inherit] text-[0.85rem] leading-[1.8]">{sent.text}</pre>
-                <Link href="/collection" className="btn-outline mt-8 inline-flex">בינתיים, לקולקציה</Link>
+                <Link href="/collection" className="btn-primary mt-8 inline-flex">בינתיים, לקולקציה</Link>
               </motion.div>
             ) : (
               <motion.form key="form" exit={{ opacity: 0 }} noValidate onSubmit={submit}>
                 <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>Private fitting</p>
                 <h1 className="display mt-4 text-[2.6rem] md:text-[3.6rem]">קביעת מדידה בשואורום</h1>
                 <p className="mt-4 max-w-lg text-[1.02rem] leading-[1.9] text-mocha">
-                  ספרי לנו על האירוע ומה את מחפשת. קרן תכין לך כמה אפשרויות ותחזור אלייך בוואטסאפ לתיאום. {brand.showroomHe}.
+                  ספרי לנו על האירוע ומה את מחפשת, ובשלב הבא תבחרי מועד פנוי למדידה. קרן תכין לך כמה אפשרויות. {brand.showroomHe}.
                 </p>
 
                 {item && (
@@ -151,10 +151,16 @@ export function FittingView({ item }: { item?: Item }) {
                 )}
 
                 {Object.keys(errors).length > 0 && <p className="mt-6 text-[0.88rem] text-[#9a6650]" role="alert">{errors.email ? "כתובת האימייל לא תקינה." : "נא למלא שם ומספר טלפון תקין."}</p>}
-                <button type="submit" className="btn-primary mt-10 w-full md:w-auto">
-                  <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שליחה לקרן בוואטסאפ
+                {failed && <p className="mt-6 text-[0.88rem] text-[#9a6650]" role="alert">{failed}</p>}
+                <button type="submit" disabled={sending} className="btn-primary mt-10 w-full md:w-auto disabled:opacity-60">
+                  {sending ? "שולחת…" : "המשך לבחירת מועד"}
                 </button>
-                <p className="mt-3 text-[0.75rem] text-taupe">הפרטים נשמרים אצלנו כדי לתאם איתך את המדידה, ונפתחת הודעה בוואטסאפ שנשלחת רק כשתלחצי שליחה.</p>
+                <p className="mt-3 text-[0.75rem] text-taupe">
+                  הפרטים נשמרים אצלנו רק כדי לתאם איתך את המדידה. מעדיפה לכתוב?{" "}
+                  <a href={whatsappLink("היי קרן, אשמח לקבוע מדידה בשואורום") ?? "#"} target="_blank" rel="noopener noreferrer" className="link-luxe inline-flex items-center gap-1 text-mocha">
+                    <MessageCircle strokeWidth={1.25} className="h-3.5 w-3.5" /> וואטסאפ לקרן
+                  </a>
+                </p>
               </motion.form>
             )}
           </AnimatePresence>

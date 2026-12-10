@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseInquiry, type InquiryDraft } from "@/lib/inquiry";
+import { validHours } from "@/lib/slots";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
   saveItem, setItemSet, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
-  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail, type LeadStatus, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, setLeadFitting, cancelLeadFitting, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail, type LeadStatus, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -192,6 +193,29 @@ export async function parseInquiryAction(text: string): Promise<Result<{
   };
 }
 
+/** Book the fitting straight from the inquiry page. */
+export async function setFittingAction(id: string, date: string, time: string): Promise<Result> {
+  await requireAdmin();
+  if (!isDate(date)) return { ok: false, error: "בחרי תאריך" };
+  if (!isTime(time)) return { ok: false, error: "בחרי שעה" };
+  const lead = await getLead(id);
+  if (!lead) return { ok: false, error: "הפנייה לא נמצאה" };
+  if (lead.status === "won" || lead.status === "lost") return { ok: false, error: "הפנייה כבר סגורה" };
+  await setLeadFitting(id, `${date}T${time}`);
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+/** She can't make it: the fitting is cancelled, the inquiry stays open (book again, or close it). */
+export async function cancelFittingAction(id: string): Promise<Result> {
+  await requireAdmin();
+  const lead = await getLead(id);
+  if (!lead || lead.status !== "fitting") return { ok: false, error: "אין מדידה לבטל" };
+  await cancelLeadFitting(id);
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
 export async function removeSubscriberAction(email: string): Promise<Result> {
   await requireAdmin();
   await removeSubscriber(email);
@@ -250,6 +274,9 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
     let s = str(v, 1000);
     if (k === "payment_link" && s && !/^https:\/\//.test(s)) return { ok: false, error: "קישור התשלום צריך להתחיל ב-https://" };
     if (k === "samples_on") s = s === "1" ? "1" : "0";
+    if (k === "fitting_days") s = s.split(",").filter((d) => /^[0-6]$/.test(d)).join(",");
+    if (k === "fitting_hours" && s && !validHours(s)) return { ok: false, error: "שעות המדידה צריכות להיות בצורה 10:00-14:00, 17:00-20:00" };
+    if (k === "fitting_slot") s = String(Math.min(180, Math.max(15, Math.round(Number(s) || 60))));
     await setSetting(k as SettingKey, s);
   }
   revalidatePath("/", "layout");

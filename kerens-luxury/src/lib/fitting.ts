@@ -28,6 +28,20 @@ export function fittingCalendarLink(at: string, name: string, details: string) {
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
+/** Message with her personal link: book a fitting or go on to rent, by herself. */
+export function linkMessage(firstName: string, url: string) {
+  return `היי ${firstName}, כאן קרן מ-${brand.name} 🤍 תודה שפנית! בקישור הזה אפשר לקבוע מדידה בשואורום במועד שנוח לך, או לבחור כבר פריט ולשריין לאירוע:\n${url}`;
+}
+export function cancelMessage(firstName: string) {
+  return `היי ${firstName}, ביטלתי את המדידה כמו שביקשת 🤍 כשתרצי לקבוע מועד חדש, אפשר בקישור ששלחתי או פשוט לכתוב לי. קרן`;
+}
+
+/** First reply to a new inquiry: thanks + asks when she can come. */
+export function replyMessage(firstName: string, eventDate: string) {
+  const ev = eventDate ? ` לאירוע ב${formatDate(eventDate)}` : "";
+  return `היי ${firstName}, כאן קרן מ-${brand.name} 🤍 קיבלתי את הפנייה שלך${ev}. אשמח לקבל אותך למדידה בשואורום ביד בנימין. מתי נוח לך להגיע?`;
+}
+
 /** WhatsApp text confirming the fitting to the customer. */
 export function fittingMessage(firstName: string, at: string) {
   return `היי ${firstName} 🤍 מחכה לך למדידה ב${formatFitting(at)} בשואורום של ${brand.name} ביד בנימין. אם משהו משתנה, רק תכתבי לי. קרן`;

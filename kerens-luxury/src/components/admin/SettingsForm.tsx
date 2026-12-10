@@ -6,7 +6,10 @@ import { PayQRButton } from "./PayQR";
 import { Card, Field, inputCls, btnPrimary } from "./ui";
 import { cn } from "@/lib/format";
 
-export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; samples_on: string } }) {
+const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+
+export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string } }) {
+  const [days, setDays] = useState<number[]>(settings.fitting_days.split(",").filter(Boolean).map(Number));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -25,6 +28,32 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
         {settings.payment_link && <PayQRButton link={settings.payment_link} className="w-full" />}
         <Field label="הערה בבקשת תשלום" hint="אם תכתבי כאן משהו, הוא יחליף את שורת ברירת המחדל ('אפשר לשלם בביט או בפייבוקס למספר…')">
           <textarea name="payment_note" defaultValue={settings.payment_note} rows={2} className={cn(inputCls, "h-auto py-3")} />
+        </Field>
+      </Card>
+      <Card className="space-y-4">
+        <div>
+          <p className="text-[0.9rem] text-mocha">שעות מדידה בשואורום</p>
+          <p className="mt-0.5 text-[0.82rem] text-taupe">רק המועדים האלה מוצעים ללקוחות בקישור האישי. מועד שכבר נקבע לא מוצע שוב.</p>
+        </div>
+        <input type="hidden" name="fitting_days" value={days.slice().sort().join(",")} />
+        <div className="flex flex-wrap gap-2">
+          {DAYS.map((d, i) => {
+            const on = days.includes(i);
+            return (
+              <button key={d} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== i) : [...x, i]))}
+                className={cn("h-11 w-11 rounded-full border text-[0.95rem]", on ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
+                {d}
+              </button>
+            );
+          })}
+        </div>
+        <Field label="שעות" hint="טווח אחד או יותר, מופרדים בפסיק. למשל: 10:00-14:00, 17:00-20:00">
+          <input name="fitting_hours" defaultValue={settings.fitting_hours} dir="ltr" className={cn(inputCls, "text-right")} />
+        </Field>
+        <Field label="משך מדידה">
+          <select name="fitting_slot" defaultValue={settings.fitting_slot} className={inputCls}>
+            {["30", "45", "60", "90"].map((m) => <option key={m} value={m}>{m} דקות</option>)}
+          </select>
         </Field>
       </Card>
       <Card>
