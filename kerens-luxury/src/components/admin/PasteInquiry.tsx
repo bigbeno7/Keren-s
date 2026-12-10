@@ -30,6 +30,7 @@ export function PasteInquiry({ customers, items, preselectCustomer }: { customer
       if (!r.ok) { setError(r.error); return; }
       const d = r.data!;
       if (d.existingLead) { router.push(`/admin/leads/${d.existingLead}`); return; }
+      if (d.existingRental) { router.push(`/admin/rentals/${d.existingRental}`); return; }
       const g = d.draft;
       const times = g.times ? `זמנים נוחים למדידה: ${g.times}` : "";
       setDraft({

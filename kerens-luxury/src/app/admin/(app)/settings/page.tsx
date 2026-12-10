@@ -1,23 +1,28 @@
 import { requireAdmin } from "@/server/auth";
-import { getSettings, secretHint, getInternal } from "@/server/repo";
+import { getSettings, secretHint, getInternal, listFittingBlocks } from "@/server/repo";
+import { FittingBlocks } from "@/components/admin/FittingBlocks";
+import { todayIL } from "@/lib/rental";
 import { MetaForm } from "@/components/admin/MetaForm";
 import { OpenAIKeyForm } from "@/components/admin/OpenAIKeyForm";
 import { PageTitle } from "@/components/admin/ui";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { HeroImageForm } from "@/components/admin/HeroImageForm";
 import { PasswordForm } from "@/components/admin/PasswordForm";
-import { logoutAction } from "../../actions";
+import { logoutAction, fittingsOnBlockAction } from "../../actions";
 
 export const metadata = { title: "הגדרות" };
 
 export default async function SettingsPage() {
   await requireAdmin();
   const [s, keyHint, metaToken, pageId, igId] = await Promise.all([getSettings(), secretHint("openai_key"), getInternal("meta_token"), getInternal("meta_page_id"), getInternal("meta_ig_id")]);
+  const blocks = await listFittingBlocks(todayIL());
+  const affected = Object.fromEntries(await Promise.all(blocks.map(async (b) => [b.id, await fittingsOnBlockAction(b.date, b.start, b.end)] as const)));
   return (
     <>
       <PageTitle title="הגדרות" />
       <HeroImageForm image={s.hero_image} mobile={s.hero_image_mobile} />
       <SettingsForm settings={s} />
+      <div className="mt-4"><FittingBlocks blocks={blocks} affected={affected} /></div>
       <OpenAIKeyForm hint={keyHint} />
       <MetaForm pageId={pageId} hasToken={!!metaToken} igLinked={!!igId} />
       <PasswordForm />

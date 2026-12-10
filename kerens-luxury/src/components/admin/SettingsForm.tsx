@@ -8,7 +8,7 @@ import { cn } from "@/lib/format";
 
 const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
-export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; advance_amount: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string } }) {
+export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; advance_amount: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string; fitting_change_hours: string } }) {
   const [days, setDays] = useState<number[]>(settings.fitting_days.split(",").filter(Boolean).map(Number));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -36,7 +36,7 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
       <Card className="space-y-4">
         <div>
           <p className="text-[0.9rem] text-mocha">שעות מדידה בשואורום</p>
-          <p className="mt-0.5 text-[0.82rem] text-taupe">רק המועדים האלה מוצעים ללקוחות בקישור האישי. מועד שכבר נקבע לא מוצע שוב.</p>
+          <p className="mt-0.5 text-[0.82rem] text-taupe">רק המועדים האלה מוצעים ללקוחות בקישור האישי. מועד שכבר נקבע (או חופף לו) לא מוצע שוב. ימים סגורים — בכרטיס שמתחת.</p>
         </div>
         <input type="hidden" name="fitting_days" value={days.slice().sort().join(",")} />
         <div className="flex flex-wrap gap-2">
@@ -56,6 +56,11 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
         <Field label="משך מדידה">
           <select name="fitting_slot" defaultValue={settings.fitting_slot} className={inputCls}>
             {["30", "45", "60", "90"].map((m) => <option key={m} value={m}>{m} דקות</option>)}
+          </select>
+        </Field>
+        <Field label="שינוי וביטול עצמי עד" hint="הלקוחה יכולה להזיז או לבטל את המדידה בקישור שלה עד כמה שעות לפניה. אחר כך היא מתבקשת לכתוב לך.">
+          <select name="fitting_change_hours" defaultValue={settings.fitting_change_hours} className={inputCls}>
+            {["0", "1", "2", "3", "6", "12", "24"].map((h) => <option key={h} value={h}>{h === "0" ? "עד תחילת המדידה" : `${h} שעות לפני`}</option>)}
           </select>
         </Field>
       </Card>

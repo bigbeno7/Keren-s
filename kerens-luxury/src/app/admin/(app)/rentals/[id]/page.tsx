@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRental, getSettings, depositOf } from "@/server/repo";
+import { getRental, getSettings, depositOf, leadForRental } from "@/server/repo";
 import { listPayments, listCharges, listPhotos, listEvents, nextBookings, lateHolders } from "@/server/rentals";
 import { RentalActions } from "@/components/admin/RentalActions";
 import { Card, Chip, PageTitle, noteCls, alertCls } from "@/components/admin/ui";
@@ -18,7 +18,7 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
   await requireAdmin();
   const { id } = await params;
   const { new: isNew } = await searchParams;
-  const [r, settings, payments, charges, photos, events] = await Promise.all([getRental(id), getSettings(), listPayments(id), listCharges(id), listPhotos(id), listEvents(id)]);
+  const [r, settings, payments, charges, photos, events, lead] = await Promise.all([getRental(id), getSettings(), listPayments(id), listCharges(id), listPhotos(id), listEvents(id), leadForRental(id)]);
   if (!r) notFound();
   const today = todayIL();
   const ids = r.lines.map((l) => l.item_id);
@@ -43,6 +43,9 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
         {r.status !== "cancelled" && r.status !== "request" && <Chip tone={contractStateHe[r.contract.state].tone}>{contractStateHe[r.contract.state].he}</Chip>}
         {daysLate > 0 && <Chip tone="bg-[#f4dcd3] text-[#7a3a24]">באיחור {daysLate} ימים</Chip>}
       </div>
+      {r.status === "cancelled" && lead && (lead.status === "new" || lead.status === "fitting") && (
+        <p className={`${noteCls} mb-3`}>הפנייה שלה נפתחה מחדש — <Link href={`/admin/leads/${lead.id}`} className="underline underline-offset-4">לפנייה</Link> (לקבוע מדידה או להציע פריט אחר)</p>
+      )}
       {soon.map((w) => (
         <p key={w.id + w.item_id} className={`${alertCls} mb-3`}>
           <Link href={`/admin/rentals/${w.id}`} className="underline underline-offset-4">השכרה #{w.number}</Link> אוספת את {title(w.item_id)} ב{formatDate(w.pickup_date)}

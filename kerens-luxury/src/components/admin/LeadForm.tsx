@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import type { Customer, Item, Lead } from "@/server/repo";
 import { saveLeadAction } from "@/app/admin/actions";
@@ -35,6 +36,9 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
   const [showItems, setShowItems] = useState((lead?.items.length ?? draft?.items?.length ?? 0) > 0);
   const [source, setSource] = useState(lead?.source ?? draft?.source ?? "וואטסאפ");
   const [error, setError] = useState<string | null>(null);
+  /** Stopped to ask: her open inquiry (dup) or a clashing fitting time (confirm). */
+  const [ask, setAsk] = useState<{ dup?: { id: string; name: string }; confirm?: boolean } | null>(null);
+  const [lastFd, setLastFd] = useState<FormData | null>(null);
   const [pending, start] = useTransition();
   const fit = splitFitting(lead?.fitting_at ?? "");
 
@@ -42,14 +46,17 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
   const filteredCusts = q.trim() ? custs.filter((c) => c.name.includes(q.trim()) || (q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, "")))) : custs.slice(0, 6);
   const filteredItems = itemQ.trim() ? items.filter((i) => `${i.title} ${i.designer} ${i.size} ${i.color}`.toLowerCase().includes(itemQ.trim().toLowerCase())) : items;
 
-  function submit(fd: FormData) {
+  function submit(fd: FormData, extra: Record<string, string> = {}) {
     setError(null);
+    setAsk(null);
     fd.set("customer_id", customerId);
     fd.set("items", JSON.stringify(selected));
     fd.set("source", source);
+    for (const [k, v] of Object.entries(extra)) fd.set(k, v);
+    setLastFd(fd);
     start(async () => {
       const r = await saveLeadAction(lead?.id ?? null, fd);
-      if (!r.ok) { setError(r.error); return; }
+      if (!r.ok) { setError(r.error); if (r.dup || r.confirm) setAsk({ dup: r.dup, confirm: r.confirm }); return; }
       router.push(`/admin/leads/${r.data}`);
       router.refresh();
     });
@@ -84,7 +91,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
         )}
       </Card>
 
-      <form action={submit} className="space-y-5">
+      <form action={(fd) => submit(fd)} className="space-y-5">
         {/* 2. What she wants */}
         <Card className="space-y-4">
           <p className="text-[0.9rem] text-mocha">2 · מה היא מחפשת</p>
@@ -150,7 +157,20 @@ export function LeadForm({ lead, customers, items, preselectCustomer, draft }: {
           <Field label="הערות"><textarea name="notes" defaultValue={lead?.notes ?? draft?.notes} rows={2} placeholder="מידה, תקציב, מי המליצה…" className={cn(inputCls, "h-auto py-3")} /></Field>
         </Card>
 
-        {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}
+        {error && (
+          <div role="alert" className="space-y-2 rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">
+            <p>{error}</p>
+            {ask?.dup && (
+              <div className="grid grid-cols-1 gap-2">
+                <Link href={`/admin/leads/${ask.dup.id}`} className={cn(btnPrimary, "w-full")}>לפנייה הפתוחה שלה · לעדכן אותה</Link>
+                <button type="button" disabled={pending} onClick={() => lastFd && submit(lastFd, { allow_second: "1" })} className={cn(btnGhost, "w-full")}>לפתוח בכל זאת פנייה נוספת</button>
+              </div>
+            )}
+            {ask?.confirm && (
+              <button type="button" disabled={pending} onClick={() => lastFd && submit(lastFd, { force: "1" })} className={cn(btnPrimary, "w-full")}>לקבוע בכל זאת</button>
+            )}
+          </div>
+        )}
         <div className="flex gap-3">
           <button type="submit" disabled={pending || !customerId} className={cn(btnPrimary, "flex-1")}>{pending ? "שומרת…" : lead ? "שמירה" : "שמירת פנייה"}</button>
           <button type="button" onClick={() => router.back()} className={btnGhost}>ביטול</button>
