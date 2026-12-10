@@ -13,6 +13,17 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/sell", destination: "/lend", permanent: true }];
   },
+  // Route groups like app/(site) end up in client chunk file names. Some clients request "(" as "%28",
+  // and Cloudflare static assets answer that with a redirect to the same URL, which loops and breaks the page.
+  // Keep browser chunk names free of parentheses.
+  webpack(config, { isServer, dev }) {
+    if (!isServer && !dev) {
+      const clean = (name: string) => name.replace(/[()]/g, "");
+      config.output.filename = (data: { chunk?: { name?: string | null } }) =>
+        data.chunk?.name ? `static/chunks/${clean(data.chunk.name)}-[chunkhash].js` : "static/chunks/[name]-[chunkhash].js";
+    }
+    return config;
+  },
   experimental: {
     // Phone photos are resized in the browser, but leave headroom for several at once.
     serverActions: { bodySizeLimit: "12mb" },
