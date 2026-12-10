@@ -4,11 +4,12 @@ import { products as samples } from "@/data/products";
 import { categories, conditions, designerSlug } from "@/data/catalog";
 import { all } from "./db";
 import { listItems, getSettings, setPrices, type Item } from "./repo";
+import { setSizes } from "@/lib/sets";
 
 const CATS = categories.map((c) => c.id) as string[];
 const CONDS = conditions.map((c) => c.id) as string[];
 
-export function itemToProduct(it: Item, held: [string, string][] = [], setIds: string[] = [], setPrice = 0): Product {
+export function itemToProduct(it: Item, held: [string, string][] = [], setIds: string[] = [], setPrice = 0, setSize = 0): Product {
   const days = Math.max(0, Math.floor((Date.now() - Date.parse(it.created_at)) / 86_400_000));
   return {
     id: `KR-${it.id.toUpperCase()}`,
@@ -30,7 +31,7 @@ export function itemToProduct(it: Item, held: [string, string][] = [], setIds: s
     addedDaysAgo: days,
     live: true,
     held,
-    ...(setIds.length ? { setIds, setPrice } : {}),
+    ...(setIds.length ? { setIds, setPrice, ...(setSize ? { setSize } : {}) } : {}),
   };
 }
 
@@ -40,14 +41,17 @@ export function itemToProduct(it: Item, held: [string, string][] = [], setIds: s
  */
 export async function getCatalog(): Promise<Product[]> {
   try {
-    const [items, settings, ranges, prices] = await Promise.all([
+    const [items, settings, ranges, prices, sizes] = await Promise.all([
       listItems("published"),
       getSettings(),
       all<{ item_id: string; pickup_date: string; return_date: string }>(
         `SELECT ri.item_id, r.pickup_date, r.return_date FROM rentals r JOIN rental_items ri ON ri.rental_id = r.id
-         WHERE r.status IN ('request','confirmed','picked_up') AND r.return_date >= date('now')`,
+         WHERE r.status IN ('request','confirmed','picked_up') AND r.return_date >= date('now')
+         UNION ALL
+         SELECT item_id, from_date, to_date FROM item_blocks WHERE removed_at = '' AND to_date >= date('now')`,
       ),
       setPrices().catch(() => ({}) as Record<string, number>),
+      listItems().then(setSizes).catch(() => ({}) as Record<string, number>),
     ]);
     const live = items.map((it) =>
       itemToProduct(
@@ -55,6 +59,7 @@ export async function getCatalog(): Promise<Product[]> {
         ranges.filter((r) => r.item_id === it.id).map((r) => [r.pickup_date, r.return_date] as [string, string]),
         it.set_id ? items.filter((o) => o.set_id === it.set_id && o.id !== it.id).map((o) => `KR-${o.id.toUpperCase()}`) : [],
         it.set_id ? prices[it.set_id] ?? 0 : 0,
+        it.set_id ? sizes[it.set_id] ?? 0 : 0,
       ),
     );
     // Samples only when Keren asks for them, or while nothing real is published yet.

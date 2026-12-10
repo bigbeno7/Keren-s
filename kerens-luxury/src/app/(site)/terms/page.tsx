@@ -1,54 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { brand, rental } from "@/config/brand";
-import { formatPrice } from "@/lib/format";
+import { brand } from "@/config/brand";
+import { termsSections } from "@/lib/terms";
 
 export const metadata: Metadata = { title: "תקנון השכרה" };
 
-const sections: { title: string; items: React.ReactNode[] }[] = [
-  {
-    title: "שריון ותשלום",
-    items: [
-      "שריון פריט מתבצע בתשלום מלא של סכום ההשכרה מראש.",
-      "לאחר השריון אפשר להחליף לפריט אחר, בהתאם לזמינות. במעבר לפריט זול יותר לא יינתן החזר על ההפרש.",
-      "ביצוע התשלום מהווה הסכמה לכל תנאי התקנון.",
-    ],
-  },
-  {
-    title: "איסוף",
-    items: [
-      "האיסוף מהסטודיו מתבצע ערב לפני האירוע או ביום האירוע, בתיאום ולפי הזמינות.",
-      <>כל יום איסוף מוקדם נוסף: <bdi>{formatPrice(rental.extraDayFee)}</bdi>.</>,
-      "בעת האיסוף נלקחת מסגרת ביטחון בכרטיס אשראי או בביט, בגובה סכום ההשכרה. המסגרת משתחררת עם החזרת הפריט במועד ובמצב תקין.",
-    ],
-  },
-  {
-    title: "החזרה",
-    items: [
-      <>הפריט מוחזר למחרת האירוע, ולא יאוחר מכך, בין השעות <bdi dir="ltr">{rental.returnWindowHe}</bdi>. הפריטים משוריינים מראש ללקוחות הבאות, ולכן חשוב להחזיר בזמן.</>,
-      "אין לכבס או לנקות את הפריט בבית. הניקוי המקצועי עלינו.",
-    ],
-  },
-  {
-    title: "ביטולים",
-    items: [
-      `ביטול בתוך ${rental.freeCancelHours} שעות ממועד השריון — החזר כספי מלא.`,
-      `ביטול לאחר ${rental.freeCancelHours} שעות ועד ${rental.creditMinDays} ימים לפני האירוע — הסכום נשמר כזיכוי בסטודיו, לשימוש בתוך ${rental.creditValidityMonths} חודשים. לאחר מכן הזיכוי פג.`,
-      `ביטול פחות מ־${rental.creditMinDays} ימים לפני האירוע — ללא החזר וללא זיכוי.`,
-      "ביטול ביום האירוע או יום לפניו, או לאחר שהפריט יצא מהסטודיו — ללא החזר וללא זיכוי.",
-    ],
-  },
-  {
-    title: "אחריות הלקוחה",
-    items: [
-      "קרע, פגם או כתם שנגרמו לפריט בזמן ההשכרה — באחריות הלקוחה, כולל עלות התיקון או הניקוי המיוחד.",
-      <>נזק לרוכסן: תוספת של <bdi>{formatPrice(rental.zipperFee)}</bdi>.</>,
-      "יש להחזיר את הפריט במצב שבו נאסף.",
-    ],
-  },
-];
-
 export default function Page() {
+  const sections = termsSections();
   return (
     <div className="pt-[calc(64px+34px)] md:pt-[calc(76px+34px)]">
       <article className="mx-auto max-w-2xl px-6 py-16 md:py-24">
