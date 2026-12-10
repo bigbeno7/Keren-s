@@ -53,11 +53,18 @@ export interface ContractSnapshot extends ContractInput {
   fp: string;
 }
 
+/**
+ * The handover condition the customer has to agree to: only a recorded flaw or a note. A clean
+ * handover ("excellent" / "good", no note) adds nothing to what she signed before pickup, so it does
+ * not send the contract back for signing.
+ */
+const conditionKey = (condition: string, notes: string) => (condition === "flaw" || notes.trim() ? [condition, notes.trim()] : "");
+
 /** Short hash of what the customer agrees to (FNV-1a over a stable JSON). */
 export function contractFingerprint(c: Omit<ContractInput, "number" | "customer" | "charges">) {
   const key = JSON.stringify([
     c.event_date, c.pickup_date, c.return_date,
-    [...c.lines].sort((a, b) => a.item_id.localeCompare(b.item_id)).map((l) => [l.item_id, l.price, l.condition_out, l.notes_out]),
+    [...c.lines].sort((a, b) => a.item_id.localeCompare(b.item_id)).map((l) => [l.item_id, l.price, conditionKey(l.condition_out ?? "", l.notes_out ?? "")]),
     c.total, c.credit_used, c.deposit, c.adjustment,
   ]);
   let h = 0x811c9dc5;
@@ -77,6 +84,20 @@ export function buildContractSnapshot(c: ContractInput): ContractSnapshot {
     terms: termsSections(),
     fp: contractFingerprint(c),
   };
+}
+
+/**
+ * Fingerprint of a stored contract, recomputed from its snapshot (not the hash saved with it), so
+ * contracts issued under an older fingerprint rule are compared by the same rule as the rental.
+ */
+export function snapshotFingerprint(snapshot: string) {
+  try {
+    const s = JSON.parse(snapshot) as Partial<ContractSnapshot>;
+    if (!s.lines || !s.event_date) return s.fp ?? "";
+    return contractFingerprint(s as ContractSnapshot);
+  } catch {
+    return "";
+  }
 }
 
 /** Name check for signing: same letters, ignoring spaces, punctuation and Hebrew/Latin case. */

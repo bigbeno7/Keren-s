@@ -2,7 +2,7 @@ import "server-only";
 import { normPhone } from "@/lib/search";
 import { all, first, run, now, newId, db } from "./db";
 import { FITTING_DEFAULTS } from "@/lib/slots";
-import { contractFingerprint, type ContractState } from "@/lib/contract";
+import { contractFingerprint, snapshotFingerprint, type ContractState } from "@/lib/contract";
 
 /* ───────────── Types ───────────── */
 export type ItemStatus = "draft" | "published" | "archived";
@@ -276,9 +276,7 @@ async function hydrate(rows: Rental[]): Promise<RentalFull[]> {
     const c = contracts.find((x) => x.rental_id === r.id);
     let state: ContractState = r.contract_signed_at ? "paper" : "none";
     if (c) {
-      let fp = "";
-      try { fp = (JSON.parse(c.snapshot) as { fp?: string }).fp ?? ""; } catch { /* old/bad snapshot */ }
-      const fresh = fp === rentalFingerprint(r, myLines);
+      const fresh = snapshotFingerprint(c.snapshot) === rentalFingerprint(r, myLines);
       state = c.signed_at ? (fresh ? "signed" : "stale_signed") : (fresh ? "pending" : "stale_pending");
       if (r.contract_signed_at && state !== "signed") state = "paper";
     }

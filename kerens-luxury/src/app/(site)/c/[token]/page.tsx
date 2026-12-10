@@ -3,7 +3,7 @@ import { getContractByToken } from "@/server/rentals";
 import { getRental, rentalFingerprint } from "@/server/repo";
 import { ContractView } from "@/components/ContractView";
 import { ContractSign } from "@/components/ContractSign";
-import type { ContractSnapshot } from "@/lib/contract";
+import { snapshotFingerprint, type ContractSnapshot } from "@/lib/contract";
 
 // A private page per contract: never indexed, never cached.
 export const metadata: Metadata = { title: "חוזה השכרה", robots: { index: false, follow: false } };
@@ -26,7 +26,7 @@ export default async function ContractPage({ params }: { params: Promise<{ token
   try { s = JSON.parse(c.snapshot) as ContractSnapshot; } catch { return <Message title="החוזה לא נמצא" />; }
   if (c.superseded_at && !c.signed_at) return <Message title="החוזה הוחלף">קרן שלחה גרסה מעודכנת של החוזה. פתחי את הקישור האחרון שקיבלת, או כתבי לקרן.</Message>;
   const r = c.signed_at ? null : await getRental(c.rental_id);
-  const stale = !c.signed_at && (!r || r.status === "cancelled" || rentalFingerprint(r, r.lines) !== s.fp);
+  const stale = !c.signed_at && (!r || r.status === "cancelled" || rentalFingerprint(r, r.lines) !== snapshotFingerprint(c.snapshot));
   return (
     <div className="pt-[calc(64px+34px)] md:pt-[calc(76px+34px)]">
       <article className="mx-auto max-w-2xl px-6 py-12 md:py-20">

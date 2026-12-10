@@ -13,7 +13,7 @@ import { setSizes } from "@/lib/sets";
 import { rental } from "@/config/brand";
 import { formatPrice } from "@/lib/format";
 import { logEvent, getContractByToken, signContract } from "@/server/rentals";
-import { namesMatch } from "@/lib/contract";
+import { namesMatch, snapshotFingerprint } from "@/lib/contract";
 
 /** Same first name (the customer may type "דנה" where Keren saved "דנה כהן"). */
 const sameFirstName = (a: string, b: string) => {
@@ -296,7 +296,7 @@ export async function signContractAction(token: string, name: string, agreed: bo
   if (!namesMatch(typed, snap.customer?.name ?? "")) return { ok: false as const, error: "השם המלא לא תואם לשם בחוזה. כתבי שם פרטי ושם משפחה." };
   const r = await getRental(c.rental_id);
   if (!r || r.status === "cancelled") return { ok: false as const, error: "ההשכרה הזאת כבר לא פעילה. כתבי לקרן בוואטסאפ." };
-  if (snap.fp !== rentalFingerprint(r, r.lines)) return { ok: false as const, error: "פרטי ההשכרה השתנו מאז שהחוזה נשלח. בקשי מקרן קישור מעודכן." };
+  if (snapshotFingerprint(c.snapshot) !== rentalFingerprint(r, r.lines)) return { ok: false as const, error: "פרטי ההשכרה השתנו מאז שהחוזה נשלח. בקשי מקרן קישור מעודכן." };
   const h = await headers();
   const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   const ok = await signContract(c.token, typed, ip, h.get("user-agent") ?? "");
