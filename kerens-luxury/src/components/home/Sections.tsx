@@ -17,18 +17,13 @@ import { useCatalog } from "@/components/Catalog";
 import { formatPrice, cn } from "@/lib/format";
 import { brand, rental } from "@/config/brand";
 
-/* Chapter heading — "פרק 01" editorial numbering */
-export function Chapter({ n, en, title, children, light = false }: { n: string; en: string; title: React.ReactNode; children?: React.ReactNode; light?: boolean }) {
+/* Section heading (Nili Lotan): a hairline, the title in light serif, a small tracked label, actions at the end */
+export function Chapter({ en, title, children, light = false }: { n?: string; en: string; title: React.ReactNode; children?: React.ReactNode; light?: boolean }) {
   return (
-    <Reveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <Reveal className={cn("flex flex-col gap-5 border-t pt-6 md:flex-row md:items-end md:justify-between", light ? "border-ivory/20" : "hairline")}>
       <div>
-        <p className={cn("flex items-center gap-3 text-[0.78rem]", light ? "text-ivory/60" : "text-taupe")}>
-          <span className="h-[5px] w-[5px] rotate-45 bg-champagne" aria-hidden />
-          <span className="eyebrow-he">פרק {n}</span>
-          <span className={cn("h-px w-10", light ? "bg-ivory/30" : "bg-espresso/20")} />
-          <span className="eyebrow" dir="ltr">{en}</span>
-        </p>
-        <h2 className="display mt-4 text-[2.6rem] md:text-[3.8rem]">{title}</h2>
+        <p lang="en" dir="ltr" className={cn("label text-right", light ? "text-ivory/60" : "text-taupe")}>{en}</p>
+        <h2 className="display mt-2 text-[2rem] md:text-[2.6rem]">{title}</h2>
       </div>
       {children}
     </Reveal>
@@ -58,54 +53,110 @@ export function DesignerMarquee() {
   );
 }
 
-/* ───────── New arrivals rail ───────── */
+/* ───────── Quiet studio intro ───────── */
+export function Intro() {
+  return (
+    <section id="story" className="mx-auto max-w-[760px] scroll-mt-24 px-6 py-20 text-center md:py-28" aria-label="הסטודיו">
+      <Reveal>
+        <p lang="en" dir="ltr" className="label text-taupe">The Studio</p>
+        <p className="display mt-6 text-[1.45rem] leading-[1.6] md:text-[1.9rem]">
+          ארון מעצבים שנבחר ביד. מודדות אצלנו בסטודיו, לוקחות לאירוע ומחזירות למחרת. הניקוי והגיהוץ עלינו.
+        </p>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ───────── New arrivals: a calm four-column grid ───────── */
 export function NewArrivals() {
   const products = useCatalog();
-  const rail = useRef<HTMLDivElement>(null);
   const items = [...products].sort((a, b) => a.addedDaysAgo - b.addedDaysAgo).slice(0, 8);
-  const scroll = (dir: 1 | -1) => {
-    const el = rail.current;
-    if (!el) return;
-    // RTL: "next" moves toward the left
-    el.scrollBy({ left: -dir * el.clientWidth * 0.8, behavior: "smooth" });
-  };
+  const filters = [
+    { href: "/collection?sort=new", he: "הכל" },
+    { href: "/collection?category=ready-to-wear", he: "שמלות וביגוד" },
+    { href: "/collection?category=bags", he: "תיקים" },
+    { href: "/collection?category=jewelry", he: "תכשיטים" },
+  ];
   return (
-    <section className="py-20 md:py-32" aria-labelledby="new-title">
-      <div className="mx-auto max-w-[1600px] px-6 md:px-12">
-        <Chapter n="01" en="New Arrivals" title={<span id="new-title">חדש להשכרה</span>}>
-          <div className="flex items-center gap-6">
-            <Link href="/collection?sort=new" className="link-arrow self-start md:self-auto">
-              לכל החידושים <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
-            </Link>
-            <div className="hidden gap-2 md:flex">
-              <button type="button" onClick={() => scroll(-1)} aria-label="הקודם" className="grid h-12 w-12 place-items-center rounded-full border border-espresso/20 transition-colors duration-500 hover:border-espresso hover:bg-espresso hover:text-ivory">
-                <ArrowRight strokeWidth={1.25} className="h-4 w-4" />
-              </button>
-              <button type="button" onClick={() => scroll(1)} aria-label="הבא" className="grid h-12 w-12 place-items-center rounded-full border border-espresso/20 transition-colors duration-500 hover:border-espresso hover:bg-espresso hover:text-ivory">
-                <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </Chapter>
-      </div>
-      <div
-        ref={rail}
-        className="no-scrollbar mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-6 px-6 md:mt-16 md:gap-6 md:scroll-px-12 md:px-12"
-      >
+    <section className="mx-auto max-w-[1600px] px-4 pb-24 md:px-12 md:pb-32" aria-labelledby="new-title">
+      <Chapter en="New Arrivals" title={<span id="new-title">חדש בסטודיו</span>}>
+        <nav aria-label="סינון מהיר" className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[0.82rem] tracking-[0.1em]">
+          {filters.map((f) => (
+            <Link key={f.href} href={f.href} className="link-luxe py-2 text-mocha hover:text-espresso">{f.he}</Link>
+          ))}
+          <Link href="/collection" className="link-arrow py-1">
+            לכל הפריטים <ArrowLeft strokeWidth={1.25} className="h-4 w-4" />
+          </Link>
+        </nav>
+      </Chapter>
+      <div className="mt-10 grid grid-cols-2 gap-x-3 gap-y-12 md:mt-12 md:grid-cols-4 md:gap-x-6 md:gap-y-16">
         {items.map((p, i) => (
-          <Reveal key={p.id} delay={Math.min(i, 4) * 0.08} className="w-[68vw] shrink-0 snap-start sm:w-[44vw] md:w-[30vw] lg:w-[23vw] 2xl:w-[340px]">
-            <ProductCard p={p} swipe={false} sizes="(min-width: 1024px) 23vw, (min-width: 768px) 30vw, 68vw" />
+          <Reveal key={p.id} delay={(i % 4) * 0.06}>
+            <ProductCard p={p} priority={i < 4} sizes="(min-width: 768px) 25vw, 50vw" />
           </Reveal>
         ))}
-        <Link
-          href="/collection?sort=new"
-          className="group flex w-[68vw] shrink-0 snap-start flex-col items-center justify-center border border-espresso/10 bg-linen text-center sm:w-[44vw] md:w-[30vw] lg:w-[23vw] 2xl:w-[340px]"
-          style={{ aspectRatio: "4/5" }}
-        >
-          <span className="eyebrow text-taupe">Voir tout</span>
-          <span className="display mt-3 text-3xl">לכל החידושים</span>
-          <ArrowLeft strokeWidth={1} className="mt-6 h-6 w-6 transition-transform duration-500 group-hover:-translate-x-2" />
-        </Link>
+      </div>
+    </section>
+  );
+}
+
+/* A hand-picked photo of a live item (brand.homeEditorial / homeFitting); null if the item is gone. */
+function picked(products: ReturnType<typeof useCatalog>, ref: { id: string; photo: number }) {
+  const p = products.find((x) => x.id === ref.id);
+  const src = p?.images.filter(Boolean)[ref.photo];
+  return p && src ? { p, src } : null;
+}
+
+/* ───────── Editorial pair (Loulou de Saison) ───────── */
+export function Editorial() {
+  const products = useCatalog();
+  const pair = brand.homeEditorial.map((r) => picked(products, r)).filter((x) => x !== null);
+  if (pair.length < 2) return null;
+  return (
+    <section className="mx-auto max-w-[1600px] px-4 pb-24 md:px-12 md:pb-36" aria-label="מהקולקציה">
+      <div className="grid gap-12 md:grid-cols-2 md:gap-6">
+        {pair.map(({ p, src }, i) => (
+          <Reveal key={p.id} delay={i * 0.1} className={i === 1 ? "md:pt-40" : ""}>
+            <Link href={`/product/${p.slug}`} className="group block">
+              <div className="frame relative aspect-[4/5] overflow-hidden">
+                <Image src={src} alt={p.nameHe} fill sizes="(min-width: 768px) 50vw, 100vw" className="grade object-cover transition-transform duration-[1.8s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]" />
+              </div>
+              <div className="mt-4 flex items-baseline justify-between gap-4">
+                <p className="text-[1.5rem] leading-tight md:text-[1.8rem]">
+                  <DesignerName slug={p.designer} className="italic" />
+                </p>
+                <span className="link-under shrink-0">לצפייה בפריט</span>
+              </div>
+              <p className="mt-1 text-[0.92rem] text-mocha">{p.nameHe}</p>
+            </Link>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ───────── Private fitting band ───────── */
+export function FittingBand() {
+  const products = useCatalog();
+  const img = picked(products, brand.homeFitting)?.src ?? "/images/story-rack.jpg";
+  return (
+    <section className="bg-linen" aria-labelledby="fit-title">
+      <div className="mx-auto grid max-w-[1600px] md:grid-cols-2">
+        <div className="relative aspect-[4/5] md:aspect-auto md:min-h-[640px]">
+          <Image src={img} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="grade object-cover" />
+        </div>
+        <Reveal className="flex flex-col justify-center px-6 py-16 md:px-16 md:py-24 lg:px-24">
+          <p lang="en" dir="ltr" className="label text-right text-taupe">By appointment</p>
+          <h2 id="fit-title" className="display mt-4 text-[2.3rem] md:text-[3rem]">מדידה אישית אצל קרן</h2>
+          <p className="mt-5 max-w-md leading-[1.85] text-mocha">
+            בוחרות מועד, מגיעות לסטודיו ביד בנימין ומודדות בשקט. אפשר לסגור את ההשכרה כבר במדידה, עם כל הפרטים מוכנים.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-6">
+            <Link href="/fitting" className="btn-primary">קביעת מדידה</Link>
+            <Link href="/#how" className="link-under">איך זה עובד</Link>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -120,7 +171,7 @@ export function HowItWorks() {
     { n: "04", he: "אוספות, לובשות, מחזירות", text: `איסוף ערב לפני האירוע והחזרה למחרת בין ${rental.returnWindowHe}. בלי לכבס — הניקוי עלינו.` },
   ];
   return (
-    <section id="how" className="scroll-mt-24 border-y border-espresso/10 bg-linen py-20 md:py-28" aria-labelledby="how-title">
+    <section id="how" className="scroll-mt-24 bg-ivory py-20 md:py-28" aria-labelledby="how-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
         <Chapter n="02" en="How it works" title={<span id="how-title">איך משכירים</span>}>
           <Link href="/terms" className="link-arrow self-start md:self-auto">
@@ -129,9 +180,9 @@ export function HowItWorks() {
         </Chapter>
         <div role="list" className="mt-12 grid gap-px bg-espresso/10 sm:grid-cols-2 lg:grid-cols-4 md:mt-16">
           {steps.map((s, i) => (
-            <Reveal key={s.n} delay={i * 0.08} className="bg-linen p-7 md:p-9">
+            <Reveal key={s.n} delay={i * 0.08} className="bg-ivory p-7 md:p-9">
               <div role="listitem">
-                <span className="latin text-[2.4rem] leading-none text-champagne">{s.n}</span>
+                <span className="latin text-[2.2rem] leading-none italic text-taupe">{s.n}</span>
                 <h3 className="display mt-5 text-[1.55rem]">{s.he}</h3>
                 <p className="mt-2 leading-[1.85] text-mocha">{s.text}</p>
               </div>
@@ -430,14 +481,14 @@ export function Trust() {
     { icon: Sparkles, he: "צנוע ומהודר", en: "Modest by design", text: "כתפיים מכוסות, מחשוף עדין, אורך עד הברך ומטה, בלי בדים שקופים ובלי צמוד מדי. אלגנטי, לא מחמיר." },
   ];
   return (
-    <section id="authenticity" className="bg-cream py-20 md:py-32" aria-labelledby="trust-title">
+    <section id="authenticity" className="bg-ivory pb-24 pt-4 md:pb-32" aria-labelledby="trust-title">
       <div className="mx-auto max-w-[1600px] px-6 md:px-12">
         <Chapter n="06" en="Our Promise" title={<span id="trust-title">ההבטחה שלנו</span>} />
         <div className="mt-14 grid gap-px bg-espresso/10 sm:grid-cols-2 lg:grid-cols-4 md:mt-20">
           {pillars.map((p, i) => (
-            <Reveal key={p.he} delay={i * 0.08} className="bg-cream p-8 md:p-10">
+            <Reveal key={p.he} delay={i * 0.08} className="bg-ivory p-8 md:p-10">
               <p.icon strokeWidth={0.9} className="h-9 w-9 text-mocha" />
-              <p className="eyebrow mt-8 text-taupe" dir="ltr" style={{ textAlign: "right" }}>{p.en}</p>
+              <p className="label mt-8 text-right text-taupe" lang="en" dir="ltr">{p.en}</p>
               <h3 className="display mt-2 text-[1.7rem]">{p.he}</h3>
               <p className="mt-3 leading-[1.85] text-mocha">{p.text}</p>
             </Reveal>

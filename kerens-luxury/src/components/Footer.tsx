@@ -110,41 +110,41 @@ const cols = [
 export function Footer() {
   const { notify } = useStore();
   return (
-    <footer id="contact" className="relative overflow-hidden bg-espresso text-ivory">
+    <footer id="contact" className="relative overflow-hidden border-t hairline bg-ivory text-espresso">
       <div className="mx-auto max-w-[1600px] px-6 pt-20 md:px-12 md:pt-28">
         <div className="grid gap-14 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <p className="eyebrow text-champagne">The Letter</p>
-            <h2 className="display mt-4 text-[2.2rem] md:text-[2.8rem]">מכתב חודשי מקרן</h2>
-            <p className="mt-3 max-w-md text-ivory/65">הצצה ראשונה לשמלות חדשות לפני שהן עולות לאתר, רעיונות ללוקים לאירועים, והזמנות לערבי מדידה בשואורום.</p>
-            <div id="letter" className="mt-8 max-w-md scroll-mt-32"><Newsletter /></div>
+            <p lang="en" dir="ltr" className="label text-right text-taupe">The Letter</p>
+            <h2 className="display mt-3 text-[1.9rem] md:text-[2.3rem]">להיות הראשונות לדעת</h2>
+            <p className="mt-3 max-w-md text-mocha">הצצה ראשונה לשמלות חדשות לפני שהן עולות לאתר, רעיונות ללוקים לאירועים, והזמנות לערבי מדידה בשואורום.</p>
+            <div id="letter" className="mt-8 max-w-md scroll-mt-32"><Newsletter tone="light" /></div>
           </div>
           <nav aria-label="קישורי תחתית" className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-6 lg:col-start-7">
             {cols.map((c) => (
               <div key={c.title}>
-                <h3 className="eyebrow-he text-ivory/50"><bdi>{c.title}</bdi></h3>
+                <h3 className="eyebrow-he text-taupe"><bdi>{c.title}</bdi></h3>
                 <ul className="mt-5 space-y-3 text-[0.95rem]">
                   {c.links.map((l) => (
                     <li key={l.he}>
                       {l.href.startsWith("https://") ? (
-                        <a href={l.href} target="_blank" rel="noopener noreferrer" className="link-luxe text-ivory/85 hover:text-ivory">{l.he}</a>
+                        <a href={l.href} target="_blank" rel="noopener noreferrer" className="link-luxe text-espresso hover:text-mocha">{l.he}</a>
                       ) : l.href === "#demo" ? (
-                        <button type="button" className="link-luxe text-ivory/85 hover:text-ivory" onClick={() => notify(`${l.he} — בקרוב`, "העמוד הזה ייכתב בשלב הבא של הפרויקט.")}>
+                        <button type="button" className="link-luxe text-espresso hover:text-mocha" onClick={() => notify(`${l.he} — בקרוב`, "העמוד הזה ייכתב בשלב הבא של הפרויקט.")}>
                           {l.he}
                         </button>
                       ) : (
-                        <Link href={l.href} className="link-luxe text-ivory/85 hover:text-ivory">{l.he}</Link>
+                        <Link href={l.href} className="link-luxe text-espresso hover:text-mocha">{l.he}</Link>
                       )}
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
-            <div className="col-span-2 sm:col-span-3 grid gap-2 text-[0.9rem] text-ivory/70 sm:grid-cols-3">
+            <div className="col-span-2 sm:col-span-3 grid gap-2 text-[0.9rem] text-mocha sm:grid-cols-3">
               <p>{brand.showroomHe}</p>
-              <p>וואטסאפ: <a href={`https://wa.me/${brand.whatsappIntl}`} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-ivory"><bdi dir="ltr">{brand.whatsapp}</bdi></a></p>
-              <p>אימייל: <a href={`mailto:${brand.email}`} className="link-luxe hover:text-ivory"><bdi dir="ltr">{brand.email}</bdi></a></p>
-              <p><a href={brand.googleMaps} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-ivory">KEREN'S בגוגל</a></p>
+              <p>וואטסאפ: <a href={`https://wa.me/${brand.whatsappIntl}`} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.whatsapp}</bdi></a></p>
+              <p>אימייל: <a href={`mailto:${brand.email}`} className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.email}</bdi></a></p>
+              <p><a href={brand.googleMaps} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso">KEREN'S בגוגל</a></p>
               <p dir="ltr" className="latin text-right">{brand.instagramHandle}</p>
             </div>
           </nav>
@@ -152,11 +152,11 @@ export function Footer() {
       </div>
 
       <div className="mt-20 select-none overflow-hidden text-center md:mt-28" aria-hidden>
-        <Wordmark size="xl" className="translate-y-[12%] text-ivory/[0.07]" />
+        <Wordmark size="xl" className="translate-y-[10%] font-light text-espresso" />
       </div>
 
-      <div className="border-t border-ivory/10">
-        <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-6 py-6 text-[0.75rem] text-ivory/45 md:flex-row md:items-center md:justify-between md:px-12">
+      <div className="border-t hairline">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-6 py-6 text-[0.75rem] text-taupe md:flex-row md:items-center md:justify-between md:px-12">
           <p>© 2026 <bdi>{brand.name}</bdi> · {brand.descriptorHe}</p>
           <p>
             צילום: <bdi dir="ltr">Unsplash</bdi> (רישיון <bdi dir="ltr">Unsplash</bdi>) · שמות בתי האופנה מוזכרים לצורכי המחשה בלבד ואינם מעידים על שיתוף פעולה.

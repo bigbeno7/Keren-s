@@ -4,6 +4,7 @@ import { MetaForm } from "@/components/admin/MetaForm";
 import { OpenAIKeyForm } from "@/components/admin/OpenAIKeyForm";
 import { PageTitle } from "@/components/admin/ui";
 import { SettingsForm } from "@/components/admin/SettingsForm";
+import { HeroImageForm } from "@/components/admin/HeroImageForm";
 import { PasswordForm } from "@/components/admin/PasswordForm";
 import { logoutAction } from "../../actions";
 
@@ -15,6 +16,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageTitle title="הגדרות" />
+      <HeroImageForm image={s.hero_image} mobile={s.hero_image_mobile} />
       <SettingsForm settings={s} />
       <OpenAIKeyForm hint={keyHint} />
       <MetaForm pageId={pageId} hasToken={!!metaToken} igLinked={!!igId} />

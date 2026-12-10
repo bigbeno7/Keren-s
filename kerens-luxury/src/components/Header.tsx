@@ -12,12 +12,11 @@ import { cn } from "@/lib/format";
 import { prototypeNotice, prototypeNoticeShort } from "@/config/brand";
 
 export const navLinks = [
-  { href: "/collection?category=ready-to-wear", he: "שמלות וביגוד", en: "Dresses" },
+  { href: "/collection", he: "הקולקציה", en: "Collection" },
   { href: "/collection?sort=new", he: "חדש להשכרה", en: "New In" },
-  { href: "/collection?category=bags", he: "תיקים", en: "Handbags" },
-  { href: "/#how", he: "איך זה עובד", en: "How it works" },
-  { href: "/collection?category=jewelry", he: "תכשיטים", en: "Jewellery" },
+  { href: "/collection?category=ready-to-wear", he: "שמלות וביגוד", en: "Dresses" },
   { href: "/designers", he: "בתי אופנה", en: "Maisons" },
+  { href: "/#how", he: "איך זה עובד", en: "How it works" },
 ];
 
 function Burger({ open }: { open: boolean }) {
@@ -65,20 +64,28 @@ export function Header() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50">
-      {/* Prototype notice — collapses once the visitor starts scrolling */}
+      {/* Announcement bar (collapses once the visitor scrolls). With sample items on, it carries the prototype notice. */}
       <AnimatePresence initial={false}>
-        {!scrolled && hasSamples && (
+        {!scrolled && (
           <motion.div
             initial={{ height: 0 }}
             animate={{ height: "auto" }}
             exit={{ height: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden bg-espresso text-ivory/85"
+            className="overflow-hidden bg-linen text-mocha"
           >
-            <p className="px-4 py-2 text-center text-[0.7rem] leading-snug tracking-[0.04em] md:text-[0.74rem]">
-              <span className="md:hidden">{prototypeNoticeShort}</span>
-              <span className="hidden md:inline">{prototypeNotice}</span>
-            </p>
+            {hasSamples ? (
+              <p className="px-4 py-2 text-center text-[0.72rem] leading-snug tracking-[0.04em] md:text-[0.76rem]">
+                <span className="md:hidden">{prototypeNoticeShort}</span>
+                <span className="hidden md:inline">{prototypeNotice}</span>
+              </p>
+            ) : (
+              <Link href="/fitting" className="block px-4 py-2 text-center text-[0.8rem] leading-snug md:text-[0.84rem]">
+                <span lang="en" dir="ltr" className="latin text-[1.02em] italic">Private fittings</span>
+                <span className="mx-2" aria-hidden>·</span>
+                <span className="display font-normal">מדידה אישית בסטודיו, בתיאום מראש</span>
+              </Link>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -106,10 +113,10 @@ export function Header() {
               <Search strokeWidth={1.25} className="h-[19px] w-[19px]" />
             </button>
             <nav aria-label="ניווט ראשי" className="hidden lg:block">
-              <ul className="flex items-center gap-7 xl:gap-9">
+              <ul className="flex items-center gap-6 xl:gap-8">
                 {navLinks.map((l) => (
                   <li key={l.href}>
-                    <Link href={l.href} className="link-luxe text-[0.88rem] tracking-[0.04em]">
+                    <Link href={l.href} className="link-luxe text-[0.82rem] tracking-[0.12em]">
                       {l.he}
                     </Link>
                   </li>
@@ -124,6 +131,7 @@ export function Header() {
 
           {/* End (left): utilities */}
           <div className="flex items-center justify-end gap-0.5 md:gap-1.5">
+            <Link href="/fitting" className="link-luxe ml-3 hidden text-[0.82rem] tracking-[0.12em] lg:inline">קביעת מדידה</Link>
             <button type="button" className={cn(iconBtn, "hidden lg:grid")} aria-label="חיפוש" onClick={() => setSearchOpen(true)}>
               <Search strokeWidth={1.25} className="h-[19px] w-[19px]" />
             </button>

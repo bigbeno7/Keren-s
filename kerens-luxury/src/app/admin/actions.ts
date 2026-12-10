@@ -277,6 +277,7 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
     if (k === "fitting_days") s = s.split(",").filter((d) => /^[0-6]$/.test(d)).join(",");
     if (k === "fitting_hours" && s && !validHours(s)) return { ok: false, error: "שעות המדידה צריכות להיות בצורה 10:00-14:00, 17:00-20:00" };
     if (k === "fitting_slot") s = String(Math.min(180, Math.max(15, Math.round(Number(s) || 60))));
+    if ((k === "hero_image" || k === "hero_image_mobile") && s && !/^\/media\/p\/[a-z0-9]+$/.test(s)) return { ok: false, error: "תמונת השער לא נשמרה כמו שצריך. נסי להעלות שוב." };
     await setSetting(k as SettingKey, s);
   }
   revalidatePath("/", "layout");

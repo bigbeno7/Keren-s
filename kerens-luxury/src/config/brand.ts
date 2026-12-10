@@ -12,6 +12,11 @@ export const brand = {
   siteUrl: "https://kerensluxury.com",
   cityEn: "Yad Binyamin",
   established: "MMXXVI",
+  /** Season line on the home cover (change each season). */
+  seasonEn: "Winter Edit 26",
+  /** Home page photos chosen by hand: item code + gallery position (0 = first photo). Missing items are skipped. */
+  homeEditorial: [{ id: "KR-DK5XIEXQ", photo: 1 }, { id: "KR-FMXW94NQ", photo: 1 }],
+  homeFitting: { id: "KR-KWH7TYXP", photo: 1 },
   instagramHandle: "@kerens.boutique",
   email: "hello@kerensluxury.com",
   phone: "03-000-0000",

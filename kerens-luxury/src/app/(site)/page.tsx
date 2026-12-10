@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { brand } from "@/config/brand";
 import { Hero } from "@/components/home/Hero";
-import { DesignerMarquee, NewArrivals, CategoryMosaic, HowItWorks, Story, Campaign, Spotlight, Maisons, Trust, ConsignBand } from "@/components/home/Sections";
+import { Intro, NewArrivals, Editorial, FittingBand, HowItWorks, Trust } from "@/components/home/Sections";
+import { getSettings } from "@/server/repo";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -27,21 +28,18 @@ const business = {
   contactPoint: { "@type": "ContactPoint", telephone: `+${brand.whatsappIntl}`, contactType: "customer service", availableLanguage: ["Hebrew", "English"] },
 };
 
-export default function Home() {
+export default async function Home() {
+  const s = await getSettings();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(business) }} />
-      <Hero />
-      <DesignerMarquee />
+      <Hero image={s.hero_image} imageMobile={s.hero_image_mobile} />
+      <Intro />
       <NewArrivals />
+      <Editorial />
+      <FittingBand />
       <HowItWorks />
-      <CategoryMosaic />
-      <Story />
-      <Campaign />
-      <Spotlight />
-      <Maisons />
       <Trust />
-      <ConsignBand />
     </>
   );
 }

@@ -7,106 +7,70 @@ import { motion, useScroll, useTransform } from "motion/react";
 import { brand } from "@/config/brand";
 
 const ease = [0.22, 1, 0.36, 1] as const;
+const FALLBACK = "/images/hero-atelier.jpg";
 
-function Line({ children, delay }: { children: React.ReactNode; delay: number }) {
-  return (
-    <span className="block overflow-hidden pb-[0.08em]">
-      <motion.span className="block" initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ duration: 1.4, delay, ease }}>
-        {children}
-      </motion.span>
-    </span>
-  );
-}
-
-export function Hero() {
+/**
+ * Full-bleed editorial cover (Loulou de Saison): one photograph, the wordmark in the header above it,
+ * an italic Latin season line and a quiet underlined call to action, centred at the bottom.
+ * The photo is chosen by Keren in the admin settings; a separate portrait crop can be set for phones.
+ */
+export function Hero({ image, imageMobile }: { image?: string; imageMobile?: string }) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], ["0%", "22%"]);
-  const fade = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
+  const y = useTransform(scrollYProgress, [0, 1], ["0%", "14%"]);
+  const fade = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
+  const wide = image || FALLBACK;
+  const tall = imageMobile || "";
 
   return (
-    <section ref={ref} className="relative h-[100svh] min-h-[620px] overflow-hidden bg-ink text-ivory" aria-label="קמפיין פתיחה">
-      <motion.div style={{ y }} className="absolute inset-x-0 -top-[24%] bottom-0 md:top-0">
-        <motion.div
-          className="absolute inset-0"
-          initial={{ scale: 1.14, opacity: 0.4 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 2.8, ease }}
-        >
+    <section ref={ref} className="relative h-[100svh] min-h-[600px] overflow-hidden bg-ink text-ivory" aria-label="שער">
+      <motion.div style={{ y }} className="absolute inset-0">
+        <motion.div className="absolute inset-0" initial={{ scale: 1.06, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 2.2, ease }}>
           <Image
-            src="/images/hero-atelier.jpg"
-            alt="אישה בלבוש ערב צנוע ומהודר, מול דלתות עץ עתיקות"
+            src={wide}
+            alt="KEREN'S — השכרת אופנת מעצבים לאירועים"
             fill
             priority
             sizes="100vw"
-            className="grade object-cover object-[50%_40%] md:object-[50%_56%]"
+            className={tall ? "hidden object-cover object-[50%_35%] md:block" : "object-cover object-[50%_35%]"}
           />
+          {tall && <Image src={tall} alt="" aria-hidden fill priority sizes="100vw" className="object-cover object-[50%_30%] md:hidden" />}
         </motion.div>
       </motion.div>
-      <div className="grain absolute inset-0" />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/15 to-ink/35" />
+      {/* Legibility only: a soft shade under the header and under the title, the middle stays clear */}
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(18_17_15/0.42)_0%,rgb(18_17_15/0)_24%,rgb(18_17_15/0)_55%,rgb(18_17_15/0.5)_100%)]" />
 
-      <motion.div style={{ opacity: fade }} className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col justify-end px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] md:px-12 md:pb-16">
+      <motion.div
+        style={{ opacity: fade }}
+        className="relative z-10 flex h-full flex-col items-center justify-end px-6 pb-[max(3rem,env(safe-area-inset-bottom))] text-center md:pb-20"
+      >
         <motion.p
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1.4, delay: 0.5, ease }}
+          lang="en"
+          dir="ltr"
+          className="latin text-[3.3rem] leading-none font-normal italic md:text-[5.6rem]"
+        >
+          {brand.seasonEn}
+        </motion.p>
+        <motion.h1
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1.4, delay: 0.75, ease }}
+          className="display mt-4 text-[1.15rem] font-light tracking-[0.02em] md:text-[1.35rem]"
+        >
+          שמלות ופריטי מעצבים להשכרה, לאירוע אחד מושלם
+        </motion.h1>
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 1.2, delay: 0.6 }}
-          className="eyebrow mb-6 flex items-center gap-4 text-ivory/90"
-          dir="ltr"
-          style={{ justifyContent: "flex-end" }}
+          transition={{ duration: 1.2, delay: 1.1 }}
+          className="mt-6 flex items-center gap-8 md:mt-8"
         >
-          <span className="hidden md:inline">Saison I — {brand.established}</span>
-          <span className="hidden h-px w-10 bg-ivory/50 md:inline-block" />
-          <span>{brand.descriptorEn} · {brand.cityEn}</span>
-        </motion.p>
-
-        <h1 className="display text-[3.35rem] leading-[1.02] sm:text-[4.5rem] md:text-[6.2rem] lg:text-[7.6rem]">
-          <Line delay={0.35}>הלוק של האירוע.</Line>
-          <Line delay={0.55}>
-            <span className="italic text-champagne-soft">בהשכרה.</span>
-          </Line>
-        </h1>
-
-        <div className="mt-8 flex flex-col gap-8 md:mt-10 md:flex-row md:items-end md:justify-between">
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, delay: 1.1, ease }}
-            className="max-w-[26rem] text-[1.02rem] leading-relaxed text-ivory/85 md:text-[1.08rem]"
-          >
-            שמלות ערב ופריטי יוקרה מבתי האופנה הגדולים — בהשכרה לערב אחד. צנוע ומהודר, נקי ומגוהץ: אוספים ערב לפני, מחזירים למחרת.
-          </motion.p>
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, delay: 1.3, ease }}
-            className="flex gap-3"
-          >
-            <Link href="/collection" className="btn-primary flex-[1.4] bg-ivory px-4 text-espresso hover:bg-champagne-soft md:flex-none md:px-8">
-              לבחור לוק לאירוע
-            </Link>
-            <Link href="/#how" className="btn-outline btn-outline-light flex-1 border-ivory/60 px-4 md:flex-none md:px-8">
-              איך זה עובד
-            </Link>
-          </motion.div>
-        </div>
-      </motion.div>
-
-      {/* Scroll cue */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2 }}
-        className="absolute bottom-8 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-3 md:flex"
-        aria-hidden
-      >
-        <span className="relative h-14 w-px overflow-hidden bg-ivory/25">
-          <motion.span
-            className="absolute inset-x-0 top-0 h-1/2 bg-ivory"
-            animate={{ y: ["-100%", "200%"] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-        </span>
+          <Link href="/collection" className="link-under">לגלות את הקולקציה</Link>
+          <Link href="/fitting" className="link-under opacity-90">קביעת מדידה</Link>
+        </motion.div>
       </motion.div>
     </section>
   );

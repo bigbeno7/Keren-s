@@ -6,14 +6,7 @@ import { useState } from "react";
 import type { Product } from "@/data/types";
 import { formatPrice, cn } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
-import { getDesigner } from "@/data/catalog";
 import { WishButton } from "./WishButton";
-
-/** Font size that fits the name on one line: capitals are wider than lower case. */
-function nameSize(name: string) {
-  const em = [...name].reduce((w, ch) => w + (ch === " " ? 0.26 : ch >= "A" && ch <= "Z" ? 0.64 : 0.46), 0) || 1;
-  return `min(1.2rem, ${(94 / em).toFixed(2)}cqw)`;
-}
 
 export function ProductCard({ p, priority = false, sizes, className, swipe = true }: { p: Product; priority?: boolean; sizes?: string; className?: string; swipe?: boolean }) {
   const isNew = p.addedDaysAgo <= 5;
@@ -69,23 +62,18 @@ export function ProductCard({ p, priority = false, sizes, className, swipe = tru
           )}
           {isNew && <span className="tag absolute top-3 right-3">חדש</span>}
           {/* Desktop hover cue */}
-          <span className="absolute inset-x-3 bottom-3 hidden translate-y-2 items-center justify-center bg-ivory/92 py-3 text-[0.8rem] tracking-[0.14em] opacity-0 backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 md:flex">
+          <span className="absolute inset-x-3 bottom-3 hidden translate-y-2 items-center justify-center bg-ivory/92 py-3 text-[0.76rem] tracking-[0.2em] opacity-0 backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 md:flex">
             לבחירת תאריך
           </span>
         </div>
+        {/* Nili Lotan-style caption: tracked maison label, the piece in serif, the price quietly under it */}
         <div className="mt-4 text-center">
-          {/* Maison name always on one line so every card in a row lines up:
-              long names (VVB Victoria Beckham) shrink to fit the card width. */}
-          <p className="@container overflow-hidden px-1 whitespace-nowrap">
-            <span className="block leading-[1.25] font-medium tracking-[0.03em] md:tracking-[0.05em]" style={{ fontSize: nameSize(getDesigner(p.designer).name) }}>
-              <DesignerName slug={p.designer} />
-            </span>
+          <p className="label truncate px-1 text-taupe">
+            <DesignerName slug={p.designer} className="font-sans tracking-[0.22em]" />
           </p>
-          <h3 className="mt-1 line-clamp-1 px-1 text-[0.88rem] text-mocha">{p.nameHe}</h3>
-          <p className="mt-2 flex items-center justify-center gap-2 text-[0.92rem] tabular-nums">
-            <span className="font-medium">{formatPrice(p.rentalPrice)}</span>
-            <span className="h-[3px] w-[3px] rotate-45 bg-champagne" aria-hidden />
-            <span className="text-[0.78rem] tracking-[0.04em] text-taupe">להשכרה</span>
+          <h3 className="display mt-1.5 line-clamp-1 px-1 text-[0.98rem] font-normal md:text-[1.02rem]">{p.nameHe}</h3>
+          <p className="mt-1 text-[0.84rem] text-mocha tabular-nums">
+            {formatPrice(p.rentalPrice)} <span className="text-taupe">להשכרה</span>
           </p>
         </div>
       </Link>
