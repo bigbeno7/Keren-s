@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getLeadByToken } from "@/server/repo";
-import { fittingSlots } from "@/app/(site)/actions";
+import { getLeadByToken, getRental } from "@/server/repo";
+import { fittingSlots, selfChangeState } from "@/app/(site)/actions";
+import { formatDate } from "@/lib/rental";
 import { PersonalView } from "@/components/PersonalView";
 import { brand } from "@/config/brand";
 
@@ -21,15 +22,35 @@ export default async function PersonalPage({ params }: { params: Promise<{ token
       </div>
     );
   }
-  const slots = l.status === "new" || l.status === "fitting" ? await fittingSlots(token) : [];
+  const open = l.status === "new" || l.status === "fitting";
+  const fittingAt = l.status === "fitting" ? l.fitting_at : "";
+  const [slots, change, r] = await Promise.all([
+    open ? fittingSlots(token) : Promise.resolve([]),
+    selfChangeState(fittingAt),
+    l.rental_id ? getRental(l.rental_id) : Promise.resolve(null),
+  ]);
+  // What happened to the request she sent (instead of a fixed sentence).
+  const request = r && r.customer_id === l.customer_id ? {
+    request: "הבקשה שלך אצל קרן ומחכה לאישור. היא תחזור אלייך בוואטסאפ.",
+    confirmed: `ההשכרה שלך מאושרת 🤍 איסוף ב${formatDate(r.pickup_date)}, החזרה ב${formatDate(r.return_date)}.`,
+    picked_up: `הפריטים אצלך. החזרה ב${formatDate(r.return_date)}.`,
+    returned: "הפריטים הוחזרו. תודה שבחרת בנו 🤍",
+    cancelled: "הבקשה בוטלה. אפשר לבחור פריט אחר או לקבוע מדידה, או לכתוב לקרן.",
+  }[r.status] : "";
+  // Her name as she typed it on the site — never the name saved on file for that phone.
+  const name = l.contact_name || l.customer.name;
   return (
     <PersonalView
       token={token}
-      firstName={l.customer.name.split(" ")[0]}
-      name={l.customer.name}
-      phone={l.customer.phone}
+      firstName={name.split(" ")[0]}
+      name={name}
+      phone={l.contact_name ? "" : l.customer.phone}
       status={l.status}
-      fittingAt={l.status === "fitting" ? l.fitting_at : ""}
+      fittingAt={fittingAt}
+      past={change.past}
+      locked={change.locked}
+      cutoffHours={change.hours}
+      request={request}
       eventDate={l.event_date}
       wanted={l.wanted}
       slots={slots}

@@ -17,6 +17,7 @@ import { RentalPicker } from "./RentalPicker";
 import { submitSiteRequest } from "@/app/(site)/actions";
 import { LEAD_KEY } from "./PersonalView";
 import { isBooked, requestTotals, whatsappLink, whatsappMessage } from "@/lib/rental";
+import { makeRef } from "@/lib/inquiry";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -264,6 +265,10 @@ export function BagDrawer() {
   }, [bagOpen]);
   const items = bag.map((id) => products.find((p) => p.id === id)).filter(Boolean) as typeof products;
   const t = requestTotals(items, extraDays);
+  // One request id per request content (made here, so WhatsApp opens on the tap itself): a second
+  // tap finds the request already saved; a changed bag / date is a new request.
+  const refs = useRef(new Map<string, string>());
+  const honeypot = useRef<HTMLInputElement>(null);
   const conflicts = eventDate ? items.filter((p) => isBooked(p, eventDate, extraDays)) : [];
   const hasLive = items.some((p) => p.live);
   const phoneOk = /^0\d{8,9}$/.test(phone.replace(/\D/g, ""));
@@ -274,16 +279,19 @@ export function BagDrawer() {
     if (conflicts.length) return notify("יש פריט שמשוריין בתאריך הזה", "הסירי אותו או בחרי תאריך אחר.");
     if (hasLive && (!name.trim() || !phoneOk)) return notify("נא למלא שם וטלפון", "כדי שקרן תוכל לחזור אלייך.");
     if (!agree) return notify("נא לאשר את תקנון ההשכרה");
+    const sig = [items.map((p) => p.id).sort().join(","), eventDate, extraDays, phone.replace(/\D/g, "")].join("|");
+    const ref = refs.current.get(sig) ?? makeRef();
+    refs.current.set(sig, ref);
     if (hasLive) {
       // Save the request in Keren's app (fire-and-forget, so WhatsApp still opens on iOS).
-      submitSiteRequest({ productIds: items.map((p) => p.id), eventDate, extraDays, name: name.trim(), phone, leadToken })
+      submitSiteRequest({ productIds: items.map((p) => p.id), eventDate, extraDays, name: name.trim(), phone, leadToken, ref, website: honeypot.current?.value })
         .then((r) => {
-          if (!r.ok) notify("לא הצלחנו לשמור את הבקשה", r.error);
+          if (!r.ok) notify("הבקשה לא נשמרה באתר", `${r.error} ההודעה בוואטסאפ עדיין תגיע לקרן.`);
           else if (leadToken) { try { localStorage.removeItem(LEAD_KEY); } catch { /* ignore */ } }
         })
-        .catch(() => notify("לא הצלחנו לשמור את הבקשה", "ההודעה בוואטסאפ עדיין תגיע לקרן."));
+        .catch(() => notify("הבקשה לא נשמרה באתר", "ההודעה בוואטסאפ עדיין תגיע לקרן."));
     }
-    const text = whatsappMessage(items, eventDate, extraDays, name.trim());
+    const text = whatsappMessage(items, eventDate, extraDays, name.trim(), hasLive ? ref : "");
     const link = whatsappLink(text);
     if (link) window.open(link, "_blank", "noopener");
     else setPreview(text);
@@ -354,6 +362,8 @@ export function BagDrawer() {
                   </ul>
                   <div className="border-t border-espresso/10 py-6">
                     <RentalPicker />
+                {/* Bots fill every field; people never see this one. */}
+                <input ref={honeypot} name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
                 <label className="mt-6 block">
                   <span className="sr-only">שם מלא</span>
                   <input value={name} onChange={(e) => setName(e.target.value)} placeholder={hasLive ? "שם מלא *" : "שם מלא (לא חובה)"} autoComplete="name" className="h-11 w-full border-b border-espresso/25 bg-transparent text-[0.92rem] focus:border-espresso focus:outline-none" />

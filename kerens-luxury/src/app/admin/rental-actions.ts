@@ -5,6 +5,7 @@ import { requireAdmin } from "@/server/auth";
 import { db, now, newId, all, first } from "@/server/db";
 import {
   getRental, getItem, listItems, setPrices, conflicts, createRental, updateRental, getLead, setLeadStatus, openLeadForCustomer, getCustomer,
+  leadForRental, patchLead, appendLeadNote,
   depositOf, rentalFingerprint, type RentalFull, type Item, type Clash,
 } from "@/server/repo";
 import {
@@ -19,6 +20,7 @@ import { conditionOutHe, conditionInHe } from "@/lib/contract";
 import { contractSnapshotFor } from "@/server/contract";
 import { TERMS_VERSION } from "@/lib/terms";
 import { formatPrice } from "@/lib/format";
+import { nowIL } from "@/lib/fitting";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -485,8 +487,22 @@ export async function cancelRentalAction(id: string, input: {
   stmts.push(await eventStmt(id, "cancel", `${r.status === "request" ? "הבקשה נדחתה" : "בוטל"} ע״י ${by === "keren" ? "קרן" : "הלקוחה"}${reason ? ` (${reason})` : ""} · ${outHe}`, t));
   stmts.push(await syncPaidStmt(id));
   await d.batch(stmts);
+  await reopenLeadOf(r.id, r.number);
   done();
   return { ok: true };
+}
+
+/**
+ * The rental an inquiry turned into was cancelled / declined: the inquiry opens again (she may
+ * still want another piece or a fitting) instead of staying closed as "won". rental_id is kept,
+ * so restoring the rental can close it again.
+ */
+async function reopenLeadOf(rentalId: string, number: number) {
+  const l = await leadForRental(rentalId);
+  if (!l || l.status === "lost") return;
+  const fitting = !!l.fitting_at && l.fitting_at > nowIL();
+  await patchLead(l.id, { status: fitting ? "fitting" : "new", fitting_at: fitting ? l.fitting_at : "", follow_up_at: todayIL() });
+  await appendLeadNote(l.id, `ההשכרה #${number} בוטלה — הפנייה נפתחה מחדש`);
 }
 
 export async function restoreRentalAction(id: string): Promise<Result> {
@@ -522,6 +538,12 @@ export async function restoreRentalAction(id: string): Promise<Result> {
     await eventStmt(id, "restore", "ההשכרה שוחזרה (ההחזר/הזיכוי מהביטול בוטלו)", t),
     await syncPaidStmt(id),
   ]);
+  // Its inquiry (reopened by the cancellation) is closed again as won.
+  const l = await leadForRental(id);
+  if (l && (l.status === "new" || l.status === "fitting")) {
+    await patchLead(l.id, { status: "won", follow_up_at: "" });
+    await appendLeadNote(l.id, `ההשכרה #${r.number} שוחזרה`);
+  }
   done();
   return { ok: true };
 }

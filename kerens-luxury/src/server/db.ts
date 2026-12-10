@@ -195,6 +195,16 @@ const SCHEMA = [
     removed_at TEXT NOT NULL DEFAULT ''
   )`,
   `CREATE INDEX IF NOT EXISTS item_blocks_item ON item_blocks(item_id, from_date)`,
+  // Days / hours the showroom is closed for fittings (holiday, busy day). start = end = '' → the whole day.
+  `CREATE TABLE IF NOT EXISTS fitting_blocks (
+    id TEXT PRIMARY KEY,
+    date TEXT NOT NULL,
+    start TEXT NOT NULL DEFAULT '',
+    end TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS fitting_blocks_date ON fitting_blocks(date)`,
 ];
 
 /** Columns added after launch (ALTER fails harmlessly when the column already exists). */
@@ -239,6 +249,26 @@ const COLUMNS = [
   // Rental numbers are unique (a rare double tap retries with the next number). Fails harmlessly
   // if old data ever had a duplicate.
   `CREATE UNIQUE INDEX IF NOT EXISTS rentals_number ON rentals(number)`,
+  // Inquiries: how the fitting went, why it was lost, when to get back to her.
+  /** 'came' | 'no_show' | '' */
+  `ALTER TABLE leads ADD COLUMN outcome TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN lost_reason TEXT NOT NULL DEFAULT ''`,
+  /** "YYYY-MM-DD" or '' */
+  `ALTER TABLE leads ADD COLUMN follow_up_at TEXT NOT NULL DEFAULT ''`,
+  /** When Keren sent the fitting reminder / her personal link, and when she first opened it. */
+  `ALTER TABLE leads ADD COLUMN reminded_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN link_sent_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN opened_at TEXT NOT NULL DEFAULT ''`,
+  /** Last change Keren made that the customer should hear about ("קרן העבירה את המדידה ל…"), and when she told her. */
+  `ALTER TABLE leads ADD COLUMN keren_event TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN keren_event_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN keren_event_msg TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE leads ADD COLUMN notified_at TEXT NOT NULL DEFAULT ''`,
+  /** The name typed on the website form — shown on her personal page instead of the stored customer name. */
+  `ALTER TABLE leads ADD COLUMN contact_name TEXT NOT NULL DEFAULT ''`,
+  `CREATE INDEX IF NOT EXISTS leads_rental ON leads(rental_id)`,
+  // Site requests: id made in the browser, so a second tap / the WhatsApp message point to the same request.
+  `ALTER TABLE rentals ADD COLUMN ref TEXT NOT NULL DEFAULT ''`,
 ];
 
 /**
@@ -250,6 +280,8 @@ const MIGRATIONS = [
   `INSERT INTO rental_payments (id, rental_id, amount, kind, method, note, origin, created_at)
    SELECT 'legacy' || id, id, paid, 'payment', '', 'נרשם לפני רישום התשלומים המפורט', 'legacy', updated_at FROM rentals
    WHERE paid > 0 AND NOT EXISTS (SELECT 1 FROM rental_payments p WHERE p.rental_id = rentals.id)`,
+  // Needs rentals.ref from COLUMNS (which run in parallel), hence here.
+  `CREATE UNIQUE INDEX IF NOT EXISTS rentals_ref ON rentals(ref) WHERE ref != ''`,
 ];
 
 let ready: Promise<void> | null = null;

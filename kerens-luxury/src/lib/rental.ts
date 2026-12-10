@@ -64,7 +64,7 @@ export function requestTotals(items: Product[], extraDays: number) {
   return { full, discount, rent, extras, total, hold: total };
 }
 
-export function whatsappMessage(items: Product[], event: string, extraDays: number, name: string) {
+export function whatsappMessage(items: Product[], event: string, extraDays: number, name: string, ref = "") {
   const t = requestTotals(items, extraDays);
   const lines = [
     "היי קרן, אשמח לשריין:",
@@ -77,6 +77,7 @@ export function whatsappMessage(items: Product[], event: string, extraDays: numb
     `סה״כ להשכרה: ${formatPrice(t.total)}`,
     name ? `שם: ${name}` : "",
     "קראתי ואני מסכימה לתקנון ההשכרה.",
+    ref ? `מס׳ בקשה: ${ref}` : "",
   ];
   return lines.filter((l, i) => l !== "" || i === items.length + 1).join("\n");
 }

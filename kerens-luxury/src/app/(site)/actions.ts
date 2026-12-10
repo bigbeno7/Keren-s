@@ -2,46 +2,74 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices, getLead, insertLead, openLeadForCustomer, setCustomerEmailIfEmpty, addSubscriber, isEmail, normEmail,
-  getLeadByToken, ensureLeadToken, recordCustomerAction, bookedFittings, getSettings, getRental, rentalFingerprint } from "@/server/repo";
+import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices, insertLead, setCustomerEmailIfEmpty, addSubscriber, isEmail, normEmail,
+  getLeadByToken, ensureLeadToken, recordCustomerAction, bookedFittings, getSettings, getRental, rentalFingerprint,
+  getRentalByRef, openRequestsForPhone, leadsForCustomer, getLeadByRef, refAlias, patchLead, listFittingBlocks, bookFittingIfFree, markLeadOpened } from "@/server/repo";
 import { isRef } from "@/lib/inquiry";
-import { freeSlots, parseRules, slotRangeEnd } from "@/lib/slots";
-import { formatFitting, nowIL } from "@/lib/fitting";
-import { formatDate, addDays, priceRental } from "@/lib/rental";
+import { freeSlots, parseRules, slotRangeEnd, shiftAt } from "@/lib/slots";
+import { formatFitting, nowIL, minutesUntil, changeCutoffHours } from "@/lib/fitting";
+import { formatDate, addDays, priceRental, todayIL } from "@/lib/rental";
 import { setSizes } from "@/lib/sets";
 import { rental } from "@/config/brand";
 import { formatPrice } from "@/lib/format";
 import { logEvent, getContractByToken, signContract } from "@/server/rentals";
 import { namesMatch } from "@/lib/contract";
 
+/** Same first name (the customer may type "דנה" where Keren saved "דנה כהן"). */
+const sameFirstName = (a: string, b: string) => {
+  const f = (s: string) => s.trim().toLowerCase().split(/\s+/)[0]?.replace(/[^\p{L}]/gu, "") ?? "";
+  return !!f(a) && f(a) === f(b);
+};
+/** Her open inquiry: the newest open one of this customer under the same first name (typed on the site, or on file). */
+async function openLeadNamed(customerId: string, name: string) {
+  const open = (await leadsForCustomer(customerId)).filter((l) => l.status === "new" || l.status === "fitting");
+  return open.find((l) => sameFirstName(name, l.contact_name || l.customer?.name || "")) ?? null;
+}
+/** Site requests one phone may have waiting at once (stops a prank from holding the calendar). */
+const MAX_OPEN_REQUESTS = 2;
+
 /**
  * Public: a customer sends a rental request from the website. Live pieces are
  * saved as a "request" in Keren's admin app (sample pieces are skipped).
+ * `ref` is made in her browser: a second tap returns the same request, and the
+ * WhatsApp message carries it ("מס׳ בקשה") so Keren can open it from the paste box.
  */
-export async function submitSiteRequest(input: { productIds: string[]; eventDate: string; extraDays: number; name: string; phone: string; leadToken?: string }) {
+export async function submitSiteRequest(input: { productIds: string[]; eventDate: string; extraDays: number; name: string; phone: string; leadToken?: string; ref?: string; website?: string }) {
+  if (input.website) return { ok: true as const, saved: false }; // honeypot
+  const ref = isRef(String(input.ref ?? "")) ? String(input.ref) : "";
+  if (ref) {
+    const same = await getRentalByRef(ref);
+    if (same) return { ok: true as const, saved: true, number: same.number }; // second tap
+  }
   const phone = normPhone(String(input.phone ?? ""));
   const name = String(input.name ?? "").trim().slice(0, 120);
   const event = String(input.eventDate ?? "");
   const extra = Math.min(rental.maxExtraDays, Math.max(0, Math.round(Number(input.extraDays) || 0)));
   if (!/^0\d{8,9}$/.test(phone)) return { ok: false as const, error: "נא להזין מספר טלפון תקין" };
   if (!name) return { ok: false as const, error: "נא להזין שם" };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event) || event < todayIL()) return { ok: false as const, error: "תאריך לא תקין" };
 
   const ids = (input.productIds ?? []).slice(0, 10)
     .filter((p) => /^KR-[A-Z0-9]+$/.test(p))
     .map((p) => p.slice(3).toLowerCase());
   const items = (await Promise.all(ids.map(getItem))).filter((i) => i && i.status === "published") as NonNullable<Awaited<ReturnType<typeof getItem>>>[];
   if (!items.length) return { ok: true as const, saved: false };
+  if ((await openRequestsForPhone(phone)) >= MAX_OPEN_REQUESTS)
+    return { ok: false as const, error: "כבר יש בקשות פתוחות מהמספר הזה. קרן תחזור אלייך בוואטסאפ." };
 
   const pickup = addDays(event, -1 - extra);
   const ret = addDays(event, 1);
+  // Held — maybe by her own first tap a moment ago (two taps at once): that is not an error.
+  const heldByMe = async () => { const same = ref ? await getRentalByRef(ref) : null; return same ? { ok: true as const, saved: true, number: same.number } : null; };
   const c = await conflicts(items.map((i) => i.id), pickup, ret);
-  if (c.length) return { ok: false as const, error: "אחד הפריטים כבר משוריין בתאריכים האלה. נסי תאריך אחר." };
+  if (c.length) return (await heldByMe()) ?? { ok: false as const, error: "אחד הפריטים כבר משוריין בתאריכים האלה. נסי תאריך אחר." };
 
   // Came from her personal inquiry link → same customer, and the inquiry moves on to this request.
-  const lead = input.leadToken ? await getLeadByToken(String(input.leadToken)) : null;
-  const existing = lead?.customer ?? (await findCustomerByPhone(phone));
+  const tokenLead = input.leadToken ? await getLeadByToken(String(input.leadToken)) : null;
+  const existing = tokenLead?.customer ?? (await findCustomerByPhone(phone));
   const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email: "", notes: "נוספה מבקשה באתר" }));
+  // Browsing on her own (no link) with an inquiry open: join it — only when the name matches too.
+  const lead = tokenLead ?? (existing ? await openLeadNamed(existing.id, name) : null);
   // Same pricing rule as the admin (set price only when every piece of the outfit is there).
   const [all, prices] = await Promise.all([listItems(), setPrices()]);
   const sizes = setSizes(all);
@@ -62,21 +90,34 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
     extra_days: p.extraDays,
     extra_day_fee: p.extraDayFee,
     set_discount: p.setDiscount,
+    ref,
   });
-  if (!created) return { ok: false as const, error: "אחד הפריטים כבר משוריין בתאריכים האלה. נסי תאריך אחר." };
+  if (!created) return (await heldByMe()) ?? { ok: false as const, error: "אחד הפריטים כבר משוריין בתאריכים האלה. נסי תאריך אחר." };
+  if (created.existed) return { ok: true as const, saved: true, number: created.number }; // two taps at the same moment
   const rentalId = created.id;
-  await logEvent(rentalId, "create", `בקשה מהאתר: ${formatPrice(p.total)}`);
+  await logEvent(rentalId, "create", `בקשה מהאתר: ${formatPrice(p.total)}${ref ? ` · מס׳ בקשה ${ref}` : ""}`);
   if (lead && (lead.status === "new" || lead.status === "fitting")) {
-    await recordCustomerAction(lead.id, `שלחה בקשת השכרה לאירוע ב${formatDate(event)}`, { status: "won", rental_id: rentalId });
+    const now = nowIL();
+    // A fitting still ahead stays booked (Keren decides whether she still needs it).
+    const keepFitting = lead.status === "fitting" && lead.fitting_at > now;
+    await recordCustomerAction(
+      lead.id,
+      `שלחה בקשת השכרה #${created.number} לאירוע ב${formatDate(event)}${keepFitting ? ` · יש לה גם מדידה ב${formatFitting(lead.fitting_at)} — לבטל?` : ""}`,
+      keepFitting ? { rental_id: rentalId } : { status: "won", rental_id: rentalId },
+    );
   }
   revalidatePath("/", "layout");
-  return { ok: true as const, saved: true };
+  return { ok: true as const, saved: true, number: created.number };
 }
 
 /**
  * Public: "book a fitting" form. Saves the customer and an inquiry in Keren's
  * admin app; the browser opens WhatsApp with the same details at the same time.
  * The email joins the mailing list only when she ticked the consent box.
+ *
+ * Privacy: anyone can type any phone. Her page shows only the name typed here (contact_name),
+ * and an open inquiry of that phone is joined only when the first name matches — otherwise a
+ * separate inquiry is opened for Keren to check.
  */
 export async function submitInquiry(input: {
   ref: string; name: string; phone: string; email?: string; eventDate?: string;
@@ -92,27 +133,45 @@ export async function submitInquiry(input: {
   if (!name) return { ok: false as const, error: "נא להזין שם" };
   if (!/^0\d{8,9}$/.test(phone)) return { ok: false as const, error: "נא להזין מספר טלפון תקין" };
   if (email && !isEmail(email)) return { ok: false as const, error: "כתובת האימייל לא תקינה" };
-  if (event && !/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
-  const again = await getLead(ref);
+  if (event && (!/^\d{4}-\d{2}-\d{2}$/.test(event) || event < todayIL())) return { ok: false as const, error: "תאריך לא תקין" };
+  const again = await getLeadByRef(ref);
   if (again) return { ok: true as const, token: await ensureLeadToken(again.id) }; // double tap
 
   const existing = await findCustomerByPhone(phone);
   const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email, notes: "נוספה מטופס מדידה באתר" }));
-  if (existing && email) await setCustomerEmailIfEmpty(existing.id, email);
+  const sameName = !!existing && sameFirstName(name, existing.name);
+  if (existing && email && sameName) await setCustomerEmailIfEmpty(existing.id, email);
 
   const code = String(input.item ?? "");
   const item = /^KR-[A-Z0-9]+$/.test(code) ? await getItem(code.slice(3).toLowerCase()) : null;
+  const itemOk = item && item.status === "published" ? item : null;
   const wanted = String(input.wanted ?? "").trim().slice(0, 1000);
   const times = String(input.times ?? "").trim().slice(0, 300);
-  const notes = [
-    times && `זמנים נוחים למדידה: ${times}`,
-    existing && existing.name !== name && `שם בטופס: ${name}`,
-  ].filter(Boolean).join("\n");
 
-  // Writing again within half an hour (e.g. adding a detail)? Keep one inquiry.
-  const open = existing ? await openLeadForCustomer(existing.id) : null;
-  const recent = open && Date.now() - Date.parse(open.created_at) < 30 * 60_000 ? open : null;
-  if (!recent) {
+  // Writing again (a week later, or adding a detail)? Keep one inquiry — when it is the same person.
+  const open = existing ? await openLeadNamed(existing.id, name) : null;
+  if (open) {
+    const add = [
+      refAlias(ref),
+      "פנתה שוב מהאתר",
+      event && event !== open.event_date && `אירוע: ${formatDate(event)}`,
+      wanted && wanted !== open.wanted && `מחפשת: ${wanted}`,
+      itemOk && `פריט: ${itemOk.title}`,
+      times && `זמנים נוחים: ${times}`,
+    ].filter(Boolean).join(" · ");
+    await recordCustomerAction(open.id, "פנתה שוב מהאתר", {
+      event_date: open.event_date || event,
+      wanted: open.wanted || wanted,
+      notes: [open.notes, add].filter(Boolean).join("\n").slice(0, 4000),
+      contact_name: open.contact_name || name,
+    });
+    if (itemOk && !open.items.includes(itemOk.id)) await patchLead(open.id, { items: [...open.items, itemOk.id].slice(0, 12) });
+  } else {
+    const notes = [
+      times && `זמנים נוחים למדידה: ${times}`,
+      existing && !sameName && `אותו טלפון, שם אחר: ${name} (בכרטיס: ${existing.name}) — כדאי לבדוק`,
+      existing && sameName && existing.name !== name && `שם בטופס: ${name}`,
+    ].filter(Boolean).join("\n");
     await insertLead(ref, {
       customer_id: customerId,
       status: "new",
@@ -120,13 +179,13 @@ export async function submitInquiry(input: {
       event_date: event,
       wanted,
       fitting_at: "",
-      items: item && item.status === "published" ? [item.id] : [],
+      items: itemOk ? [itemOk.id] : [],
       notes,
-    });
+    }, name);
   }
-  if (email && input.consent) await addSubscriber({ email, name, phone, customer_id: customerId, source: "טופס מדידה" });
+  if (email && input.consent) await addSubscriber({ email, name, phone, customer_id: sameName || !existing ? customerId : "", source: "טופס מדידה" });
   revalidatePath("/admin", "layout");
-  return { ok: true as const, token: await ensureLeadToken(recent?.id ?? ref) };
+  return { ok: true as const, token: await ensureLeadToken(open?.id ?? ref) };
 }
 
 /** Public: the "monthly letter" sign-up in the footer — signing up is the consent. */
@@ -144,33 +203,77 @@ async function openLeadByToken(token: string) {
   return l && (l.status === "new" || l.status === "fitting") ? l : null;
 }
 
+/** Can she still move / cancel her own fitting? Not after it started, nor within the cut-off before it. */
+export async function selfChangeState(fittingAt: string) {
+  const now = nowIL();
+  const hours = changeCutoffHours((await getSettings()).fitting_change_hours);
+  if (!fittingAt) return { past: false, locked: false, hours };
+  const left = minutesUntil(fittingAt, now);
+  return { past: left <= 0, locked: left > 0 && left < hours * 60, hours };
+}
+
 /** Free fitting times for her page (her own current booking stays selectable). */
 export async function fittingSlots(token: string) {
   const l = await openLeadByToken(token);
   if (!l) return [];
   const now = nowIL();
-  const booked = (await bookedFittings(now.slice(0, 10), slotRangeEnd(now))).filter((b) => b !== l.fitting_at);
-  return freeSlots(parseRules(await getSettings()), now, booked);
+  const end = slotRangeEnd(now);
+  const [booked, blocks, settings] = await Promise.all([bookedFittings(now.slice(0, 10), end), listFittingBlocks(now.slice(0, 10), end), getSettings()]);
+  const others = booked.filter((b) => !(l.status === "fitting" && b === l.fitting_at));
+  return freeSlots(parseRules(settings), now, others, 21, blocks);
 }
 
 export async function bookFittingByToken(token: string, at: string) {
   const l = await openLeadByToken(token);
   if (!l) return { ok: false as const, error: "הקישור כבר לא פעיל. כתבי לקרן בוואטסאפ." };
+  const had = l.status === "fitting" && !!l.fitting_at;
+  if (had) {
+    const st = await selfChangeState(l.fitting_at);
+    if (st.past) return { ok: false as const, error: "המדידה כבר התקיימה. רוצה לקבוע עוד אחת? כתבי לקרן." };
+    if (st.locked) return { ok: false as const, error: `פחות מ-${st.hours} שעות לפני המדידה. כדי לשנות, כתבי לקרן בוואטסאפ.` };
+  }
   const ok = (await fittingSlots(token)).some((d) => d.times.some((t) => `${d.date}T${t}` === at));
   if (!ok) return { ok: false as const, error: "המועד הזה כבר נתפס. בחרי מועד אחר." };
-  const change = l.status === "fitting" && l.fitting_at && l.fitting_at !== at;
-  await recordCustomerAction(l.id, `${change ? "שינתה" : "קבעה"} מדידה ל${formatFitting(at)}`, { fitting_at: at, status: "fitting" });
+  if (had && l.fitting_at === at) return { ok: true as const };
+  const { slot } = parseRules(await getSettings());
+  const booked = await bookFittingIfFree(l.id, at, shiftAt(at, -slot), shiftAt(at, slot), `${had ? "שינתה" : "קבעה"} מדידה ל${formatFitting(at)}`);
+  if (!booked) return { ok: false as const, error: "המועד הזה נתפס הרגע. בחרי מועד אחר." };
   revalidatePath("/admin", "layout");
   return { ok: true as const };
 }
 
+/** She can't come: cancels her own fitting (the slot frees up for others at once). */
+export async function cancelFittingByToken(token: string) {
+  const l = await openLeadByToken(token);
+  if (!l || l.status !== "fitting" || !l.fitting_at) return { ok: false as const, error: "אין מדידה לבטל." };
+  const st = await selfChangeState(l.fitting_at);
+  if (st.past) return { ok: false as const, error: "המדידה כבר התקיימה." };
+  if (st.locked) return { ok: false as const, error: `פחות מ-${st.hours} שעות לפני המדידה. כדי לבטל, כתבי לקרן בוואטסאפ.` };
+  await recordCustomerAction(l.id, `ביטלה את המדידה של ${formatFitting(l.fitting_at)}`, { fitting_at: "", status: "new", reminded_at: "" });
+  revalidatePath("/admin", "layout");
+  return { ok: true as const };
+}
+
+/** First visit to her link — tells Keren the link was opened (run from the browser, so link previews don't count). */
+export async function markOpenedByToken(token: string) {
+  const l = await getLeadByToken(String(token ?? ""));
+  if (l && !l.opened_at) { await markLeadOpened(l.id); revalidatePath("/admin", "layout"); }
+}
+
+/** Her details. Both fields are sent as they are on her page: an empty field clears it. */
 export async function updateInquiryByToken(token: string, input: { eventDate?: string; wanted?: string }) {
   const l = await openLeadByToken(token);
   if (!l) return { ok: false as const, error: "הקישור כבר לא פעיל." };
   const event = String(input.eventDate ?? "");
   if (event && !/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
+  if (event && event < todayIL()) return { ok: false as const, error: "תאריך האירוע כבר עבר. בדקי את התאריך." };
   const wanted = String(input.wanted ?? "").trim().slice(0, 1000);
-  await recordCustomerAction(l.id, "עדכנה פרטים", { event_date: event || l.event_date, wanted: wanted || l.wanted });
+  const changes = [
+    event !== l.event_date && (event ? `אירוע ${formatDate(event)}` : "מחקה את תאריך האירוע"),
+    wanted !== l.wanted && (wanted ? `מחפשת: ${wanted.slice(0, 80)}` : "מחקה את מה שמחפשת"),
+  ].filter(Boolean);
+  if (!changes.length) return { ok: true as const };
+  await recordCustomerAction(l.id, `עדכנה: ${changes.join(" · ")}`, { event_date: event, wanted });
   revalidatePath("/admin", "layout");
   return { ok: true as const };
 }

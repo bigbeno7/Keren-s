@@ -81,6 +81,8 @@ export interface Rental {
   cancel_reason: string;
   cancel_outcome: string;
   refund_amount: number;
+  /** Site requests: id made in the customer's browser (in her WhatsApp message as "מס׳ בקשה") */
+  ref: string;
 }
 export interface RentalLine {
   rental_id: string;
@@ -320,6 +322,8 @@ export interface RentalInput {
   adjustment_note?: string;
   deposit_amount?: number;
   credit_used?: number;
+  /** Site request id from the browser (unique) */
+  ref?: string;
 }
 
 /**
@@ -327,7 +331,7 @@ export interface RentalInput {
  * INSERT, so two devices booking the same dress at the same moment cannot both win).
  * Returns null when the dates were taken meanwhile.
  */
-export async function createRental(v: RentalInput): Promise<{ id: string; number: number } | null> {
+export async function createRental(v: RentalInput): Promise<{ id: string; number: number; existed?: boolean } | null> {
   const d = await db();
   const t = now();
   const ids = v.lines.map((l) => l.item_id);
@@ -339,8 +343,8 @@ export async function createRental(v: RentalInput): Promise<{ id: string; number
       const res = await d.batch([
         d.prepare(
           `INSERT INTO rentals (id, number, customer_id, event_date, pickup_date, return_date, status, payment_status, total, paid, deposit_held, source, notes, created_at, updated_at,
-             extra_days, extra_day_fee, set_discount, adjustment, adjustment_note, deposit_amount, credit_used)
-           SELECT ?,?,?,?,?,?,?,'unpaid',?,0,0,?,?,?,?, ?,?,?,?,?,?,?
+             extra_days, extra_day_fee, set_discount, adjustment, adjustment_note, deposit_amount, credit_used, ref)
+           SELECT ?,?,?,?,?,?,?,'unpaid',?,0,0,?,?,?,?, ?,?,?,?,?,?,?,?
            WHERE NOT EXISTS (
              SELECT 1 FROM rental_items ri JOIN rentals r ON r.id = ri.rental_id
              WHERE ri.item_id IN (${ph}) AND r.status IN ('request','confirmed','picked_up') AND r.pickup_date <= ? AND r.return_date >= ?
@@ -349,7 +353,7 @@ export async function createRental(v: RentalInput): Promise<{ id: string; number
            )`,
         ).bind(
           id, n, v.customer_id, v.event_date, v.pickup_date, v.return_date, v.status, v.total, v.source ?? "admin", v.notes, t, t,
-          v.extra_days ?? 0, v.extra_day_fee ?? 0, v.set_discount ?? 0, v.adjustment ?? 0, v.adjustment_note ?? "", v.deposit_amount ?? -1, v.credit_used ?? 0,
+          v.extra_days ?? 0, v.extra_day_fee ?? 0, v.set_discount ?? 0, v.adjustment ?? 0, v.adjustment_note ?? "", v.deposit_amount ?? -1, v.credit_used ?? 0, v.ref ?? "",
           ...ids, v.return_date, v.pickup_date, ...ids, v.return_date, v.pickup_date,
         ),
         ...v.lines.map((l) => d.prepare(
@@ -359,12 +363,28 @@ export async function createRental(v: RentalInput): Promise<{ id: string; number
       if (!res[0].meta.changes) return null;
       return { id, number: n };
     } catch (e) {
+      // The same site request sent twice at the same moment → the first one stands.
+      if (v.ref && /rentals\.ref/i.test(String(e))) {
+        const same = await getRentalByRef(v.ref);
+        if (same) return { id: same.id, number: same.number, existed: true };
+      }
       // Same number taken by a booking at the same moment → try the next one.
       if (attempt < 3 && /UNIQUE/i.test(String(e))) continue;
       throw e;
     }
   }
   return null;
+}
+
+/** A site request by the id her browser made (a second tap, or the ref in her WhatsApp message). */
+export async function getRentalByRef(ref: string) {
+  return ref ? first<Rental>("SELECT * FROM rentals WHERE ref = ?", ref) : null;
+}
+/** Site requests still waiting for Keren from this phone (limits pranks holding the calendar). */
+export async function openRequestsForPhone(phone: string) {
+  return (await first<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM rentals r JOIN customers c ON c.id = r.customer_id WHERE r.status = 'request' AND c.phone = ?", normPhone(phone),
+  ))?.n ?? 0;
 }
 
 /** Columns Keren's actions may change on a rental. */
@@ -404,6 +424,22 @@ export interface Lead {
   customer_action_at: string;
   /** When Keren last opened the inquiry */
   seen_at: string;
+  /** How the fitting went: 'came' | 'no_show' | '' */
+  outcome: string;
+  lost_reason: string;
+  /** "YYYY-MM-DD": get back to her on this day ('' = none) */
+  follow_up_at: string;
+  reminded_at: string;
+  link_sent_at: string;
+  /** First time she opened her personal link */
+  opened_at: string;
+  /** Last change Keren made that the customer should hear about, the ready WhatsApp text, and when she was told. */
+  keren_event: string;
+  keren_event_at: string;
+  keren_event_msg: string;
+  notified_at: string;
+  /** Name typed on the website form (shown on her page instead of the stored customer name) */
+  contact_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -432,12 +468,65 @@ async function hydrateLeads(rows: LeadRow[]): Promise<LeadFull[]> {
   }));
 }
 
-export async function listLeads(filter: "open" | "closed" = "open") {
-  const sql = filter === "open"
+export type LeadFilter = "open" | "unseen" | "soon" | "decide" | "follow" | "closed";
+/** SQL for each filter on the inquiries page. `now` = Israel local "YYYY-MM-DDTHH:MM". */
+function leadWhere(f: LeadFilter, now: string): [string, unknown[]] {
+  const today = now.slice(0, 10);
+  switch (f) {
+    case "unseen": return ["((status = 'new' AND seen_at = '') OR (customer_action_at != '' AND customer_action_at > seen_at))", []];
+    case "soon": return ["status = 'fitting' AND fitting_at >= ?", [now]];
+    case "decide": return ["status = 'fitting' AND fitting_at < ?", [now]];
+    case "follow": return [FOLLOW_SQL, [today, followCutoff()]];
+    case "closed": return ["status IN ('won','lost')", []];
+    default: return ["status IN ('new','fitting')", []];
+  }
+}
+/**
+ * Inquiries to get back to: a follow-up date that came, or the link went out 2+ days ago and
+ * she did nothing on it since.
+ */
+const FOLLOW_SQL = `status = 'new' AND ((follow_up_at != '' AND follow_up_at <= ?)
+  OR (follow_up_at = '' AND link_sent_at != '' AND link_sent_at < ? AND (customer_action_at = '' OR customer_action_at < link_sent_at OR customer_action = 'פתחה את הקישור')))`;
+/** Two days ago as stored timestamps are (UTC ISO). */
+const followCutoff = () => new Date(Date.now() - 2 * 86_400_000).toISOString();
+
+export async function listLeads(filter: LeadFilter = "open", now = "") {
+  const [where, params] = leadWhere(filter, now);
+  const order = filter === "closed" ? "updated_at DESC"
     // Booked fittings first (soonest first), then inquiries still in contact (newest first).
-    ? "SELECT * FROM leads WHERE status IN ('new','fitting') ORDER BY status = 'new', fitting_at, created_at DESC LIMIT 200"
-    : "SELECT * FROM leads WHERE status IN ('won','lost') ORDER BY updated_at DESC LIMIT 200";
-  return hydrateLeads(await all<LeadRow>(sql));
+    : "status = 'new', fitting_at, created_at DESC";
+  return hydrateLeads(await all<LeadRow>(`SELECT * FROM leads WHERE ${where} ORDER BY ${order} LIMIT 200`, ...params));
+}
+export async function countLeads(now: string) {
+  const fs: LeadFilter[] = ["open", "unseen", "soon", "decide", "follow"];
+  const sql = fs.map((f) => `(SELECT COUNT(*) FROM leads WHERE ${leadWhere(f, now)[0]}) AS ${f}`).join(", ");
+  const params = fs.flatMap((f) => leadWhere(f, now)[1]);
+  return (await first<Record<string, number>>(`SELECT ${sql}`, ...params)) ?? {};
+}
+/** Fields Keren's actions may change on an inquiry. */
+export type LeadPatch = Partial<Pick<Lead,
+  "status" | "fitting_at" | "rental_id" | "notes" | "outcome" | "lost_reason" | "follow_up_at" | "reminded_at" | "link_sent_at"
+  | "keren_event" | "keren_event_at" | "keren_event_msg" | "notified_at" | "event_date" | "wanted" | "items">>;
+export async function patchLead(id: string, patch: LeadPatch) {
+  const keys = Object.keys(patch) as (keyof LeadPatch)[];
+  if (!keys.length) return;
+  await run(
+    `UPDATE leads SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`,
+    ...keys.map((k) => (k === "items" ? JSON.stringify(patch.items) : patch[k])), now(), id,
+  );
+}
+/** Appends a dated line to the inquiry notes (history Keren can read). */
+export async function appendLeadNote(id: string, line: string) {
+  const stamp = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date());
+  await run(
+    "UPDATE leads SET notes = CASE WHEN notes = '' THEN ? ELSE notes || char(10) || ? END, updated_at = ? WHERE id = ?",
+    `${stamp} · ${line}`, `${stamp} · ${line}`, now(), id,
+  );
+}
+/** The inquiry a rental came from (if any). */
+export async function leadForRental(rentalId: string) {
+  const r = await first<LeadRow>("SELECT * FROM leads WHERE rental_id = ? ORDER BY updated_at DESC LIMIT 1", rentalId);
+  return r ? (await hydrateLeads([r]))[0] : null;
 }
 export async function leadsForCustomer(customerId: string) {
   return hydrateLeads(await all<LeadRow>("SELECT * FROM leads WHERE customer_id = ? ORDER BY created_at DESC", customerId));
@@ -459,13 +548,28 @@ export async function saveLead(id: string | null, v: LeadInput) {
   return insertLead(newId(8), v);
 }
 /** New inquiry under a given id (the website makes the id in the browser, so WhatsApp can open at once). */
-export async function insertLead(nid: string, v: LeadInput) {
+export async function insertLead(nid: string, v: LeadInput, contactName = "") {
   const t = now();
   await run(
-    "INSERT INTO leads (id, customer_id, status, event_date, wanted, source, fitting_at, items, rental_id, notes, token, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'',?,?,?,?)",
-    nid, v.customer_id, v.status, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, newId(16), t, t,
+    "INSERT INTO leads (id, customer_id, status, event_date, wanted, source, fitting_at, items, rental_id, notes, token, contact_name, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'',?,?,?,?,?)",
+    nid, v.customer_id, v.status, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, newId(16), contactName, t, t,
   );
   return nid;
+}
+/** Marker in the notes when a site inquiry was merged into an older open one (its ref still finds it). */
+export const refAlias = (ref: string) => `[פנייה ${ref}]`;
+/** An inquiry by its id, or by the ref of a site inquiry that was merged into it. */
+export async function getLeadByRef(ref: string) {
+  const r = await first<LeadRow>("SELECT * FROM leads WHERE id = ? OR instr(notes, ?) > 0 LIMIT 1", ref, refAlias(ref));
+  return r ? (await hydrateLeads([r]))[0] : null;
+}
+/** First time she opens her link (one line for Keren; later visits change nothing). */
+export async function markLeadOpened(id: string) {
+  const t = now();
+  await run(
+    "UPDATE leads SET opened_at = ?, customer_action = CASE WHEN customer_action = '' THEN 'פתחה את הקישור' ELSE customer_action END, customer_action_at = CASE WHEN customer_action = '' THEN ? ELSE customer_action_at END WHERE id = ? AND opened_at = ''",
+    t, t, id,
+  );
 }
 export async function setLeadStatus(id: string, status: LeadStatus, rentalId?: string) {
   if (rentalId !== undefined) await run("UPDATE leads SET status=?, rental_id=?, updated_at=? WHERE id=?", status, rentalId, now(), id);
@@ -502,7 +606,7 @@ export async function getLeadByToken(token: string) {
   const r = await first<LeadRow>("SELECT * FROM leads WHERE token = ?", token);
   return r ? (await hydrateLeads([r]))[0] : null;
 }
-export async function recordCustomerAction(id: string, action: string, patch: { fitting_at?: string; event_date?: string; wanted?: string; status?: LeadStatus; rental_id?: string } = {}) {
+export async function recordCustomerAction(id: string, action: string, patch: { fitting_at?: string; event_date?: string; wanted?: string; status?: LeadStatus; rental_id?: string; outcome?: string; reminded_at?: string; notes?: string; contact_name?: string } = {}) {
   const keys = Object.keys(patch) as (keyof typeof patch)[];
   const t = now();
   await run(
@@ -515,6 +619,45 @@ export async function bookedFittings(fromDate: string, toDate: string) {
   return (await all<{ fitting_at: string }>(
     "SELECT fitting_at FROM leads WHERE status = 'fitting' AND fitting_at >= ? AND fitting_at < ?", fromDate, toDate,
   )).map((r) => r.fitting_at);
+}
+/** Booked fittings (other than `exceptLead`) starting strictly between lo and hi — a clash with a fitting at the middle. */
+export async function fittingsOverlapping(lo: string, hi: string, exceptLead = "") {
+  return all<{ id: string; fitting_at: string; name: string }>(
+    `SELECT l.id, l.fitting_at, COALESCE(c.name, '') AS name FROM leads l LEFT JOIN customers c ON c.id = l.customer_id
+     WHERE l.status = 'fitting' AND l.fitting_at > ? AND l.fitting_at < ? AND l.id != ? ORDER BY l.fitting_at`,
+    lo, hi, exceptLead,
+  );
+}
+/**
+ * Books her fitting only if nobody else took an overlapping time meanwhile (checked in the same
+ * UPDATE, so two customers tapping the same slot at once cannot both win).
+ */
+export async function bookFittingIfFree(id: string, at: string, lo: string, hi: string, action: string) {
+  const t = now();
+  const r = await run(
+    `UPDATE leads SET fitting_at = ?, status = 'fitting', outcome = '', reminded_at = '', customer_action = ?, customer_action_at = ?, updated_at = ?
+     WHERE id = ? AND NOT EXISTS (SELECT 1 FROM leads o WHERE o.status = 'fitting' AND o.id != ? AND o.fitting_at > ? AND o.fitting_at < ?)`,
+    at, action.slice(0, 200), t, t, id, id, lo, hi,
+  );
+  return !!r.meta.changes;
+}
+
+/* ───────────── Closed days / hours for fittings ───────────── */
+export interface FittingBlockRow { id: string; date: string; start: string; end: string; note: string; created_at: string }
+export async function listFittingBlocks(fromDate: string, toDate = "9999-12-31") {
+  return all<FittingBlockRow>("SELECT * FROM fitting_blocks WHERE date >= ? AND date <= ? ORDER BY date, start", fromDate, toDate);
+}
+export async function addFittingBlock(v: { date: string; start: string; end: string; note: string }) {
+  const id = newId(10);
+  await run("INSERT INTO fitting_blocks (id, date, start, end, note, created_at) VALUES (?,?,?,?,?,?)", id, v.date, v.start, v.end, v.note, now());
+  return id;
+}
+export async function removeFittingBlock(id: string) {
+  await run("DELETE FROM fitting_blocks WHERE id = ?", id);
+}
+/** Booked fittings on a date (to warn Keren when she closes it). */
+export async function fittingsOn(date: string) {
+  return hydrateLeads(await all<LeadRow>("SELECT * FROM leads WHERE status = 'fitting' AND fitting_at >= ? AND fitting_at < ? ORDER BY fitting_at", `${date}T00:00`, `${date}T99`));
 }
 
 /** The newest inquiry of this customer that is still open, if any. */
@@ -562,7 +705,7 @@ export async function removeSubscriber(email: string) {
 
 /* ───────────── Dashboard ───────────── */
 export async function dashboard(today: string, tomorrow: string, weekEnd: string) {
-  const [pickups, returns, requests, unpaid, counts, fittings, leads, late, noShow, holds] = await Promise.all([
+  const [pickups, returns, requests, unpaid, counts, fittings, leads, late, noShow, holds, follow] = await Promise.all([
     all<Rental>("SELECT * FROM rentals WHERE status = 'confirmed' AND pickup_date BETWEEN ? AND ? ORDER BY pickup_date", today, tomorrow),
     all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date BETWEEN ? AND ? ORDER BY return_date", today, tomorrow),
     all<Rental>("SELECT * FROM rentals WHERE status = 'request' ORDER BY created_at DESC"),
@@ -575,24 +718,26 @@ export async function dashboard(today: string, tomorrow: string, weekEnd: string
     ),
     // Booked fittings up to a week ahead — and past ones still waiting for an outcome.
     all<LeadRow>("SELECT * FROM leads WHERE status = 'fitting' AND fitting_at < ? ORDER BY fitting_at", weekEnd),
-    all<LeadRow>("SELECT * FROM leads WHERE status = 'new' ORDER BY created_at DESC"),
+    // In contact, no fitting, and nothing to chase yet (those are in `follow`).
+    all<LeadRow>(`SELECT * FROM leads WHERE status = 'new' AND NOT (${FOLLOW_SQL}) ORDER BY created_at DESC`, today, followCutoff()),
     // Still with the customer after the return date.
     all<Rental>("SELECT * FROM rentals WHERE status = 'picked_up' AND return_date < ? ORDER BY return_date", today),
     // Booked but never picked up.
     all<Rental>("SELECT * FROM rentals WHERE status = 'confirmed' AND pickup_date < ? ORDER BY pickup_date", today),
     // Returned, security hold still open.
     all<Rental>("SELECT * FROM rentals WHERE status = 'returned' AND deposit_held = 1 AND hold_released_at = '' ORDER BY return_date"),
+    all<LeadRow>(`SELECT * FROM leads WHERE ${FOLLOW_SQL} ORDER BY follow_up_at, link_sent_at`, today, followCutoff()),
   ]);
-  const [p, r, q, u, f, l, la, ns, h] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid), hydrateLeads(fittings), hydrateLeads(leads), hydrate(late), hydrate(noShow), hydrate(holds)]);
-  return { pickups: p, returns: r, requests: q, unpaid: u, fittings: f, leads: l, late: la, noShow: ns, holds: h, counts: counts! };
+  const [p, r, q, u, f, l, la, ns, h, fo] = await Promise.all([hydrate(pickups), hydrate(returns), hydrate(requests), hydrate(unpaid), hydrateLeads(fittings), hydrateLeads(leads), hydrate(late), hydrate(noShow), hydrate(holds), hydrateLeads(follow)]);
+  return { pickups: p, returns: r, requests: q, unpaid: u, fittings: f, leads: l, late: la, noShow: ns, holds: h, follow: fo, counts: counts! };
 }
 
 /* ───────────── Settings ───────────── */
-export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on", "fitting_days", "fitting_hours", "fitting_slot", "hero_image", "hero_image_mobile", "advance_amount"] as const;
+export const SETTING_KEYS = ["payment_link", "payment_note", "samples_on", "fitting_days", "fitting_hours", "fitting_slot", "hero_image", "hero_image_mobile", "advance_amount", "fitting_change_hours"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export async function getSettings(): Promise<Record<SettingKey, string>> {
   const rows = await all<{ key: string; value: string }>("SELECT * FROM settings");
-  const out = { payment_link: "", payment_note: "", samples_on: "0", hero_image: "", hero_image_mobile: "", advance_amount: "", ...FITTING_DEFAULTS } as Record<SettingKey, string>;
+  const out = { payment_link: "", payment_note: "", samples_on: "0", hero_image: "", hero_image_mobile: "", advance_amount: "", fitting_change_hours: "3", ...FITTING_DEFAULTS } as Record<SettingKey, string>;
   for (const r of rows) if ((SETTING_KEYS as readonly string[]).includes(r.key)) out[r.key as SettingKey] = r.value;
   return out;
 }

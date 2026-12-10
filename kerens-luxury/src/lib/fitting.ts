@@ -36,6 +36,41 @@ export function cancelMessage(firstName: string) {
   return `היי ${firstName}, ביטלתי את המדידה כמו שביקשת 🤍 כשתרצי לקבוע מועד חדש, אפשר בקישור ששלחתי או פשוט לכתוב לי. קרן`;
 }
 
+/** The evening before: a short reminder with her link (to change the time herself). */
+export function reminderMessage(firstName: string, at: string, link: string) {
+  return `היי ${firstName} 🤍 מזכירה שמחר ב-${splitFitting(at).time} מחכה לך מדידה בשואורום ביד בנימין. צריך לשנות? כאן: ${link}`;
+}
+/** Keren moved the fitting. */
+export function rescheduleMessage(firstName: string, oldAt: string, newAt: string, link: string) {
+  return `היי ${firstName} 🤍 המדידה עברה מ${formatFitting(oldAt)} ל${formatFitting(newAt)}. אם המועד החדש לא מתאים, אפשר לבחור אחר כאן: ${link}`;
+}
+/** Keren closed a day / hours on which the customer had a fitting. */
+export function closedDayMessage(firstName: string, at: string, link: string) {
+  return `היי ${firstName}, כאן קרן מ-${brand.name} 🤍 מצטערת, השואורום סגור ב${formatFitting(at)}. אפשר לבחור מועד אחר שנוח לך כאן: ${link}`;
+}
+/** She did not come. */
+export function noShowMessage(firstName: string, link: string) {
+  return `היי ${firstName} 🤍 פספסנו אותך היום. רוצה לקבוע מועד אחר? אפשר לבחור כאן: ${link}`;
+}
+/** Link sent, nothing heard. */
+export function followUpMessage(firstName: string, link: string) {
+  return `היי ${firstName}, כאן קרן מ-${brand.name} 🤍 רציתי לבדוק אם עדיין מחפשת משהו לאירוע. אפשר לקבוע מדידה או לשריין פריט כאן: ${link}`;
+}
+/** After she came and is still thinking. */
+export function thinkingMessage(firstName: string, link: string) {
+  return `היי ${firstName} 🤍 היה כיף לראות אותך במדידה. רוצה לשריין את מה שאהבת? אפשר כאן: ${link} או פשוט לכתוב לי. קרן`;
+}
+
+/** Minutes from `now` to `at` (both Israel local "YYYY-MM-DDTHH:MM"). */
+export const minutesUntil = (at: string, now: string) => Math.round((Date.parse(`${at}:00Z`) - Date.parse(`${now}:00Z`)) / 60_000);
+/** Hours before a fitting in which she can no longer move / cancel it herself (setting fitting_change_hours). */
+export const changeCutoffHours = (v: string | undefined) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== undefined && v !== "" ? Math.min(48, Math.max(0, n)) : 3;
+};
+/** Fitting outcome labels. */
+export const lostReasons = ["לא מצאה מידה", "מחיר", "מצאה במקום אחר", "האירוע בוטל", "אחר"] as const;
+
 /** First reply to a new inquiry: thanks + asks when she can come. */
 export function replyMessage(firstName: string, eventDate: string) {
   const ev = eventDate ? ` לאירוע ב${formatDate(eventDate)}` : "";

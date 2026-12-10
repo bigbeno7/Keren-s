@@ -3,16 +3,25 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseInquiry, type InquiryDraft } from "@/lib/inquiry";
-import { validHours } from "@/lib/slots";
+import { validHours, parseRules, shiftAt, isBlocked, toMin } from "@/lib/slots";
+import { formatFitting, nowIL, fittingMessage, rescheduleMessage, cancelMessage, closedDayMessage } from "@/lib/fitting";
+import { addDays, formatDate, todayIL } from "@/lib/rental";
+import { brand } from "@/config/brand";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
-  saveItem, setItemSet, getItem, saveCustomer, conflicts, setSetting,
-  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, setLeadFitting, cancelLeadFitting, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail, type LeadStatus, type ItemInput, type CustomerInput, type SettingKey, SETTING_KEYS,
+  saveItem, setItemSet, getItem, saveCustomer, conflicts, setSetting, getSettings, normPhone, ensureLeadToken,
+  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail,
+  patchLead, appendLeadNote, fittingsOverlapping, addFittingBlock, removeFittingBlock, listFittingBlocks, fittingsOn, getRentalByRef,
+  type LeadStatus, type ItemInput, type CustomerInput, type SettingKey, SETTING_KEYS, type LeadFull,
 } from "@/server/repo";
 
-export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+/**
+ * `confirm`: the action stopped to ask ("לקבוע בכל זאת?") — call again with force.
+ * `dup`: an existing record the error points to (customer / open inquiry).
+ */
+export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string; confirm?: boolean; dup?: { id: string; name: string; phone?: string } };
 
 const int = (v: FormDataEntryValue | null) => Math.max(0, Math.round(Number(String(v ?? "").replace(/[^\d.]/g, "")) || 0));
 const str = (v: FormDataEntryValue | null, max = 2000) => String(v ?? "").trim().slice(0, max);
@@ -80,10 +89,12 @@ export async function saveCustomerAction(id: string | null, fd: FormData): Promi
     email: str(fd.get("email"), 120),
     notes: str(fd.get("notes"), 2000),
   };
-  if (!v.name) return { ok: false, error: "חסר שם" };
+  // A first WhatsApp message often has no name yet: the phone stands in until she tells it.
+  if (!v.name && normPhone(v.phone).length >= 9) v.name = phoneName(v.phone);
+  if (!v.name) return { ok: false, error: "חסר שם או טלפון" };
   if (!id && v.phone) {
     const dup = await findCustomerByPhone(v.phone);
-    if (dup) return { ok: false, error: `כבר קיימת לקוחה עם הטלפון הזה: ${dup.name}` };
+    if (dup) return { ok: false, error: `כבר קיימת לקוחה עם הטלפון הזה: ${dup.name}`, dup: { id: dup.id, name: dup.name, phone: dup.phone } };
   }
   if (v.email && !isEmail(v.email.trim())) return { ok: false, error: "כתובת האימייל לא תקינה" };
   const nid = await saveCustomer(id, v);
@@ -102,6 +113,24 @@ export async function checkConflictsAction(itemIds: string[], pickup: string, re
 
 /* ───────────── Leads (inquiries + fittings) ───────────── */
 const isTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+/** "0501234567" → "050-1234567": the name of a customer known only by her number. */
+const phoneName = (p: string) => { const d = normPhone(p); return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3)}` : d; };
+const linkFor = async (leadId: string) => `${brand.siteUrl}/i/${await ensureLeadToken(leadId)}`;
+const firstName = (l: Pick<LeadFull, "customer" | "contact_name">) => (l.contact_name || l.customer?.name || "").split(" ")[0];
+
+/**
+ * Another booked fitting overlapping `at` (Keren's own bookings may be off the grid, e.g. 10:30),
+ * or a closed day / hours. Returns a Hebrew warning, or "".
+ */
+async function fittingClash(at: string, exceptLead: string) {
+  const settings = await getSettings();
+  const { slot } = parseRules(settings);
+  const other = await fittingsOverlapping(shiftAt(at, -slot), shiftAt(at, slot), exceptLead);
+  if (other.length) return `ב${formatFitting(other[0].fitting_at)} כבר קבועה מדידה ל${other[0].name || "לקוחה אחרת"}.`;
+  const blocks = await listFittingBlocks(at.slice(0, 10), at.slice(0, 10));
+  if (isBlocked(at, slot, blocks)) return `סימנת את ${formatDate(at.slice(0, 10))} כסגור למדידות${blocks[0]?.note ? ` (${blocks[0].note})` : ""}.`;
+  return "";
+}
 
 export async function saveLeadAction(id: string | null, fd: FormData): Promise<Result<string>> {
   await requireAdmin();
@@ -120,14 +149,59 @@ export async function saveLeadAction(id: string | null, fd: FormData): Promise<R
   try { items = (JSON.parse(str(fd.get("items"), 2000)) as unknown[]).filter((x): x is string => typeof x === "string" && /^[a-z0-9]{4,20}$/.test(x)).slice(0, 12); } catch { /* none */ }
   const before = id ? await getLead(id) : null;
   if (id && !before) return { ok: false, error: "הפנייה לא נמצאה" };
+  // One open inquiry per customer: a second one means two links, two fittings, two replies.
+  if (!id && fd.get("allow_second") !== "1") {
+    const open = await openLeadForCustomer(customer_id);
+    if (open) return { ok: false, error: `יש לה כבר פנייה פתוחה (מ-${formatDate(open.created_at.slice(0, 10))}).`, dup: { id: open.id, name: open.customer?.name ?? "" } };
+  }
   // A booked time makes it a fitting; clearing the time puts it back in contact. Closed leads stay closed.
   let status: LeadStatus = before?.status ?? "new";
   if (status === "new" || status === "fitting") status = fitting_at ? "fitting" : "new";
+  const timeChanged = !!fitting_at && fitting_at !== (before?.status === "fitting" ? before.fitting_at : "");
+  if (timeChanged && status === "fitting" && fd.get("force") !== "1") {
+    const clash = await fittingClash(fitting_at, id ?? "");
+    if (clash) return { ok: false, error: `${clash} לקבוע בכל זאת?`, confirm: true };
+  }
   const nid = await saveLead(id, {
     customer_id, event_date, fitting_at, items, status,
     wanted: str(fd.get("wanted"), 1000),
     source: str(fd.get("source"), 40),
     notes: str(fd.get("notes"), 2000),
+  });
+  if (timeChanged && status === "fitting") await kerenMoved(nid, before?.status === "fitting" ? before.fitting_at : "", fitting_at);
+  revalidatePath("/admin", "layout");
+  return { ok: true, data: nid };
+}
+
+/** Records Keren's change of the fitting and the WhatsApp text that tells the customer. */
+async function kerenMoved(id: string, oldAt: string, newAt: string) {
+  const l = await getLead(id);
+  if (!l) return;
+  const first = firstName(l);
+  const link = await linkFor(id);
+  const event = oldAt ? `קרן העבירה את המדידה מ${formatFitting(oldAt)} ל${formatFitting(newAt)}` : `קרן קבעה מדידה ל${formatFitting(newAt)}`;
+  await patchLead(id, {
+    keren_event: event, keren_event_at: new Date().toISOString(),
+    keren_event_msg: oldAt ? rescheduleMessage(first, oldAt, newAt, link) : fittingMessage(first, newAt),
+    reminded_at: "", outcome: "",
+  });
+  await appendLeadNote(id, event);
+}
+
+/** A whole inquiry in one tap: just her phone (her name comes later, from her link or the site form). */
+export async function quickLeadAction(phoneRaw: string, sourceRaw: string): Promise<Result<string>> {
+  await requireAdmin();
+  const phone = normPhone(String(phoneRaw ?? ""));
+  if (!/^0\d{8,9}$/.test(phone)) return { ok: false, error: "מספר הטלפון לא תקין" };
+  const source = str(sourceRaw, 40) || "וואטסאפ";
+  const existing = await findCustomerByPhone(phone);
+  if (existing) {
+    const open = await openLeadForCustomer(existing.id);
+    if (open) return { ok: false, error: `${existing.name} כבר רשומה, ויש לה פנייה פתוחה.`, dup: { id: open.id, name: existing.name } };
+  }
+  const customerId = existing?.id ?? (await saveCustomer(null, { name: phoneName(phone), phone, email: "", notes: "" }));
+  const nid = await saveLead(null, {
+    customer_id: customerId, status: "new", source, event_date: "", wanted: "", fitting_at: "", items: [], notes: "",
   });
   revalidatePath("/admin", "layout");
   return { ok: true, data: nid };
@@ -136,6 +210,7 @@ export async function saveLeadAction(id: string | null, fd: FormData): Promise<R
 /** Pasted WhatsApp text → inquiry fields; finds the inquiry/customer if they are already in the system. */
 export async function parseInquiryAction(text: string): Promise<Result<{
   existingLead?: string;
+  existingRental?: string;
   customer?: { id: string; name: string; phone: string; email: string };
   openLead?: string;
   itemId?: string;
@@ -145,6 +220,11 @@ export async function parseInquiryAction(text: string): Promise<Result<{
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
   const draft = parseInquiry(String(text ?? ""), today);
   if (draft.ref && (await getLead(draft.ref))) return { ok: true, data: { existingLead: draft.ref, draft } };
+  // The website bag's message ("מס׳ בקשה: …") → the rental request it saved.
+  if (draft.requestRef) {
+    const r = await getRentalByRef(draft.requestRef);
+    if (r) return { ok: true, data: { existingRental: r.id, draft } };
+  }
   const c = draft.phone ? await findCustomerByPhone(draft.phone) : null;
   const open = c ? await openLeadForCustomer(c.id) : null;
   const item = draft.item ? await getItem(draft.item.slice(3).toLowerCase()) : null;
@@ -159,15 +239,23 @@ export async function parseInquiryAction(text: string): Promise<Result<{
   };
 }
 
-/** Book the fitting straight from the inquiry page. */
-export async function setFittingAction(id: string, date: string, time: string): Promise<Result> {
+/** Book (or move) the fitting straight from the inquiry page. Warns on a clash; `force` books anyway. */
+export async function setFittingAction(id: string, date: string, time: string, force = false): Promise<Result> {
   await requireAdmin();
   if (!isDate(date)) return { ok: false, error: "בחרי תאריך" };
   if (!isTime(time)) return { ok: false, error: "בחרי שעה" };
   const lead = await getLead(id);
   if (!lead) return { ok: false, error: "הפנייה לא נמצאה" };
   if (lead.status === "won" || lead.status === "lost") return { ok: false, error: "הפנייה כבר סגורה" };
-  await setLeadFitting(id, `${date}T${time}`);
+  const at = `${date}T${time}`;
+  const oldAt = lead.status === "fitting" ? lead.fitting_at : "";
+  if (at === oldAt) return { ok: true };
+  if (!force) {
+    const clash = await fittingClash(at, id);
+    if (clash) return { ok: false, error: `${clash} לקבוע בכל זאת?`, confirm: true };
+  }
+  await patchLead(id, { fitting_at: at, status: "fitting", follow_up_at: "" });
+  await kerenMoved(id, oldAt, at);
   revalidatePath("/admin", "layout");
   return { ok: true };
 }
@@ -177,9 +265,138 @@ export async function cancelFittingAction(id: string): Promise<Result> {
   await requireAdmin();
   const lead = await getLead(id);
   if (!lead || lead.status !== "fitting") return { ok: false, error: "אין מדידה לבטל" };
-  await cancelLeadFitting(id);
+  const event = `קרן ביטלה את המדידה של ${formatFitting(lead.fitting_at)}`;
+  await patchLead(id, {
+    fitting_at: "", status: "new", reminded_at: "",
+    keren_event: event, keren_event_at: new Date().toISOString(), keren_event_msg: cancelMessage(firstName(lead)),
+  });
+  await appendLeadNote(id, event);
   revalidatePath("/admin", "layout");
   return { ok: true };
+}
+
+/** A WhatsApp message to the customer was opened: reminder / link / the update about Keren's change. */
+export async function markLeadMessageAction(id: string, what: "reminder" | "link" | "update" | "followup"): Promise<Result> {
+  await requireAdmin();
+  const lead = await getLead(id);
+  if (!lead) return { ok: false, error: "הפנייה לא נמצאה" };
+  const t = new Date().toISOString();
+  if (what === "reminder") await patchLead(id, { reminded_at: t });
+  else if (what === "link") await patchLead(id, { link_sent_at: t, notified_at: t });
+  else if (what === "update") await patchLead(id, { notified_at: t });
+  else {
+    // Follow-up sent: ask again in 3 days if still nothing.
+    await patchLead(id, { link_sent_at: t, follow_up_at: addDays(todayIL(), 3) });
+    await appendLeadNote(id, "נשלחה הודעת המשך");
+  }
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+/**
+ * How the fitting went.
+ *  rented → on to a new rental (the rental closes the inquiry as won)
+ *  thinking → back in contact, with a day to get back to her
+ *  not_relevant → closed, with the reason
+ *  no_show → back in contact, fitting cleared (the message offers a new time)
+ */
+export async function fittingOutcomeAction(id: string, outcome: "rented" | "thinking" | "not_relevant" | "no_show", opts: { followUp?: string; reason?: string } = {}): Promise<Result> {
+  await requireAdmin();
+  const l = await getLead(id);
+  if (!l) return { ok: false, error: "הפנייה לא נמצאה" };
+  if (l.status === "won") return { ok: false, error: "הפנייה כבר הפכה להשכרה" };
+  const when = l.fitting_at ? formatFitting(l.fitting_at) : "";
+  if (outcome === "rented") {
+    await patchLead(id, { outcome: "came" });
+    redirect(`/admin/rentals/new?lead=${id}`);
+  }
+  if (outcome === "thinking") {
+    const fu = isDate(String(opts.followUp ?? "")) ? String(opts.followUp) : addDays(todayIL(), 3);
+    await patchLead(id, { status: "new", outcome: l.fitting_at ? "came" : l.outcome, follow_up_at: fu });
+    await appendLeadNote(id, `${when ? `הגיעה למדידה (${when}), ` : ""}חושבת · לחזור אליה ב${formatDate(fu)}`);
+  } else if (outcome === "not_relevant") {
+    const reason = str(opts.reason ?? "", 120) || "אחר";
+    await patchLead(id, { status: "lost", outcome: l.status === "fitting" && l.fitting_at < nowIL() ? "came" : l.outcome, lost_reason: reason, follow_up_at: "" });
+    await appendLeadNote(id, `נסגרה כלא רלוונטית: ${reason}`);
+  } else if (outcome === "no_show") {
+    await patchLead(id, { status: "new", outcome: "no_show", fitting_at: "", reminded_at: "", follow_up_at: addDays(todayIL(), 1) });
+    await appendLeadNote(id, `לא הגיעה למדידה${when ? ` (${when})` : ""}`);
+  } else return { ok: false, error: "בחרי מה הוחלט" };
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+/** Get back to her on a day (or clear it). */
+export async function setFollowUpAction(id: string, date: string): Promise<Result> {
+  await requireAdmin();
+  if (date && !isDate(date)) return { ok: false, error: "תאריך לא תקין" };
+  await patchLead(id, { follow_up_at: date });
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+/** Same customer, two open inquiries: keep `intoId`, move the details over, close this one as a duplicate. */
+export async function mergeLeadAction(id: string, intoId: string): Promise<Result<string>> {
+  await requireAdmin();
+  const [a, b] = await Promise.all([getLead(id), getLead(intoId)]);
+  if (!a || !b || a.id === b.id) return { ok: false, error: "הפנייה לא נמצאה" };
+  if (a.customer_id !== b.customer_id) return { ok: false, error: "אפשר למזג רק פניות של אותה לקוחה" };
+  if (b.status !== "new" && b.status !== "fitting") return { ok: false, error: "הפנייה שאליה ממזגים כבר סגורה" };
+  const moveFitting = a.status === "fitting" && b.status !== "fitting";
+  await patchLead(b.id, {
+    event_date: b.event_date || a.event_date,
+    wanted: [b.wanted, a.wanted].filter((x, i, all) => x && all.indexOf(x) === i).join(" · ").slice(0, 1000),
+    items: [...new Set([...b.items, ...a.items])].slice(0, 12),
+    notes: [b.notes, a.notes && `מפנייה כפולה: ${a.notes}`].filter(Boolean).join("\n").slice(0, 4000),
+    ...(moveFitting ? { fitting_at: a.fitting_at, status: "fitting" as const } : {}),
+  });
+  await patchLead(a.id, { status: "lost", lost_reason: "כפילות", fitting_at: moveFitting ? "" : a.fitting_at, follow_up_at: "" });
+  await appendLeadNote(a.id, "מוזגה לפנייה אחרת (כפילות)");
+  revalidatePath("/admin", "layout");
+  return { ok: true, data: b.id };
+}
+
+/* ───────────── Closed days / hours for fittings ───────────── */
+export interface AffectedFitting { leadId: string; name: string; at: string; wa: string }
+/** Fittings already booked on a closed day/hours, with a ready WhatsApp text to offer another time. */
+async function affectedBy(date: string, start: string, end: string): Promise<AffectedFitting[]> {
+  const { slot } = parseRules(await getSettings());
+  const on = await fittingsOn(date);
+  const now = nowIL();
+  const hit = on.filter((l) => l.fitting_at > now && isBlocked(l.fitting_at, slot, [{ date, start, end }]));
+  return Promise.all(hit.map(async (l) => ({
+    leadId: l.id, name: l.customer?.name ?? "", at: l.fitting_at,
+    wa: l.customer?.phone ? waLink(l.customer.phone, closedDayMessage(firstName(l), l.fitting_at, await linkFor(l.id))) : "",
+  })));
+}
+const waLink = (phone: string, text: string) => {
+  let d = phone.replace(/\D/g, "");
+  if (d.startsWith("0")) d = "972" + d.slice(1);
+  return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : "";
+};
+
+export async function addFittingBlockAction(v: { date: string; start?: string; end?: string; note?: string }): Promise<Result<AffectedFitting[]>> {
+  await requireAdmin();
+  const date = str(v.date, 10);
+  const start = str(v.start ?? "", 5);
+  const end = str(v.end ?? "", 5);
+  if (!isDate(date)) return { ok: false, error: "בחרי תאריך" };
+  if (date < todayIL()) return { ok: false, error: "התאריך כבר עבר" };
+  if ((start || end) && !(isTime(start) && isTime(end) && toMin(start) < toMin(end))) return { ok: false, error: "שעות לא תקינות (משעה… עד שעה…), או השאירי ריק לכל היום" };
+  await addFittingBlock({ date, start, end, note: str(v.note ?? "", 120) });
+  revalidatePath("/", "layout");
+  return { ok: true, data: await affectedBy(date, start, end) };
+}
+export async function removeFittingBlockAction(id: string): Promise<Result> {
+  await requireAdmin();
+  await removeFittingBlock(str(id, 20));
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+/** Fittings booked on a closed day (shown under the list of closed days). */
+export async function fittingsOnBlockAction(date: string, start: string, end: string): Promise<AffectedFitting[]> {
+  await requireAdmin();
+  return isDate(date) ? affectedBy(date, start, end) : [];
 }
 
 export async function removeSubscriberAction(email: string): Promise<Result> {
@@ -189,12 +406,20 @@ export async function removeSubscriberAction(email: string): Promise<Result> {
   return { ok: true };
 }
 
-export async function setLeadStatusAction(id: string, status: "lost" | "open"): Promise<Result> {
+export async function setLeadStatusAction(id: string, status: "lost" | "open", reason = ""): Promise<Result> {
   await requireAdmin();
   const lead = await getLead(id);
   if (!lead) return { ok: false, error: "הפנייה לא נמצאה" };
   if (lead.status === "won") return { ok: false, error: "הפנייה כבר הפכה להשכרה" };
-  await setLeadStatus(id, status === "lost" ? "lost" : lead.fitting_at ? "fitting" : "new");
+  if (status === "lost") {
+    const why = str(reason, 120);
+    await patchLead(id, { status: "lost", lost_reason: why, follow_up_at: "" });
+    await appendLeadNote(id, `נסגרה כלא רלוונטית${why ? `: ${why}` : ""}`);
+  } else {
+    // Reopened: a fitting that already passed is not booked any more.
+    const keep = !!lead.fitting_at && lead.fitting_at > nowIL();
+    await patchLead(id, { status: keep ? "fitting" : "new", fitting_at: keep ? lead.fitting_at : "", lost_reason: "" });
+  }
   revalidatePath("/admin", "layout");
   return { ok: true };
 }
@@ -211,6 +436,7 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
     if (k === "fitting_days") s = s.split(",").filter((d) => /^[0-6]$/.test(d)).join(",");
     if (k === "fitting_hours" && s && !validHours(s)) return { ok: false, error: "שעות המדידה צריכות להיות בצורה 10:00-14:00, 17:00-20:00" };
     if (k === "fitting_slot") s = String(Math.min(180, Math.max(15, Math.round(Number(s) || 60))));
+    if (k === "fitting_change_hours") s = String(Math.min(48, Math.max(0, Math.round(Number(s.replace(/[^\d]/g, "")) || 0))));
     if (k === "advance_amount") {
       s = s.replace(/\s+/g, "");
       if (s && !/^(\d{1,6}|\d{1,3}%)$/.test(s)) return { ok: false, error: "מקדמה: סכום (למשל 500) או אחוז (למשל 30%)" };

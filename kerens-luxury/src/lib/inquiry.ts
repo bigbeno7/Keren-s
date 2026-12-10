@@ -49,6 +49,8 @@ export function inquiryMessage(f: InquiryFields) {
 /* ───────────── Parsing a pasted message ───────────── */
 export interface InquiryDraft {
   ref?: string;
+  /** "מס׳ בקשה" in the website bag's rental request message */
+  requestRef?: string;
   name?: string;
   phone?: string;
   email?: string;
@@ -72,6 +74,7 @@ const LABELS: [RegExp, keyof InquiryDraft][] = [
   [/^(?:זמנים נוחים(?: למדידה)?|מתי נוח)$/, "times"],
   [/^(?:פריט(?: מהאתר)?)$/, "item"],
   [/^(?:מס[׳'](?:פר)? ?פנייה|מספר פנייה)$/, "ref"],
+  [/^(?:מס[׳'](?:פר)? ?בקשה|מספר בקשה)$/, "requestRef"],
 ];
 
 const HE_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
@@ -148,6 +151,8 @@ export function parseInquiry(raw: string, today: string): InquiryDraft {
   // Normalise labelled values.
   if (out.ref) out.ref = out.ref.match(/[a-z0-9]{8}/i)?.[0].toLowerCase();
   if (out.ref && !isRef(out.ref)) out.ref = undefined;
+  if (out.requestRef) out.requestRef = out.requestRef.match(/[a-z0-9]{8}/i)?.[0].toLowerCase();
+  if (out.requestRef && !isRef(out.requestRef)) out.requestRef = undefined;
   if (out.item) out.item = out.item.match(/KR-[A-Z0-9]+/i)?.[0].toUpperCase();
   if (out.eventDate) out.eventDate = findDate(out.eventDate, today);
   if (out.phone) out.phone = findPhone(out.phone) ?? out.phone.replace(/[^\d+]/g, "");
@@ -162,7 +167,7 @@ export function parseInquiry(raw: string, today: string): InquiryDraft {
   out.email = (out.email ?? text).match(EMAIL_RE)?.[0].toLowerCase();
   out.eventDate ??= findDate(free, today);
   if (!out.wanted && free) out.wanted = free.replace(/\s*\n\s*/g, " · ").slice(0, 1000);
-  if (out.fromSite || out.ref) out.source = "האתר";
+  if (out.fromSite || out.ref || out.requestRef) out.source = "האתר";
   else if (/קיבלתי את (?:ה)?(?:טלפון|מספר)|המליצ|המלצה|הפנתה אותי|הפנו אותי/.test(free)) out.source = "המלצה";
   return out;
 }
