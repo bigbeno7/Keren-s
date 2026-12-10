@@ -7,7 +7,10 @@ import { motion, useScroll, useTransform } from "motion/react";
 import { brand } from "@/config/brand";
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const FALLBACK = "/images/hero-atelier.jpg";
+/** Default cover (AI-generated, approved by Ben 2026-12-10): the Nili Lotan ivory slip dress KR-ZH4D4GIC with the
+ *  Polo Ralph Lauren navy blazer KR-XWTPA2TY. A photo chosen in the admin settings replaces it. */
+const FALLBACK = "/images/hero-cover-ai.jpg";
+const FALLBACK_MOBILE = "/images/hero-cover-ai-mobile.jpg";
 
 /**
  * Full-bleed editorial cover (Loulou de Saison): one photograph, the wordmark in the header above it,
@@ -20,7 +23,7 @@ export function Hero({ image, imageMobile }: { image?: string; imageMobile?: str
   const y = useTransform(scrollYProgress, [0, 1], ["0%", "14%"]);
   const fade = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
   const wide = image || FALLBACK;
-  const tall = imageMobile || "";
+  const tall = imageMobile || (image ? "" : FALLBACK_MOBILE);
 
   return (
     <section ref={ref} className="relative h-[100svh] min-h-[600px] overflow-hidden bg-ink text-ivory" aria-label="שער">
