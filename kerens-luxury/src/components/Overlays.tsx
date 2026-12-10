@@ -33,7 +33,7 @@ export function MobileMenu() {
   const { menuOpen, setMenuOpen, notify } = useStore();
   const close = () => setMenuOpen(false);
   useEscape(menuOpen, close);
-  const items = [...navLinks, { href: "/terms", he: "תקנון השכרה", en: "Rental Terms" }, { href: "/lend", he: "השכירי דרכנו", en: "Lend with us" }];
+  const items = [...navLinks, { href: "/fitting", he: "קביעת מדידה", en: "Private Fitting" }, { href: "/terms", he: "תקנון השכרה", en: "Rental Terms" }, { href: "/lend", he: "השכירי דרכנו", en: "Lend with us" }];
 
   return (
     <AnimatePresence>

@@ -140,14 +140,7 @@ export function HowItWorks() {
         </div>
         <div className="mt-10 flex flex-col gap-3 sm:flex-row">
           <Link href="/collection" className="btn-primary">לבחור לוק לאירוע</Link>
-          <a
-            href={`https://wa.me/${brand.whatsappIntl}?text=${encodeURIComponent("היי קרן, אשמח לקבוע מדידה בשואורום")}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-outline"
-          >
-            קביעת מדידה בוואטסאפ
-          </a>
+          <Link href="/fitting" className="btn-outline">קביעת מדידה בשואורום</Link>
         </div>
       </div>
     </section>
@@ -248,6 +241,7 @@ export function Story() {
                 <span className="display text-xl text-espresso">קרן</span> · מייסדת
               </footer>
             </blockquote>
+            <Link href="/blessing" className="link-luxe mt-6 inline-block text-[0.88rem] text-mocha">יְהִי רָצוֹן · תפילת הפתיחה של קרן</Link>
           </Reveal>
           <Reveal delay={0.3}>
             <dl className="mt-12 grid grid-cols-3 gap-4 border-t border-espresso/10 pt-8">

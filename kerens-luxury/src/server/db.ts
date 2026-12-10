@@ -86,6 +86,15 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS leads_status ON leads(status, fitting_at)`,
   `CREATE INDEX IF NOT EXISTS leads_customer ON leads(customer_id)`,
+  `CREATE TABLE IF NOT EXISTS subscribers (
+    email TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    customer_id TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    consent_at TEXT NOT NULL,
+    unsubscribed_at TEXT NOT NULL DEFAULT ''
+  )`,
   `CREATE TABLE IF NOT EXISTS item_sets (
     id TEXT PRIMARY KEY,
     price INTEGER NOT NULL DEFAULT 0

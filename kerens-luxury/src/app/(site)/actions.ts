@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices } from "@/server/repo";
+import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices, getLead, insertLead, openLeadForCustomer, setCustomerEmailIfEmpty, addSubscriber, isEmail, normEmail } from "@/server/repo";
+import { isRef } from "@/lib/inquiry";
 import { applySetPrices } from "@/lib/sets";
 import { addDays } from "@/lib/rental";
 
@@ -54,4 +55,67 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
   });
   revalidatePath("/", "layout");
   return { ok: true as const, saved: true };
+}
+
+/**
+ * Public: "book a fitting" form. Saves the customer and an inquiry in Keren's
+ * admin app; the browser opens WhatsApp with the same details at the same time.
+ * The email joins the mailing list only when she ticked the consent box.
+ */
+export async function submitInquiry(input: {
+  ref: string; name: string; phone: string; email?: string; eventDate?: string;
+  wanted?: string; times?: string; item?: string; consent?: boolean; website?: string;
+}) {
+  if (input.website) return { ok: true as const }; // honeypot: bots fill every field
+  const ref = String(input.ref ?? "");
+  const phone = normPhone(String(input.phone ?? ""));
+  const name = String(input.name ?? "").trim().slice(0, 120);
+  const email = normEmail(String(input.email ?? "")).slice(0, 120);
+  const event = String(input.eventDate ?? "");
+  if (!isRef(ref)) return { ok: false as const, error: "משהו השתבש. נסי לרענן את הדף." };
+  if (!name) return { ok: false as const, error: "נא להזין שם" };
+  if (!/^0\d{8,9}$/.test(phone)) return { ok: false as const, error: "נא להזין מספר טלפון תקין" };
+  if (email && !isEmail(email)) return { ok: false as const, error: "כתובת האימייל לא תקינה" };
+  if (event && !/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
+  if (await getLead(ref)) return { ok: true as const }; // double tap
+
+  const existing = await findCustomerByPhone(phone);
+  const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email, notes: "נוספה מטופס מדידה באתר" }));
+  if (existing && email) await setCustomerEmailIfEmpty(existing.id, email);
+
+  const code = String(input.item ?? "");
+  const item = /^KR-[A-Z0-9]+$/.test(code) ? await getItem(code.slice(3).toLowerCase()) : null;
+  const wanted = String(input.wanted ?? "").trim().slice(0, 1000);
+  const times = String(input.times ?? "").trim().slice(0, 300);
+  const notes = [
+    times && `זמנים נוחים למדידה: ${times}`,
+    existing && existing.name !== name && `שם בטופס: ${name}`,
+  ].filter(Boolean).join("\n");
+
+  // Writing again within half an hour (e.g. adding a detail)? Keep one inquiry.
+  const open = existing ? await openLeadForCustomer(existing.id) : null;
+  if (!(open && Date.now() - Date.parse(open.created_at) < 30 * 60_000)) {
+    await insertLead(ref, {
+      customer_id: customerId,
+      status: "new",
+      source: "האתר",
+      event_date: event,
+      wanted,
+      fitting_at: "",
+      items: item && item.status === "published" ? [item.id] : [],
+      notes,
+    });
+  }
+  if (email && input.consent) await addSubscriber({ email, name, phone, customer_id: customerId, source: "טופס מדידה" });
+  revalidatePath("/admin", "layout");
+  return { ok: true as const };
+}
+
+/** Public: the "monthly letter" sign-up in the footer — signing up is the consent. */
+export async function subscribeNewsletter(emailRaw: string, website?: string) {
+  if (website) return { ok: true as const };
+  const email = normEmail(String(emailRaw ?? "")).slice(0, 120);
+  if (!isEmail(email)) return { ok: false as const, error: "כתובת האימייל לא תקינה" };
+  await addSubscriber({ email, source: "מכתב חודשי באתר" });
+  return { ok: true as const };
 }

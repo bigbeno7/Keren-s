@@ -7,10 +7,12 @@ import { ArrowLeft } from "lucide-react";
 import { Wordmark } from "./Wordmark";
 import { useStore } from "./Store";
 import { brand } from "@/config/brand";
+import { subscribeNewsletter } from "@/app/(site)/actions";
 
 export function Newsletter({ tone = "dark" }: { tone?: "dark" | "light" }) {
   const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "error" | "done">("idle");
+  const [state, setState] = useState<"idle" | "error" | "done" | "sending">("idle");
+  const [hp, setHp] = useState("");
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
   const dark = tone === "dark";
 
@@ -21,7 +23,7 @@ export function Newsletter({ tone = "dark" }: { tone?: "dark" | "light" }) {
           <motion.div key="done" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="py-2" role="status">
             <p className="display text-[1.9rem]">תודה, ברוכה הבאה למעגל.</p>
             <p className={dark ? "mt-2 text-ivory/65" : "mt-2 text-mocha"}>
-              זו הדגמה בלבד — הכתובת לא נשמרה ולא תישלח אלייך הודעה.
+              המכתב הבא יגיע אלייך למייל. אפשר להסיר בכל עת.
             </p>
             <button type="button" onClick={() => { setState("idle"); setEmail(""); }} className="link-luxe mt-4 text-sm">
               הרשמה בכתובת אחרת
@@ -34,7 +36,11 @@ export function Newsletter({ tone = "dark" }: { tone?: "dark" | "light" }) {
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              setState(valid ? "done" : "error");
+              if (!valid) { setState("error"); return; }
+              setState("sending");
+              subscribeNewsletter(email, hp)
+                .then((r) => setState(r.ok ? "done" : "error"))
+                .catch(() => setState("error"));
             }}
           >
             <label htmlFor={`nl-${tone}`} className={dark ? "eyebrow-he text-ivory/60" : "eyebrow-he text-taupe"}>
@@ -54,7 +60,8 @@ export function Newsletter({ tone = "dark" }: { tone?: "dark" | "light" }) {
                 aria-describedby={`nl-${tone}-hint`}
                 className={`latin h-14 w-full bg-transparent text-right text-lg placeholder:opacity-40 focus:outline-none ${dark ? "text-ivory" : ""}`}
               />
-              <button type="submit" aria-label="הרשמה למכתב" className="grid h-12 w-12 shrink-0 place-items-center transition-transform duration-500 hover:-translate-x-1">
+              <input value={hp} onChange={(e) => setHp(e.target.value)} name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+              <button type="submit" disabled={state === "sending"} aria-label="הרשמה למכתב" className="grid h-12 w-12 shrink-0 place-items-center transition-transform duration-500 hover:-translate-x-1">
                 <ArrowLeft strokeWidth={1.25} className="h-5 w-5" />
               </button>
             </div>
@@ -85,7 +92,7 @@ const cols = [
       { he: "איך זה עובד", href: "/#how" },
       { he: "השכירי דרכנו", href: "/lend" },
       { he: "תקנון השכרה", href: "/terms" },
-      { he: "קביעת מדידה בשואורום", href: `https://wa.me/${brand.whatsappIntl}?text=${encodeURIComponent("היי קרן, אשמח לקבוע מדידה בשואורום")}` },
+      { he: "קביעת מדידה בשואורום", href: "/fitting" },
     ],
   },
   {
@@ -93,6 +100,7 @@ const cols = [
     links: [
       { he: "הסיפור שלנו", href: "/#story" },
       { he: "המכתב החודשי", href: "/#letter" },
+      { he: "יהי רצון", href: "/blessing" },
       { he: "תנאי שימוש", href: "#demo" },
       { he: "מדיניות פרטיות", href: "#demo" },
     ],

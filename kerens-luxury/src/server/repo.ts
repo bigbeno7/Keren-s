@@ -316,7 +316,11 @@ export async function saveLead(id: string | null, v: LeadInput) {
     );
     return id;
   }
-  const nid = newId(8);
+  return insertLead(newId(8), v);
+}
+/** New inquiry under a given id (the website makes the id in the browser, so WhatsApp can open at once). */
+export async function insertLead(nid: string, v: LeadInput) {
+  const t = now();
   await run(
     "INSERT INTO leads (id, customer_id, status, event_date, wanted, source, fitting_at, items, rental_id, notes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'',?,?,?)",
     nid, v.customer_id, v.status, v.event_date, v.wanted, v.source, v.fitting_at, JSON.stringify(v.items), v.notes, t, t,
@@ -326,6 +330,49 @@ export async function saveLead(id: string | null, v: LeadInput) {
 export async function setLeadStatus(id: string, status: LeadStatus, rentalId?: string) {
   if (rentalId !== undefined) await run("UPDATE leads SET status=?, rental_id=?, updated_at=? WHERE id=?", status, rentalId, now(), id);
   else await run("UPDATE leads SET status=?, updated_at=? WHERE id=?", status, now(), id);
+}
+
+/** The newest inquiry of this customer that is still open, if any. */
+export async function openLeadForCustomer(customerId: string) {
+  const r = await first<LeadRow>("SELECT * FROM leads WHERE customer_id = ? AND status IN ('new','fitting') ORDER BY created_at DESC LIMIT 1", customerId);
+  return r ? (await hydrateLeads([r]))[0] : null;
+}
+export async function setCustomerEmailIfEmpty(id: string, email: string) {
+  await run("UPDATE customers SET email = ? WHERE id = ? AND email = ''", email, id);
+}
+
+/* ───────────── Mailing list (only people who said yes) ───────────── */
+export interface Subscriber {
+  email: string;
+  name: string;
+  phone: string;
+  customer_id: string;
+  source: string;
+  consent_at: string;
+  unsubscribed_at: string;
+}
+export const normEmail = (e: string) => e.trim().toLowerCase();
+export const isEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+/** Adds (or re-subscribes) an address; keeps the details already known. */
+export async function addSubscriber(v: { email: string; name?: string; phone?: string; customer_id?: string; source: string }) {
+  const email = normEmail(v.email);
+  if (!isEmail(email)) return;
+  await run(
+    `INSERT INTO subscribers (email, name, phone, customer_id, source, consent_at, unsubscribed_at) VALUES (?,?,?,?,?,?, '')
+     ON CONFLICT(email) DO UPDATE SET
+       name = CASE WHEN subscribers.name = '' THEN excluded.name ELSE subscribers.name END,
+       phone = CASE WHEN subscribers.phone = '' THEN excluded.phone ELSE subscribers.phone END,
+       customer_id = CASE WHEN subscribers.customer_id = '' THEN excluded.customer_id ELSE subscribers.customer_id END,
+       consent_at = CASE WHEN subscribers.unsubscribed_at != '' THEN excluded.consent_at ELSE subscribers.consent_at END,
+       unsubscribed_at = ''`,
+    email, (v.name ?? "").slice(0, 120), normPhone(v.phone ?? ""), v.customer_id ?? "", v.source.slice(0, 60), now(),
+  );
+}
+export async function listSubscribers(includeRemoved = false) {
+  return all<Subscriber>(`SELECT * FROM subscribers ${includeRemoved ? "" : "WHERE unsubscribed_at = ''"} ORDER BY consent_at DESC`);
+}
+export async function removeSubscriber(email: string) {
+  await run("UPDATE subscribers SET unsubscribed_at = ? WHERE email = ?", now(), normEmail(email));
 }
 
 /* ───────────── Dashboard ───────────── */

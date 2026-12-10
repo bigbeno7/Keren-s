@@ -342,6 +342,9 @@ export function ProductView({ p, related, set = [] }: { p: Product; related: Pro
               >
                 <MessageCircle strokeWidth={1.25} className="h-4 w-4" /> שאלה על מידה או התאמה? דברי איתנו
               </a>
+              {p.live && (
+                <Link href={`/fitting?item=${p.id}`} className="link-luxe mt-3 inline-block text-[0.86rem] text-mocha">רוצה למדוד לפני? קביעת מדידה בשואורום</Link>
+              )}
 
               {set.length > 0 && <OutfitBox p={p} set={set} />}
 

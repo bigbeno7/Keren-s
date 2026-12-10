@@ -11,16 +11,29 @@ import { CustomerForm } from "./CustomerForm";
 import { leadSources } from "./labels";
 import { Card, Field, inputCls, btnPrimary, btnGhost } from "./ui";
 
-export function LeadForm({ lead, customers, items, preselectCustomer }: { lead?: Lead; customers: Customer[]; items: Item[]; preselectCustomer?: string }) {
+/** Values read from a pasted WhatsApp message; the form starts with them. */
+export interface LeadDraft {
+  customerId?: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  wanted?: string;
+  event_date?: string;
+  source?: string;
+  notes?: string;
+  items?: string[];
+}
+
+export function LeadForm({ lead, customers, items, preselectCustomer, draft }: { lead?: Lead; customers: Customer[]; items: Item[]; preselectCustomer?: string; draft?: LeadDraft }) {
   const router = useRouter();
   const [custs, setCusts] = useState(customers);
-  const [customerId, setCustomerId] = useState(lead?.customer_id ?? preselectCustomer ?? "");
+  const [customerId, setCustomerId] = useState(lead?.customer_id ?? draft?.customerId ?? preselectCustomer ?? "");
   const [q, setQ] = useState("");
-  const [addingCustomer, setAddingCustomer] = useState(!lead && !preselectCustomer && customers.length === 0);
-  const [selected, setSelected] = useState<string[]>(lead?.items ?? []);
+  const [addingCustomer, setAddingCustomer] = useState(!lead && !preselectCustomer && !draft?.customerId && (customers.length === 0 || !!(draft?.name || draft?.phone)));
+  const [selected, setSelected] = useState<string[]>(lead?.items ?? draft?.items ?? []);
   const [itemQ, setItemQ] = useState("");
-  const [showItems, setShowItems] = useState((lead?.items.length ?? 0) > 0);
-  const [source, setSource] = useState(lead?.source ?? "וואטסאפ");
+  const [showItems, setShowItems] = useState((lead?.items.length ?? draft?.items?.length ?? 0) > 0);
+  const [source, setSource] = useState(lead?.source ?? draft?.source ?? "וואטסאפ");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fit = splitFitting(lead?.fitting_at ?? "");
@@ -53,7 +66,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer }: { lead?:
             <button type="button" onClick={() => setCustomerId("")} className="text-[0.9rem] underline underline-offset-4">החלפה</button>
           </div>
         ) : addingCustomer ? (
-          <CustomerForm onSaved={(id, name, phone) => { setCusts((c) => [{ id, name, phone, email: "", notes: "", created_at: "" }, ...c]); setCustomerId(id); setAddingCustomer(false); }} />
+          <CustomerForm defaults={draft ? { name: draft.name, phone: draft.phone, email: draft.email } : undefined} onSaved={(id, name, phone) => { setCusts((c) => [{ id, name, phone, email: "", notes: "", created_at: "" }, ...c]); setCustomerId(id); setAddingCustomer(false); }} />
         ) : (
           <>
             <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="חיפוש לקוחה לפי שם או טלפון" className={inputCls} />
@@ -76,9 +89,9 @@ export function LeadForm({ lead, customers, items, preselectCustomer }: { lead?:
         <Card className="space-y-4">
           <p className="text-[0.9rem] text-mocha">2 · מה היא מחפשת</p>
           <Field label="מה היא מחפשת" hint="במילים שלה: סוג בגד, צבע, מידה, סגנון">
-            <textarea name="wanted" defaultValue={lead?.wanted} rows={2} placeholder="חליפה אלגנטית, ז׳קט וחצאית ארוכה" className={cn(inputCls, "h-auto py-3")} />
+            <textarea name="wanted" defaultValue={lead?.wanted ?? draft?.wanted} rows={2} placeholder="חליפה אלגנטית, ז׳קט וחצאית ארוכה" className={cn(inputCls, "h-auto py-3")} />
           </Field>
-          <Field label="תאריך האירוע"><input name="event_date" type="date" defaultValue={lead?.event_date} className={inputCls} /></Field>
+          <Field label="תאריך האירוע"><input name="event_date" type="date" defaultValue={lead?.event_date ?? draft?.event_date} className={inputCls} /></Field>
           <div>
             <span className="mb-1.5 block text-[0.9rem] text-mocha">איך הגיעה</span>
             <div className="flex flex-wrap gap-2">
@@ -134,7 +147,7 @@ export function LeadForm({ lead, customers, items, preselectCustomer }: { lead?:
         </Card>
 
         <Card>
-          <Field label="הערות"><textarea name="notes" defaultValue={lead?.notes} rows={2} placeholder="מידה, תקציב, מי המליצה…" className={cn(inputCls, "h-auto py-3")} /></Field>
+          <Field label="הערות"><textarea name="notes" defaultValue={lead?.notes ?? draft?.notes} rows={2} placeholder="מידה, תקציב, מי המליצה…" className={cn(inputCls, "h-auto py-3")} /></Field>
         </Card>
 
         {error && <p role="alert" className="rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]">{error}</p>}

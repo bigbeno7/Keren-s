@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/server/auth";
 import { listCustomers, listItems } from "@/server/repo";
-import { LeadForm } from "@/components/admin/LeadForm";
+import { PasteInquiry } from "@/components/admin/PasteInquiry";
 import { PageTitle } from "@/components/admin/ui";
 
 export const metadata = { title: "פנייה חדשה" };
@@ -12,7 +12,7 @@ export default async function NewLeadPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageTitle title="פנייה חדשה" sub="לקוחה פנתה ועוד לא בחרה פריט" />
-      <LeadForm customers={customers} items={items} preselectCustomer={customer} />
+      <PasteInquiry customers={customers} items={items} preselectCustomer={customer} />
     </>
   );
 }

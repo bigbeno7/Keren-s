@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseInquiry, type InquiryDraft } from "@/lib/inquiry";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
   saveItem, setItemSet, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
-  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, getCustomer, type LeadStatus, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail, type LeadStatus, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -83,7 +84,10 @@ export async function saveCustomerAction(id: string | null, fd: FormData): Promi
     const dup = await findCustomerByPhone(v.phone);
     if (dup) return { ok: false, error: `כבר קיימת לקוחה עם הטלפון הזה: ${dup.name}` };
   }
+  if (v.email && !isEmail(v.email.trim())) return { ok: false, error: "כתובת האימייל לא תקינה" };
   const nid = await saveCustomer(id, v);
+  // Only with her explicit yes (Keren ticks it after asking).
+  if (fd.get("consent") === "1" && v.email) await addSubscriber({ email: v.email, name: v.name, phone: v.phone, customer_id: nid, source: "נוספה באדמין" });
   revalidatePath("/admin", "layout");
   return { ok: true, data: nid };
 }
@@ -160,6 +164,39 @@ export async function saveLeadAction(id: string | null, fd: FormData): Promise<R
   });
   revalidatePath("/admin", "layout");
   return { ok: true, data: nid };
+}
+
+/** Pasted WhatsApp text → inquiry fields; finds the inquiry/customer if they are already in the system. */
+export async function parseInquiryAction(text: string): Promise<Result<{
+  existingLead?: string;
+  customer?: { id: string; name: string; phone: string; email: string };
+  openLead?: string;
+  itemId?: string;
+  draft: InquiryDraft;
+}>> {
+  await requireAdmin();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  const draft = parseInquiry(String(text ?? ""), today);
+  if (draft.ref && (await getLead(draft.ref))) return { ok: true, data: { existingLead: draft.ref, draft } };
+  const c = draft.phone ? await findCustomerByPhone(draft.phone) : null;
+  const open = c ? await openLeadForCustomer(c.id) : null;
+  const item = draft.item ? await getItem(draft.item.slice(3).toLowerCase()) : null;
+  return {
+    ok: true,
+    data: {
+      draft,
+      customer: c ? { id: c.id, name: c.name, phone: c.phone, email: c.email } : undefined,
+      openLead: open?.id,
+      itemId: item?.id,
+    },
+  };
+}
+
+export async function removeSubscriberAction(email: string): Promise<Result> {
+  await requireAdmin();
+  await removeSubscriber(email);
+  revalidatePath("/admin/subscribers");
+  return { ok: true };
 }
 
 export async function setLeadStatusAction(id: string, status: "lost" | "open"): Promise<Result> {
