@@ -151,7 +151,8 @@ export async function updateRentalDetailsAction(id: string, input: RentalDetails
   if (c.length) return { ok: false, error: clashHe(c[0]) };
   const today = todayIL();
   const p = await priceFor(ok.items, v, r.customer ? await availableCreditFor(r.customer_id, id, today) : 0);
-  const deposit = v.deposit == null || v.deposit === p.total ? -1 : v.deposit;
+  // Once the hold was taken at pickup it is a fixed sum (it does not follow a new total).
+  const deposit = r.deposit_held ? (v.deposit == null ? depositOf(r) : v.deposit) : v.deposit == null || v.deposit === p.total ? -1 : v.deposit;
   const before = rentalFingerprint(r, r.lines);
   const d = await db();
   const changes: string[] = [];
@@ -202,7 +203,7 @@ export async function setRentalStatusAction(id: string, to: "confirmed" | "reque
   } else if (r.status === "picked_up" && to === "confirmed") {
     // Undo a handover tapped by mistake: the hold recorded with it goes too.
     await d.batch([
-      d.prepare("UPDATE rentals SET status='confirmed', picked_up_at='', deposit_held=0, hold_method='', updated_at=? WHERE id=?").bind(now(), id),
+      d.prepare("UPDATE rentals SET status='confirmed', picked_up_at='', deposit_held=0, hold_method='', deposit_amount=CASE WHEN deposit_amount=total THEN -1 ELSE deposit_amount END, updated_at=? WHERE id=?").bind(now(), id),
       d.prepare("UPDATE rental_payments SET removed_at=? WHERE rental_id=? AND origin='handover' AND removed_at=''").bind(now(), id),
       await eventStmt(id, "status", "בוטלה המסירה — הפריטים עוד לא נאספו"),
     ]);
@@ -244,6 +245,8 @@ export async function handoverAction(id: string, input: {
   const t = now();
   const hold = Math.max(0, money(input.hold.amount));
   const method = asMethod(input.hold.method);
+  // The hold actually taken is stored as a fixed sum (never "follows the total"): a later extension
+  // or discount changes the rental total, not what is sitting on her card.
   const stmts = [
     ...r.lines.map((l) => {
       const x = input.lines.find((y) => y.item_id === l.item_id);
@@ -252,7 +255,7 @@ export async function handoverAction(id: string, input: {
     }),
     d.prepare(
       `UPDATE rentals SET status='picked_up', picked_up_at=?, deposit_held=?, deposit_amount=?, hold_method=?, contract_signed_at=CASE WHEN ? THEN ? ELSE contract_signed_at END, updated_at=? WHERE id=?`,
-    ).bind(t, input.hold.held ? 1 : 0, input.hold.held ? (hold === r.total ? -1 : hold) : r.deposit_amount, input.hold.held ? method : "", input.paper_contract ? 1 : 0, t, t, id),
+    ).bind(t, input.hold.held ? 1 : 0, input.hold.held ? hold : r.deposit_amount, input.hold.held ? method : "", input.paper_contract ? 1 : 0, t, t, id),
   ];
   if (input.hold.held) stmts.push(await paymentStmt(id, { amount: hold, kind: "deposit_hold", method, note: "מסגרת ביטחון במסירה", origin: "handover" }, t));
   const conds = r.lines.map((l) => {
