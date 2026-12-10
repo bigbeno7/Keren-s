@@ -1,6 +1,7 @@
 import "server-only";
 import { all, first, run, now, newId, db } from "./db";
 import { FITTING_DEFAULTS } from "@/lib/slots";
+import { contractFingerprint, type ContractState } from "@/lib/contract";
 
 /* ───────────── Types ───────────── */
 export type ItemStatus = "draft" | "published" | "archived";
@@ -98,6 +99,20 @@ export const depositOf = (r: Pick<Rental, "deposit_amount" | "total">) => (r.dep
 export interface RentalFull extends Rental {
   customer: Customer | null;
   lines: (RentalLine & { item: Item | null })[];
+  /** Sum of live extra charges (zipper, damage…) */
+  charges: number;
+  /** The latest contract and whether it still matches the rental */
+  contract: { state: ContractState; token: string; signed_at: string; signed_name: string; created_at: string };
+}
+
+/** Fingerprint of the rental as it is now — compared with the one frozen in its contract. */
+export function rentalFingerprint(r: Rental, lines: RentalLine[]) {
+  return contractFingerprint({
+    event_date: r.event_date, pickup_date: r.pickup_date, return_date: r.return_date,
+    lines: lines.map((l) => ({ item_id: l.item_id, title: "", size: "", list_price: l.list_price, price: l.price, condition_out: l.condition_out, notes_out: l.notes_out })),
+    set_discount: r.set_discount, extra_days: r.extra_days, extra_day_fee: r.extra_day_fee,
+    adjustment: r.adjustment, adjustment_note: r.adjustment_note, total: r.total, credit_used: r.credit_used, deposit: depositOf(r),
+  });
 }
 
 const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]") });
@@ -204,12 +219,33 @@ async function hydrate(rows: Rental[]): Promise<RentalFull[]> {
     ? (await all<ItemRow>(`SELECT * FROM items WHERE id IN (${itemIds.map(() => "?").join(",")})`, ...itemIds)).map(toItem)
     : [];
   const custIds = [...new Set(rows.map((r) => r.customer_id))];
-  const custs = await all<Customer>(`SELECT * FROM customers WHERE id IN (${custIds.map(() => "?").join(",")})`, ...custIds);
-  return rows.map((r) => ({
-    ...r,
-    customer: custs.find((c) => c.id === r.customer_id) ?? null,
-    lines: lines.filter((l) => l.rental_id === r.id).map((l) => ({ ...l, item: items.find((i) => i.id === l.item_id) ?? null })),
-  }));
+  const [custs, charges, contracts] = await Promise.all([
+    all<Customer>(`SELECT * FROM customers WHERE id IN (${custIds.map(() => "?").join(",")})`, ...custIds),
+    all<{ rental_id: string; s: number }>(`SELECT rental_id, SUM(amount) AS s FROM rental_charges WHERE removed_at = '' AND rental_id IN (${ph}) GROUP BY rental_id`, ...ids),
+    // Latest contract per rental (the one not superseded).
+    all<{ rental_id: string; token: string; signed_at: string; signed_name: string; created_at: string; snapshot: string }>(
+      `SELECT rental_id, token, signed_at, signed_name, created_at, snapshot FROM rental_contracts WHERE superseded_at = '' AND rental_id IN (${ph})`, ...ids,
+    ),
+  ]);
+  return rows.map((r) => {
+    const myLines = lines.filter((l) => l.rental_id === r.id);
+    const c = contracts.find((x) => x.rental_id === r.id);
+    let state: ContractState = r.contract_signed_at ? "paper" : "none";
+    if (c) {
+      let fp = "";
+      try { fp = (JSON.parse(c.snapshot) as { fp?: string }).fp ?? ""; } catch { /* old/bad snapshot */ }
+      const fresh = fp === rentalFingerprint(r, myLines);
+      state = c.signed_at ? (fresh ? "signed" : "stale_signed") : (fresh ? "pending" : "stale_pending");
+      if (r.contract_signed_at && state !== "signed") state = "paper";
+    }
+    return {
+      ...r,
+      customer: custs.find((x) => x.id === r.customer_id) ?? null,
+      lines: myLines.map((l) => ({ ...l, item: items.find((i) => i.id === l.item_id) ?? null })),
+      charges: charges.find((x) => x.rental_id === r.id)?.s ?? 0,
+      contract: { state, token: c?.token ?? "", signed_at: c?.signed_at ?? "", signed_name: c?.signed_name ?? "", created_at: c?.created_at ?? "" },
+    };
+  });
 }
 
 export async function listRentals(filter: "active" | "request" | "done" | "all" = "active") {

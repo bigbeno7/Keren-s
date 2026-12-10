@@ -8,8 +8,8 @@ import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { deletePhoto } from "@/server/media";
 import { checkMeta, SocialError } from "@/server/social";
 import {
-  saveItem, setItemSet, getItem, saveCustomer, createRental, updateRental, getRental, conflicts, setSetting,
-  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, setLeadFitting, cancelLeadFitting, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail, type LeadStatus, type ItemInput, type CustomerInput, type RentalStatus, type PaymentStatus, type SettingKey, SETTING_KEYS,
+  saveItem, setItemSet, getItem, saveCustomer, conflicts, setSetting,
+  findCustomerByPhone, setSecretSetting, getInternal, saveLead, getLead, setLeadStatus, setLeadFitting, cancelLeadFitting, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail, type LeadStatus, type ItemInput, type CustomerInput, type SettingKey, SETTING_KEYS,
 } from "@/server/repo";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -98,40 +98,6 @@ export async function checkConflictsAction(itemIds: string[], pickup: string, re
   await requireAdmin();
   if (!isDate(pickup) || !isDate(ret)) return [];
   return conflicts(itemIds, pickup, ret, exceptRental);
-}
-
-export async function createRentalAction(input: {
-  customer_id: string;
-  event_date: string;
-  pickup_date: string;
-  return_date: string;
-  lines: { item_id: string; price: number }[];
-  total: number;
-  notes: string;
-  /** The inquiry this rental came from — marked as closed with this rental. */
-  lead_id?: string;
-}): Promise<Result<string>> {
-  await requireAdmin();
-  const { customer_id, event_date, pickup_date, return_date } = input;
-  if (!customer_id) return { ok: false, error: "בחרי לקוחה" };
-  if (!input.lines.length) return { ok: false, error: "בחרי לפחות פריט אחד" };
-  if (![event_date, pickup_date, return_date].every(isDate)) return { ok: false, error: "תאריכים לא תקינים" };
-  if (pickup_date > return_date) return { ok: false, error: "תאריך האיסוף אחרי תאריך ההחזרה" };
-  const c = await conflicts(input.lines.map((l) => l.item_id), pickup_date, return_date);
-  if (c.length) return { ok: false, error: `חלק מהפריטים כבר משוריינים בתאריכים האלה (השכרה #${c[0].number})` };
-  const { id } = await createRental({
-    customer_id, event_date, pickup_date, return_date,
-    status: "confirmed",
-    total: Math.max(0, Math.round(input.total)),
-    notes: input.notes.slice(0, 2000),
-    lines: input.lines.map((l) => ({ item_id: l.item_id, price: Math.max(0, Math.round(l.price)) })),
-  });
-  if (input.lead_id) {
-    const lead = await getLead(input.lead_id);
-    if (lead && lead.customer_id === customer_id) await setLeadStatus(lead.id, "won", id);
-  }
-  revalidatePath("/", "layout");
-  return { ok: true, data: id };
 }
 
 /* ───────────── Leads (inquiries + fittings) ───────────── */
@@ -233,38 +199,6 @@ export async function setLeadStatusAction(id: string, status: "lost" | "open"): 
   return { ok: true };
 }
 
-const STATUSES: RentalStatus[] = ["request", "confirmed", "picked_up", "returned", "cancelled"];
-const PAYMENTS: PaymentStatus[] = ["unpaid", "requested", "paid"];
-
-export async function updateRentalAction(
-  id: string,
-  patch: { status?: RentalStatus; payment_status?: PaymentStatus; paid?: number; deposit_held?: boolean; notes?: string; total?: number },
-): Promise<Result> {
-  await requireAdmin();
-  const r = await getRental(id);
-  if (!r) return { ok: false, error: "ההשכרה לא נמצאה" };
-  const p: Parameters<typeof updateRental>[1] = {};
-  if (patch.status && STATUSES.includes(patch.status)) {
-    // Confirming a website request: make sure nothing else took those dates meanwhile.
-    // …and the same when undoing a cancel / return, since those dates were freed for others.
-    const reopening = (r.status === "cancelled" || r.status === "returned") && patch.status !== "cancelled" && patch.status !== "returned";
-    if ((r.status === "request" && patch.status === "confirmed") || reopening) {
-      const c = await conflicts(r.lines.map((l) => l.item_id), r.pickup_date, r.return_date, r.id);
-      if (c.length) return { ok: false, error: `אי אפשר — בינתיים נקבעה השכרה #${c[0].number} על אותם פריטים ותאריכים` };
-    }
-    if (patch.status === "cancelled" && r.status !== "cancelled") p.prev_status = r.status;
-    p.status = patch.status;
-  }
-  if (patch.payment_status && PAYMENTS.includes(patch.payment_status)) p.payment_status = patch.payment_status;
-  if (typeof patch.paid === "number") p.paid = Math.max(0, Math.round(patch.paid));
-  if (typeof patch.total === "number") p.total = Math.max(0, Math.round(patch.total));
-  if (typeof patch.deposit_held === "boolean") p.deposit_held = patch.deposit_held ? 1 : 0;
-  if (typeof patch.notes === "string") p.notes = patch.notes.slice(0, 2000);
-  await updateRental(id, p);
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
 /* ───────────── Settings ───────────── */
 export async function saveSettingsAction(fd: FormData): Promise<Result> {
   await requireAdmin();
@@ -277,6 +211,10 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
     if (k === "fitting_days") s = s.split(",").filter((d) => /^[0-6]$/.test(d)).join(",");
     if (k === "fitting_hours" && s && !validHours(s)) return { ok: false, error: "שעות המדידה צריכות להיות בצורה 10:00-14:00, 17:00-20:00" };
     if (k === "fitting_slot") s = String(Math.min(180, Math.max(15, Math.round(Number(s) || 60))));
+    if (k === "advance_amount") {
+      s = s.replace(/\s+/g, "");
+      if (s && !/^(\d{1,6}|\d{1,3}%)$/.test(s)) return { ok: false, error: "מקדמה: סכום (למשל 500) או אחוז (למשל 30%)" };
+    }
     if ((k === "hero_image" || k === "hero_image_mobile") && s && !/^\/media\/p\/[a-z0-9]+$/.test(s)) return { ok: false, error: "תמונת השער לא נשמרה כמו שצריך. נסי להעלות שוב." };
     await setSetting(k as SettingKey, s);
   }

@@ -184,3 +184,72 @@ export function creditExpiry(from: string) {
   d.setMonth(d.getMonth() + rental.creditValidityMonths);
   return toISO(d);
 }
+
+/* ───────────── Money on a rental ───────────── */
+
+/**
+ * Suggested advance (מקדמה) from the setting: "500" = a fixed sum, "30%" = part of the total,
+ * "" = none (the draft terms ask for the full sum up front). Never more than what is due.
+ */
+export function advanceFor(setting: string, due: number) {
+  const s = (setting ?? "").trim();
+  if (!s || due <= 0) return 0;
+  const pct = /^(\d{1,3})\s*%$/.exec(s);
+  const v = pct ? Math.round((due * Math.min(100, Number(pct[1]))) / 100) : Math.round(Number(s.replace(/[^\d]/g, "")) || 0);
+  return Math.max(0, Math.min(due, v));
+}
+
+/** What the customer still owes: rent + extra charges − store credit − money paid (negative = Keren owes her). */
+export const balanceOf = (r: { total: number; credit_used: number; paid: number }, charges = 0) =>
+  r.total + charges - r.credit_used - r.paid;
+
+export const chargeKindHe: Record<string, string> = {
+  zipper: "רוכסן",
+  stain: "כתם",
+  damage: "נזק",
+  missing: "חסר חלק",
+  cleaning: "ניקוי מיוחד",
+  late: "איחור בהחזרה",
+  other: "חיוב נוסף",
+};
+
+/**
+ * The closing message once the items are back: what she paid, any extra charges (with Keren's
+ * note), and what happened to the security hold.
+ */
+export function finalStatementText(r: {
+  first: string; brandName: string; total: number; paid: number; creditUsed: number;
+  charges: { kind: string; amount: number; note: string }[];
+  hold: number; holdHeld: boolean; holdReleased: boolean; captured: number; instagram?: string;
+}) {
+  const chargesSum = r.charges.reduce((s, c) => s + c.amount, 0);
+  const balance = r.total + chargesSum - r.creditUsed - r.paid;
+  return [
+    `היי ${r.first}, הפריטים חזרו אלינו — תודה! 🤍`,
+    "",
+    `השכרה: ${formatPrice(r.total)}`,
+    r.creditUsed ? `שולם מזיכוי: ${formatPrice(r.creditUsed)}` : null,
+    ...r.charges.map((c) => `${chargeKindHe[c.kind] ?? "חיוב"}: ${formatPrice(c.amount)}${c.note ? ` (${c.note})` : ""}`),
+    `שולם: ${formatPrice(r.paid)}`,
+    balance > 0 ? `נשאר לתשלום: ${formatPrice(balance)}` : balance < 0 ? `יוחזר לך: ${formatPrice(-balance)}` : "הכול סגור ✓",
+    r.holdHeld
+      ? r.holdReleased
+        ? r.captured > 0
+          ? `ממסגרת הביטחון נגבו ${formatPrice(r.captured)}, והיתרה שוחררה.`
+          : `מסגרת הביטחון (${formatPrice(r.hold)}) שוחררה.`
+        : "מסגרת הביטחון תשוחרר בקרוב."
+      : null,
+    "",
+    "היה לנו כיף להלביש אותך. נשמח לראות תמונות מהאירוע" + (r.instagram ? ` ולתייג אותנו ${r.instagram}` : "") + ".",
+    r.brandName,
+  ].filter((l) => l !== null).join("\n");
+}
+
+export const paymentMethodHe: Record<string, string> = { bit: "ביט", paybox: "פייבוקס", cash: "מזומן", card: "אשראי", transfer: "העברה", credit: "זיכוי" };
+export const paymentKindHe: Record<string, string> = {
+  advance: "מקדמה", payment: "תשלום", refund: "החזר", damage: "תשלום על חיובים", deposit_hold: "מסגרת ביטחון נלקחה", deposit_release: "מסגרת שוחררה",
+};
+
+const heDateY = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
+/** "10 בדצמבר 2027" — for dates a year away (credit expiry). */
+export const formatDateY = (s: string) => heDateY.format(fromISO(s));

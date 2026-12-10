@@ -107,6 +107,7 @@ const SCHEMA = [
     kind TEXT NOT NULL DEFAULT 'payment',
     method TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
+    origin TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     removed_at TEXT NOT NULL DEFAULT ''
   )`,
@@ -240,6 +241,17 @@ const COLUMNS = [
   `CREATE UNIQUE INDEX IF NOT EXISTS rentals_number ON rentals(number)`,
 ];
 
+/**
+ * Data moves that must run after COLUMNS, one by one. Each is idempotent.
+ *  - Rentals from before the payments ledger: their single "paid" number becomes one ledger row,
+ *    so the ledger (and the paid column derived from it) starts from what Keren already recorded.
+ */
+const MIGRATIONS = [
+  `INSERT INTO rental_payments (id, rental_id, amount, kind, method, note, origin, created_at)
+   SELECT 'legacy' || id, id, paid, 'payment', '', 'נרשם לפני רישום התשלומים המפורט', 'legacy', updated_at FROM rentals
+   WHERE paid > 0 AND NOT EXISTS (SELECT 1 FROM rental_payments p WHERE p.rental_id = rentals.id)`,
+];
+
 let ready: Promise<void> | null = null;
 
 export async function db(): Promise<D1Database> {
@@ -247,6 +259,7 @@ export async function db(): Promise<D1Database> {
   if (!ready) {
     ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)))
       .then(() => Promise.all(COLUMNS.map((c) => env.DB.prepare(c).run().catch(() => null)))) // "duplicate column" once added
+      .then(async () => { for (const m of MIGRATIONS) await env.DB.prepare(m).run(); })
       .then(() => undefined);
     ready.catch(() => { ready = null; });
   }

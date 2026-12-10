@@ -1,14 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, normPhone, listItems, setPrices, getLead, insertLead, openLeadForCustomer, setCustomerEmailIfEmpty, addSubscriber, isEmail, normEmail,
-  getLeadByToken, ensureLeadToken, recordCustomerAction, bookedFittings, getSettings } from "@/server/repo";
+  getLeadByToken, ensureLeadToken, recordCustomerAction, bookedFittings, getSettings, getRental, rentalFingerprint } from "@/server/repo";
 import { isRef } from "@/lib/inquiry";
 import { freeSlots, parseRules, slotRangeEnd } from "@/lib/slots";
 import { formatFitting, nowIL } from "@/lib/fitting";
-import { formatDate } from "@/lib/rental";
-import { applySetPrices } from "@/lib/sets";
-import { addDays } from "@/lib/rental";
+import { formatDate, addDays, priceRental } from "@/lib/rental";
+import { setSizes } from "@/lib/sets";
+import { rental } from "@/config/brand";
+import { formatPrice } from "@/lib/format";
+import { logEvent, getContractByToken, signContract } from "@/server/rentals";
+import { namesMatch } from "@/lib/contract";
 
 /**
  * Public: a customer sends a rental request from the website. Live pieces are
@@ -18,7 +22,7 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
   const phone = normPhone(String(input.phone ?? ""));
   const name = String(input.name ?? "").trim().slice(0, 120);
   const event = String(input.eventDate ?? "");
-  const extra = Math.min(3, Math.max(0, Math.round(Number(input.extraDays) || 0)));
+  const extra = Math.min(rental.maxExtraDays, Math.max(0, Math.round(Number(input.extraDays) || 0)));
   if (!/^0\d{8,9}$/.test(phone)) return { ok: false as const, error: "נא להזין מספר טלפון תקין" };
   if (!name) return { ok: false as const, error: "נא להזין שם" };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
@@ -38,27 +42,30 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
   const lead = input.leadToken ? await getLeadByToken(String(input.leadToken)) : null;
   const existing = lead?.customer ?? (await findCustomerByPhone(phone));
   const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email: "", notes: "נוספה מבקשה באתר" }));
-  // Full-outfit price when every published piece of a set is requested together.
-  const [published, prices] = items.some((i) => i.set_id) ? await Promise.all([listItems("published"), setPrices()]) : [[], {} as Record<string, number>];
-  const priced = applySetPrices(items.map((i) => ({
-    id: i.id,
-    price: i.rental_price,
-    set: i.set_id,
-    setSize: i.set_id ? published.filter((o) => o.set_id === i.set_id).length : 1,
-    setPrice: i.set_id ? prices[i.set_id] ?? 0 : 0,
-  })));
-  const total = priced.reduce((s, l) => s + l.final, 0) + items.length * extra * 100;
-  const { id: rentalId } = await createRental({
+  // Same pricing rule as the admin (set price only when every piece of the outfit is there).
+  const [all, prices] = await Promise.all([listItems(), setPrices()]);
+  const sizes = setSizes(all);
+  const p = priceRental(
+    items.map((i) => ({ item_id: i.id, list_price: i.rental_price, set: i.set_id, setSize: i.set_id ? sizes[i.set_id] ?? 1 : 1, setPrice: i.set_id ? prices[i.set_id] ?? 0 : 0 })),
+    { extraDays: extra },
+  );
+  const created = await createRental({
     customer_id: customerId,
     event_date: event,
     pickup_date: pickup,
     return_date: ret,
     status: "request",
-    total,
+    total: p.total,
     notes: existing && existing.name !== name ? `שם בבקשה: ${name}` : "",
     source: "site",
-    lines: priced.map((l) => ({ item_id: l.id, price: l.final })),
+    lines: p.lines.map((l) => ({ item_id: l.item_id, price: l.price, list_price: l.list_price })),
+    extra_days: p.extraDays,
+    extra_day_fee: p.extraDayFee,
+    set_discount: p.setDiscount,
   });
+  if (!created) return { ok: false as const, error: "אחד הפריטים כבר משוריין בתאריכים האלה. נסי תאריך אחר." };
+  const rentalId = created.id;
+  await logEvent(rentalId, "create", `בקשה מהאתר: ${formatPrice(p.total)}`);
   if (lead && (lead.status === "new" || lead.status === "fitting")) {
     await recordCustomerAction(lead.id, `שלחה בקשת השכרה לאירוע ב${formatDate(event)}`, { status: "won", rental_id: rentalId });
   }
@@ -164,6 +171,34 @@ export async function updateInquiryByToken(token: string, input: { eventDate?: s
   if (event && !/^\d{4}-\d{2}-\d{2}$/.test(event)) return { ok: false as const, error: "תאריך לא תקין" };
   const wanted = String(input.wanted ?? "").trim().slice(0, 1000);
   await recordCustomerAction(l.id, "עדכנה פרטים", { event_date: event || l.event_date, wanted: wanted || l.wanted });
+  revalidatePath("/admin", "layout");
+  return { ok: true as const };
+}
+
+/* ───────────── Rental contract (/c/<token>) ───────────── */
+
+/**
+ * The customer signs her contract: only the latest one, only once, only while it still matches
+ * the rental (Keren may have changed something since she sent the link).
+ */
+export async function signContractAction(token: string, name: string, agreed: boolean) {
+  const c = await getContractByToken(String(token ?? ""));
+  if (!c) return { ok: false as const, error: "הקישור לא נמצא." };
+  if (c.signed_at) return { ok: false as const, error: "החוזה כבר נחתם. תודה!" };
+  if (c.superseded_at) return { ok: false as const, error: "החוזה הזה הוחלף בגרסה חדשה. בקשי מקרן את הקישור העדכני." };
+  const typed = String(name ?? "").trim().slice(0, 120);
+  if (!agreed) return { ok: false as const, error: "יש לסמן שקראת ואת מסכימה לתנאים" };
+  let snap: { customer?: { name?: string }; fp?: string } = {};
+  try { snap = JSON.parse(c.snapshot); } catch { /* empty */ }
+  if (!namesMatch(typed, snap.customer?.name ?? "")) return { ok: false as const, error: "השם המלא לא תואם לשם בחוזה. כתבי שם פרטי ושם משפחה." };
+  const r = await getRental(c.rental_id);
+  if (!r || r.status === "cancelled") return { ok: false as const, error: "ההשכרה הזאת כבר לא פעילה. כתבי לקרן בוואטסאפ." };
+  if (snap.fp !== rentalFingerprint(r, r.lines)) return { ok: false as const, error: "פרטי ההשכרה השתנו מאז שהחוזה נשלח. בקשי מקרן קישור מעודכן." };
+  const h = await headers();
+  const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const ok = await signContract(c.token, typed, ip, h.get("user-agent") ?? "");
+  if (!ok) return { ok: false as const, error: "החוזה כבר נחתם או הוחלף." };
+  await logEvent(c.rental_id, "contract", `החוזה נחתם בטלפון ע״י ${typed}`);
   revalidatePath("/admin", "layout");
   return { ok: true as const };
 }
