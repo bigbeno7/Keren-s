@@ -15,8 +15,13 @@ export const brand = {
   /** Season line on the home cover (change each season). */
   seasonEn: "Winter Edit 26",
   /** Home page photos chosen by hand: item code + gallery position (0 = first photo). Missing items are skipped. */
-  homeEditorial: [{ id: "KR-DK5XIEXQ", photo: 1 }, { id: "KR-FMXW94NQ", photo: 1 }],
-  homeFitting: { id: "KR-KWH7TYXP", photo: 1 },
+  // `image` (optional) replaces the item's own photo; the card still links to the item.
+  // AI-generated campaign images (approved in the Media Hub index) live in public/images/*-ai.jpg.
+  homeEditorial: [
+    { id: "KR-6UEADWA5", photo: 0, image: "/images/editorial-ivory-suit-ai.jpg" },
+    { id: "KR-FMXW94NQ", photo: 1 },
+  ] as { id: string; photo: number; image?: string }[],
+  homeFitting: { id: "KR-UKJY7MQD", photo: 0, image: "/images/fitting-atelier-ai.jpg" } as { id: string; photo: number; image?: string },
   instagramHandle: "@kerens.boutique",
   email: "hello@kerensluxury.com",
   phone: "03-000-0000",

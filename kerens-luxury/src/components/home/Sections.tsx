@@ -101,9 +101,9 @@ export function NewArrivals() {
 }
 
 /* A hand-picked photo of a live item (brand.homeEditorial / homeFitting); null if the item is gone. */
-function picked(products: ReturnType<typeof useCatalog>, ref: { id: string; photo: number }) {
+function picked(products: ReturnType<typeof useCatalog>, ref: { id: string; photo: number; image?: string }) {
   const p = products.find((x) => x.id === ref.id);
-  const src = p?.images.filter(Boolean)[ref.photo];
+  const src = ref.image || p?.images.filter(Boolean)[ref.photo];
   return p && src ? { p, src } : null;
 }
 
@@ -118,7 +118,7 @@ export function Editorial() {
         {pair.map(({ p, src }, i) => (
           <Reveal key={p.id} delay={i * 0.1} className={i === 1 ? "md:pt-40" : ""}>
             <Link href={`/product/${p.slug}`} className="group block">
-              <div className="frame relative aspect-[4/5] overflow-hidden">
+              <div className="frame relative aspect-[2/3] overflow-hidden">
                 <Image src={src} alt={p.nameHe} fill sizes="(min-width: 768px) 50vw, 100vw" className="grade object-cover transition-transform duration-[1.8s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]" />
               </div>
               <div className="mt-4 flex items-baseline justify-between gap-4">
@@ -144,7 +144,7 @@ export function FittingBand() {
     <section className="bg-linen" aria-labelledby="fit-title">
       <div className="mx-auto grid max-w-[1600px] md:grid-cols-2">
         <div className="relative aspect-[4/5] md:aspect-auto md:min-h-[640px]">
-          <Image src={img} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="grade object-cover" />
+          <Image src={img} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="grade object-cover object-[50%_25%]" />
         </div>
         <Reveal className="flex flex-col justify-center px-6 py-16 md:px-16 md:py-24 lg:px-24">
           <p lang="en" dir="ltr" className="label text-right text-taupe">By appointment</p>
