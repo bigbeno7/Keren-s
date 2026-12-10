@@ -35,6 +35,11 @@ export function MobileMenu() {
   const { menuOpen, setMenuOpen, notify } = useStore();
   const close = () => setMenuOpen(false);
   useEscape(menuOpen, close);
+  // Keren's pick: the first home editorial item (a live item, so the link never 404s); hidden if it is gone.
+  const products = useCatalog();
+  const pickRef = brand.homeEditorial[0];
+  const pickItem = products.find((x) => x.id === pickRef?.id && x.live);
+  const pick = pickItem ? { href: `/product/${pickItem.slug}`, img: pickRef.image || pickItem.images.filter(Boolean)[0] } : null;
   const items = [...navLinks, { href: "/fitting", he: "קביעת מדידה", en: "Private Fitting" }, { href: "/terms", he: "תקנון השכרה", en: "Rental Terms" }, { href: "/lend", he: "השכירי דרכנו", en: "Lend with us" }];
 
   return (
@@ -76,9 +81,10 @@ export function MobileMenu() {
             transition={{ delay: 0.75, duration: 0.8 }}
             className="mt-auto space-y-6 px-6 pt-10 safe-bottom"
           >
-            <Link href="/product/chanel-tweed-ruffle-coat" onClick={close} className="flex items-center gap-4 bg-cream p-3">
+            {pick && (
+            <Link href={pick.href} onClick={close} className="flex items-center gap-4 bg-cream p-3">
               <div className="relative h-20 w-16 shrink-0 overflow-hidden">
-                <Image src="/images/rtw-coat.jpg" alt="" fill sizes="64px" className="grade object-cover" />
+                <Image src={pick.img} alt="" fill sizes="64px" className="grade object-cover object-top" />
               </div>
               <div className="text-sm">
                 <p className="eyebrow text-taupe">The Edit</p>
@@ -86,6 +92,7 @@ export function MobileMenu() {
               </div>
               <ArrowLeft strokeWidth={1.25} className="ms-auto h-4 w-4" />
             </Link>
+            )}
             <div className="flex items-center justify-between text-[0.82rem] text-mocha">
               <button type="button" onClick={() => notify("אזור אישי — בקרוב", "התחברות לקוחות אינה חלק מאב-הטיפוס.")} className="link-luxe">
                 התחברות
