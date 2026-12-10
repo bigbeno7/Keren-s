@@ -5,6 +5,8 @@ import { todayIL } from "@/lib/rental";
 import { MetaForm } from "@/components/admin/MetaForm";
 import { OpenAIKeyForm } from "@/components/admin/OpenAIKeyForm";
 import { PageTitle } from "@/components/admin/ui";
+import Link from "next/link";
+import { helpGuides } from "@/lib/help";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { HeroImageForm } from "@/components/admin/HeroImageForm";
 import { PasswordForm } from "@/components/admin/PasswordForm";
@@ -20,6 +22,9 @@ export default async function SettingsPage() {
   return (
     <>
       <PageTitle title="הגדרות" />
+      <Link href="/admin/help" className="mb-4 flex min-h-12 items-center justify-between rounded-xl bg-cream px-4 py-3 text-[0.92rem]">
+        <span>עזרה ומדריכים</span><span className="text-taupe">{helpGuides.length} מדריכים ←</span>
+      </Link>
       <HeroImageForm image={s.hero_image} mobile={s.hero_image_mobile} />
       <SettingsForm settings={s} />
       <div className="mt-4"><FittingBlocks blocks={blocks} affected={affected} /></div>

@@ -63,7 +63,10 @@ export default async function Dashboard() {
   const hello = hour < 12 ? "בוקר טוב" : hour < 18 ? "צהריים טובים" : "ערב טוב";
   return (
     <>
-      <h1 className="display text-[2rem]">{hello}, קרן</h1>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="display text-[2rem]">{hello}, קרן</h1>
+        <Link href="/admin/help" aria-label="עזרה ומדריכים" title="עזרה ומדריכים" className="mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full border border-espresso/15 bg-white text-[1.05rem] text-mocha active:bg-cream">?</Link>
+      </div>
       <p className="text-[0.95rem] text-taupe">
         {d.counts.active} השכרות פעילות · {d.counts.published} פריטים באתר · {d.counts.customers} לקוחות
       </p>
