@@ -37,6 +37,8 @@ export interface Customer {
   email: string;
   notes: string;
   created_at: string;
+  /** How she wants her contract: whatsapp | sms | email ('' = not asked yet). */
+  contract_via?: string;
 }
 
 export type RentalStatus = "request" | "confirmed" | "picked_up" | "returned" | "cancelled";
@@ -736,6 +738,11 @@ export async function fittingsOn(date: string) {
 export async function openLeadForCustomer(customerId: string) {
   const r = await first<LeadRow>("SELECT * FROM leads WHERE customer_id = ? AND status IN ('new','fitting') ORDER BY created_at DESC LIMIT 1", customerId);
   return r ? (await hydrateLeads([r]))[0] : null;
+}
+/** Remember how she wants her contract, and her e-mail when she chose e-mail. */
+export async function setCustomerContractVia(id: string, via: string, email = "") {
+  if (email) await run("UPDATE customers SET contract_via = ?, email = ? WHERE id = ?", via, email, id);
+  else await run("UPDATE customers SET contract_via = ? WHERE id = ?", via, id);
 }
 export async function setCustomerEmailIfEmpty(id: string, email: string) {
   await run("UPDATE customers SET email = ? WHERE id = ? AND email = ''", email, id);

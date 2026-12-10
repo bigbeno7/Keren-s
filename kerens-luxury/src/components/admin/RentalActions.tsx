@@ -150,7 +150,7 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
       </Card>
 
       {/* ── Contract ── */}
-      {r.status !== "cancelled" && r.status !== "request" && <ContractCard r={r} tr={tr} openWA={openWA} />}
+      {r.status !== "cancelled" && r.status !== "request" && <ContractCard r={r} tr={tr} />}
 
       {/* ── Payments ── */}
       <PaymentsCard r={r} tr={tr} balance={balance} payments={payments} charges={charges} paymentLink={paymentLink} paymentNote={paymentNote} advanceSetting={advanceSetting} openWA={openWA} />
@@ -170,18 +170,43 @@ export function RentalActions({ r, hold, balance, payments, charges, photoCounts
   );
 }
 
-function ContractCard({ r, tr, openWA }: { r: RentalFull; tr: T.TextRental; openWA: (t: string, log?: string) => void }) {
-  const { act, pending, error } = useAct();
+const VIAS = [{ id: "whatsapp", he: "וואטסאפ" }, { id: "sms", he: "SMS" }, { id: "email", he: "אימייל" }];
+
+/** sms: needs "&body=" on iPhone and "?body=" elsewhere. */
+function smsTo(phone: string, body: string) {
+  const d = phone.replace(/[^\d+]/g, "");
+  if (!d) return null;
+  const ios = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+  return `sms:${d}${ios ? "&" : "?"}body=${encodeURIComponent(body)}`;
+}
+function mailTo(email: string, subject: string, body: string) {
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function ContractCard({ r, tr }: { r: RentalFull; tr: T.TextRental }) {
+  const { act, pending, error, setError } = useAct();
   const s = contractStateHe[r.contract.state];
   const url = (token: string) => `${window.location.origin}/c/${token}`;
-  const issue = () => {
-    // Open the WhatsApp tab right away (phones block pop-ups opened after an await), then fill it in.
-    const w = window.open("about:blank", "_blank");
-    act(() => createContractAction(r.id), (res) => {
-      const link = r.customer?.phone ? waTo(r.customer.phone, T.contractText(tr, url(String(res.data)))) : null;
-      if (w && link) w.location.href = link; else w?.close();
+  const phone = r.customer?.phone ?? "";
+  const [via, setVia] = useState(r.customer?.contract_via || (phone ? "whatsapp" : "email"));
+  const [email, setEmail] = useState(r.customer?.email ?? "");
+  const send = (resend: boolean) => {
+    if (via !== "email" && !phone) { setError("ללקוחה אין מספר טלפון — בחרי אימייל"); return; }
+    if (via === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError("הקלידי כתובת אימייל תקינה"); return; }
+    // WhatsApp opens in a new tab right away (phones block pop-ups opened after an await); SMS and e-mail open their app.
+    const w = via === "whatsapp" ? window.open("about:blank", "_blank") : null;
+    act(() => createContractAction(r.id, via, email.trim(), resend), (res) => {
+      const body = T.contractText(tr, url(String(res.data)));
+      if (via === "whatsapp") {
+        const link = waTo(phone, body);
+        if (w && link) w.location.href = link; else w?.close();
+      } else {
+        const link = via === "sms" ? smsTo(phone, body) : mailTo(email.trim(), `חוזה השכרה – ${brand.name}`, body);
+        if (link) window.location.href = link;
+      }
     });
   };
+  const canSend = r.contract.state !== "signed" && r.contract.state !== "paper";
   return (
     <Card className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -190,13 +215,23 @@ function ContractCard({ r, tr, openWA }: { r: RentalFull; tr: T.TextRental; open
       </div>
       {r.contract.state === "signed" && <p className="text-[0.85rem] text-taupe">נחתם ע״י {r.contract.signed_name}</p>}
       {r.contract.state === "stale_signed" && <p className="text-[0.85rem] text-[#7a3a24]">משהו בהשכרה השתנה אחרי החתימה (תאריכים, פריטים, מחיר או מצב במסירה). הפיקי חוזה מעודכן ושלחי לחתימה.</p>}
+      {canSend && (
+        <div className="space-y-2">
+          <p className="text-[0.85rem] text-taupe">איך היא רוצה לקבל את החוזה?</p>
+          <Choice label="איך היא רוצה לקבל את החוזה?" value={via} options={VIAS} onChange={(v) => { setVia(v); setError(""); }} />
+          {via === "email" && (
+            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" dir="ltr" placeholder="name@example.com" aria-label="אימייל של הלקוחה" className={inputCls} />
+          )}
+          {via !== "email" && !phone && <p className="text-[0.85rem] text-[#7a3a24]">ללקוחה אין מספר טלפון. אפשר לשלוח באימייל.</p>}
+        </div>
+      )}
       {r.contract.state === "pending" ? (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => openWA(T.contractText(tr, url(r.contract.token)), "חוזה נשלח שוב")} className={btnGhost}><MessageCircle className="h-4 w-4" strokeWidth={1.4} /> שליחה שוב</button>
+          <button type="button" disabled={pending} onClick={() => send(true)} className={btnGhost}><MessageCircle className="h-4 w-4" strokeWidth={1.4} /> שליחה שוב</button>
           <a href={`/c/${r.contract.token}`} target="_blank" rel="noopener" className={btnGhost}>פתיחה כאן</a>
         </div>
-      ) : r.contract.state !== "signed" && r.contract.state !== "paper" ? (
-        <button type="button" disabled={pending} onClick={issue} className={cn(btnPrimary, "w-full")}><FileSignature className="h-4 w-4" strokeWidth={1.4} /> {pending ? "מפיקה…" : "הפקת חוזה ושליחה לחתימה"}</button>
+      ) : canSend ? (
+        <button type="button" disabled={pending} onClick={() => send(false)} className={cn(btnPrimary, "w-full")}><FileSignature className="h-4 w-4" strokeWidth={1.4} /> {pending ? "מפיקה…" : "הפקת חוזה ושליחה לחתימה"}</button>
       ) : null}
       <Link href={`/admin/rentals/${r.id}/contract`} className={cn(btnGhost, "w-full")}><Printer className="h-4 w-4" strokeWidth={1.4} /> הדפסה / PDF</Link>
       <p className="text-[0.78rem] text-taupe">נוסח החוזה הוא טיוטה — לאישור קרן ועו״ד.</p>

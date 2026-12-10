@@ -5,7 +5,7 @@ import { requireAdmin } from "@/server/auth";
 import { db, now, newId, all, first } from "@/server/db";
 import {
   getRental, getItem, listItems, setPrices, conflicts, createRental, updateRental, getLead, setLeadStatus, openLeadForCustomer, getCustomer,
-  leadForRental, patchLead, appendLeadNote,
+  leadForRental, patchLead, appendLeadNote, setCustomerContractVia, isEmail,
   depositOf, rentalFingerprint, type RentalFull, type Item, type Clash,
 } from "@/server/repo";
 import {
@@ -553,13 +553,28 @@ export async function restoreRentalAction(id: string): Promise<Result> {
 
 /* ───────────── Contract ───────────── */
 
-export async function createContractAction(id: string): Promise<Result<string>> {
+const VIA_HE: Record<string, string> = { whatsapp: "בוואטסאפ", sms: "ב-SMS", email: "באימייל" };
+
+/** Issues a contract (or, with resend, only records another send) and remembers how she wants to get it. */
+export async function createContractAction(id: string, via = "whatsapp", email = "", resend = false): Promise<Result<string>> {
   await requireAdmin();
   const r = await getRental(id);
   if (!r || !r.customer) return { ok: false, error: "ההשכרה לא נמצאה" };
   if (r.status === "cancelled") return { ok: false, error: "ההשכרה בוטלה" };
+  if (!VIA_HE[via]) via = "whatsapp";
+  const mail = text(email, 120).trim();
+  if (via === "email") {
+    if (!mail || !isEmail(mail)) return { ok: false, error: "חסרה כתובת אימייל תקינה" };
+  } else if (!r.customer.phone) return { ok: false, error: "ללקוחה אין מספר טלפון" };
+  await setCustomerContractVia(r.customer.id, via, via === "email" ? mail : "");
+  if (resend) {
+    if (!r.contract.token) return { ok: false, error: "עוד לא הופק חוזה" };
+    await logEvent(id, "message", `החוזה נשלח שוב ${VIA_HE[via]}`);
+    done();
+    return { ok: true, data: r.contract.token };
+  }
   const token = await createContract(id, TERMS_VERSION, contractSnapshotFor(r, await listCharges(id)));
-  await logEvent(id, "contract", "הופק חוזה לחתימה");
+  await logEvent(id, "contract", `הופק חוזה לחתימה ונשלח ${VIA_HE[via]}`);
   done();
   return { ok: true, data: token };
 }

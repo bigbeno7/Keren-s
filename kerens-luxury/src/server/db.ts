@@ -209,6 +209,8 @@ const SCHEMA = [
 
 /** Columns added after launch (ALTER fails harmlessly when the column already exists). */
 const COLUMNS = [
+  // Customers: how she wants to receive her contract (whatsapp | sms | email).
+  `ALTER TABLE customers ADD COLUMN contract_via TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE items ADD COLUMN info_images TEXT NOT NULL DEFAULT '[]'`,
   `ALTER TABLE rentals ADD COLUMN prev_status TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE items ADD COLUMN set_id TEXT NOT NULL DEFAULT ''`,
