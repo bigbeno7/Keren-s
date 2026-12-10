@@ -68,3 +68,6 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
   (Cloudflare API token). The admin does not record whether a photo came from AI Studio, so
   classification of site photos is by inspection.
 - The KERENS-LUXURY cloud environment allows `kerensluxury.com` for this (read-only GETs).
+- 2026-12-10, batch claude_001: the new home cover (AI-generated, invented model wearing KR-ZH4D4GIC +
+  KR-XWTPA2TY), desktop and phone versions, copied to `06 - Website Media`; approved by Ben 2026-12-10.
+  In the repo as `public/images/hero-cover-ai*.jpg` (the hero default; a cover set in admin settings overrides it).
