@@ -11,6 +11,7 @@ export const rentalStatus: Record<RentalStatus, { he: string; tone: string }> = 
 export const paymentStatus: Record<PaymentStatus, { he: string; tone: string }> = {
   unpaid: { he: "לא שולם", tone: "bg-[#f4dcd3] text-[#7a3a24]" },
   requested: { he: "נשלחה בקשת תשלום", tone: "bg-[#f3e3c3] text-[#6b4a12]" },
+  partial: { he: "שולם חלקית", tone: "bg-[#f3e3c3] text-[#6b4a12]" },
   paid: { he: "שולם", tone: "bg-[#e3e9dd] text-[#3d5230]" },
 };
 

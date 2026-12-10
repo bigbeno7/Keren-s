@@ -8,7 +8,7 @@ import { cn } from "@/lib/format";
 
 const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
-export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string } }) {
+export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; advance_amount: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string } }) {
   const [days, setDays] = useState<number[]>(settings.fitting_days.split(",").filter(Boolean).map(Number));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -28,6 +28,9 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
         {settings.payment_link && <PayQRButton link={settings.payment_link} className="w-full" />}
         <Field label="הערה בבקשת תשלום" hint="אם תכתבי כאן משהו, הוא יחליף את שורת ברירת המחדל ('אפשר לשלם בביט או בפייבוקס למספר…')">
           <textarea name="payment_note" defaultValue={settings.payment_note} rows={2} className={cn(inputCls, "h-auto py-3")} />
+        </Field>
+        <Field label="מקדמה לשריון" hint="לא חובה (טיוטה — לפי ההחלטה שלך). סכום קבוע (500) או אחוז מהסכום (30%). ריק = מבקשים את כל הסכום, כמו בתקנון היום.">
+          <input name="advance_amount" defaultValue={settings.advance_amount} dir="ltr" placeholder="500 / 30%" className={cn(inputCls, "text-right")} />
         </Field>
       </Card>
       <Card className="space-y-4">

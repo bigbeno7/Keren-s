@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getItem, rentalsForItem, getInternal, listItems, setPrices } from "@/server/repo";
 import { postsForItem } from "@/server/social";
+import { listBlocks } from "@/server/rentals";
+import { ItemBlocks } from "@/components/admin/ItemBlocks";
 import { SocialCard } from "@/components/admin/SocialCard";
 import { ItemForm } from "@/components/admin/ItemForm";
 import { Card, Chip, PageTitle } from "@/components/admin/ui";
@@ -15,6 +17,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
   await requireAdmin();
   const { id } = await params;
   const [item, rentals, posts, token, pageId, igId, all, prices] = await Promise.all([getItem(id), rentalsForItem(id), postsForItem(id), getInternal("meta_token"), getInternal("meta_page_id"), getInternal("meta_ig_id"), listItems(), setPrices()]);
+  const blocks = await listBlocks(id);
   if (!item) notFound();
   return (
     <>
@@ -33,6 +36,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
           posts={posts.map((p) => ({ network: p.network, permalink: p.permalink, created_at: p.created_at }))}
         />
       )}
+      <ItemBlocks itemId={item.id} blocks={blocks} />
       <h2 className="mt-10 mb-3 text-[1.1rem]">היסטוריית השכרות</h2>
       {rentals.length === 0 ? (
         <p className="text-[0.95rem] text-taupe">עוד לא הושכר.</p>

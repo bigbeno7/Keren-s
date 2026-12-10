@@ -54,3 +54,35 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
     </div>
   );
 }
+
+/** Full-height sheet over the page (phone first). Presentational: the caller owns `open`. */
+export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex flex-col bg-ivory">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-espresso/8 px-4 pt-[env(safe-area-inset-top)]">
+        <p className="text-[1.05rem]">{title}</p>
+        <button type="button" onClick={onClose} className="h-11 px-2 text-[0.95rem] text-mocha underline underline-offset-4">סגירה</button>
+      </div>
+      <div className="mx-auto w-full max-w-xl flex-1 space-y-4 overflow-y-auto px-4 py-4">{children}</div>
+      {footer && <div className="mx-auto w-full max-w-xl shrink-0 border-t border-espresso/8 bg-ivory px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">{footer}</div>}
+    </div>
+  );
+}
+
+/** One-choice chips (big tap targets). */
+export function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; he: string }[]; onChange: (v: T) => void; label?: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)}
+          className={cn("h-11 rounded-full border px-4 text-[0.92rem]", value === o.id ? "border-espresso bg-espresso text-ivory" : "border-espresso/15 bg-white")}>
+          {o.he}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const alertCls = "rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.9rem] text-[#7a3a24]";
+export const okCls = "rounded-xl bg-[#e3e9dd] px-4 py-3 text-[0.9rem] text-[#3d5230]";
+export const noteCls = "rounded-xl bg-[#f3e3c3] px-4 py-3 text-[0.9rem] text-[#6b4a12]";

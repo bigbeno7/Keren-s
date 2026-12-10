@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle, Phone } from "lucide-react";
 import { getCustomer, rentalsForCustomer, leadsForCustomer } from "@/server/repo";
+import { creditsFor } from "@/server/rentals";
 import { LeadCard } from "@/components/admin/LeadCard";
 import { CustomerForm } from "@/components/admin/CustomerForm";
 import { Card, Chip, PageTitle, btnGhost, AddButton } from "@/components/admin/ui";
 import { rentalStatus, paymentStatus } from "@/components/admin/labels";
 import { waTo } from "@/components/admin/wa";
-import { formatDate } from "@/lib/rental";
+import { formatDate, formatDateY, todayIL } from "@/lib/rental";
 import { formatPrice } from "@/lib/format";
 
 export const metadata = { title: "לקוחה" };
@@ -16,13 +17,20 @@ export const metadata = { title: "לקוחה" };
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const [c, rentals, leads] = await Promise.all([getCustomer(id), rentalsForCustomer(id), leadsForCustomer(id)]);
+  const [c, rentals, leads, credits] = await Promise.all([getCustomer(id), rentalsForCustomer(id), leadsForCustomer(id), creditsFor(id)]);
   if (!c) notFound();
+  const today = todayIL();
+  const active = credits.filter((x) => x.expires_at >= today && x.left > 0);
+  const creditLeft = active.reduce((s, x) => s + x.left, 0);
   const wa = c.phone ? waTo(c.phone, `היי ${c.name.split(" ")[0]}, כאן קרן מ-KEREN’S 🤍`) : null;
-  const spent = rentals.filter((r) => r.status !== "cancelled").reduce((s, r) => s + r.paid, 0);
+  // Money actually kept: payments minus refunds, on every rental (a cancelled one may have kept its payment).
+  const spent = rentals.reduce((s, r) => s + r.paid, 0);
   return (
     <>
       <PageTitle title={c.name} sub={`${rentals.length} השכרות · שולם ${formatPrice(spent)}`} action={<AddButton href={`/admin/rentals/new?customer=${c.id}`} label="השכרה" />} />
+      {creditLeft > 0 && (
+        <p className="mb-4"><Chip tone="bg-[#e3e9dd] text-[#3d5230]">זיכוי פעיל {formatPrice(creditLeft)} עד {formatDateY(active[0].expires_at)}</Chip></p>
+      )}
       {c.phone && (
         <div className="mb-5 grid grid-cols-2 gap-2">
           <a href={`tel:${c.phone}`} className={btnGhost}><Phone strokeWidth={1.4} className="h-4 w-4" /> חיוג</a>
