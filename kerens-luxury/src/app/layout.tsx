@@ -24,7 +24,8 @@ export const metadata: Metadata = {
     url: brand.siteUrl,
     title: `${brand.nameAscii} | השכרת שמלות ערב יוקרתיות לאירועים`,
     description,
-    images: [{ url: "/images/hero-atelier.jpg", alt: "KEREN'S — השכרת שמלות ערב יוקרתיות" }],
+    // WhatsApp shows the preview image only when it is small (keep it under ~300 KB) and 1200x630.
+    images: [{ url: "/images/og-share.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "KEREN'S — השכרת שמלות ערב יוקרתיות" }],
   },
   twitter: { card: "summary_large_image" },
   icons: { icon: [{ url: "/app-icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/app-icons/apple-touch-icon.png" },

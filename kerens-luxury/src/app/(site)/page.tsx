@@ -16,7 +16,7 @@ const business = {
   description: "השכרת שמלות ערב ופריטי יוקרה מבתי האופנה הגדולים לאירועים — חתונה, בר מצווה, חינה וערב גאלה. לבוש צנוע ומהודר.",
   url: brand.siteUrl,
   logo: `${brand.siteUrl}/app-icons/icon-512.png`,
-  image: `${brand.siteUrl}/images/hero-atelier.jpg`,
+  image: `${brand.siteUrl}/images/og-share.jpg`,
   telephone: `+${brand.whatsappIntl}`,
   email: brand.email,
   priceRange: "₪₪₪",

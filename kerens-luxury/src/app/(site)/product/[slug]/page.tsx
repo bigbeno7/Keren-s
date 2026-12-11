@@ -16,7 +16,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: p.storyHe,
     alternates: { canonical: `/product/${p.slug}` },
-    openGraph: { title, description: p.storyHe, images: p.images.slice(0, 1).map((url) => ({ url, alt: p.nameHe })) },
+    openGraph: { title, description: p.storyHe, // ?w=828 serves the small stored copy: WhatsApp drops preview images that are too large.
+    images: p.images.slice(0, 1).map((url) => ({ url: url.startsWith("/media/p/") ? `${url}?w=828` : url, alt: p.nameHe })) },
     ...(p.live ? {} : { robots: { index: false, follow: true } }),
   };
 }
