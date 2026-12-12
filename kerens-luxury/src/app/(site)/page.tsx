@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { brand } from "@/config/brand";
 import { Hero } from "@/components/home/Hero";
 import { Intro, NewArrivals, Editorial, FittingBand, HowItWorks, Trust } from "@/components/home/Sections";
-import { ShowFilm } from "@/components/home/ShowFilm";
 import { getSettings } from "@/server/repo";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -36,7 +35,6 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(business) }} />
       <Hero image={s.hero_image} imageMobile={s.hero_image_mobile} />
       <Intro />
-      <ShowFilm />
       <NewArrivals />
       <Editorial />
       <FittingBand />
