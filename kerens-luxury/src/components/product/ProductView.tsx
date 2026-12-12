@@ -327,7 +327,7 @@ function OutfitBox({ p, set }: { p: Product; set: Product[] }) {
   );
 }
 
-export function ProductView({ p, related, set = [], preview }: { p: Product; related: Product[]; set?: Product[]; preview?: "video" | "item" }) {
+export function ProductView({ p, related, set = [], preview }: { p: Product; related: Product[]; set?: Product[]; preview?: "video" | "item" | "media" }) {
   const { addToBag, inBag, setBagOpen, notify, eventDate, extraDays } = useStore();
   const d = getDesigner(p.designer);
   const c = getCondition(p.condition);
@@ -386,9 +386,9 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
         <div role="status" className="mx-auto mb-4 flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-espresso/10 bg-cream px-6 py-3 text-[0.88rem] text-mocha lg:mt-6 lg:px-12">
           <span className="flex items-baseline gap-4">
             <span lang="en" dir="ltr" className="label shrink-0 text-taupe">Preview</span>
-            <span>{preview === "video" ? "תצוגה מקדימה — הסרטון עוד לא מפורסם באתר. רק את רואה אותו." : "תצוגה מקדימה למנהלת בלבד."}</span>
+            <span>{preview === "video" ? "תצוגה מקדימה — הסרטון עוד לא מפורסם באתר. רק את רואה אותו." : preview === "media" ? "תצוגה מקדימה לאישור — המדיה החדשה עוד לא מפורסמת באתר." : "תצוגה מקדימה למנהלת בלבד."}</span>
           </span>
-          <Link href={`/admin/items/${p.id.replace(/^KR-/, "").toLowerCase()}`} className="link-luxe">חזרה לעריכת הפריט</Link>
+          <Link href={`/admin/items/${p.id.replace(/^KR-/, "").toLowerCase()}${preview === "media" ? "/media" : ""}`} className="link-luxe">{preview === "media" ? "לאישור במערכת הניהול" : "חזרה לעריכת הפריט"}</Link>
         </div>
       )}
       <div className="mx-auto grid max-w-[1600px] gap-8 lg:grid-cols-12 lg:gap-16 lg:px-12 lg:pt-8">

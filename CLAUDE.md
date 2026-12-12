@@ -74,3 +74,21 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
 - 2026-12-10, batch claude_002: two home-page images in the cover style (same invented model):
   the editorial card for KR-6UEADWA5 and the private-fitting band; copied to `06 - Website Media`, approved by Ben.
   In the repo as `public/images/editorial-ivory-suit-ai.jpg` and `fitting-atelier-ai.jpg` (set in `brand.ts`).
+
+## KEREN'S Media Connect (ChatGPT / Claude → item media)
+
+Spec and setup: `social-kit/media-connect/` (API.md, CHATGPT_INSTRUCTIONS.md, DRIVE_INBOX.md).
+Code: `kerens-luxury/src/server/connect.ts` (logic), `connect-api.ts` (tools), routes under
+`src/app/api/connect/` (`v1/…` REST, `mcp` MCP). Admin: Settings → Media Connect, House Models,
+Item → מדיה ודוגמניות.
+
+- Clients authenticate with Cloudflare secrets `CONNECT_KEY_CHATGPT` / `CONNECT_KEY_CLAUDE`. Never put a
+  key in the repo or the chat; Claude's key reaches this sandbox only as a network secret for
+  kerensluxury.com (the proxy adds the header).
+- Everything imported is `status=preview`. Only Ben/Keren publish (admin). Claude never publishes media.
+- Tables: `house_models` (HM-…), `media_assets` (med_…), `media_jobs` (job_…), `connect_log`;
+  `items.house_model` = model chosen for the next production.
+- Drive fallback: Media Hub folder `11 - Media Connect` (`Inbox/` jobs, `Results/` results). When asked to
+  process it: for each `Inbox/JOB_*.json` without `Results/RESULT_<name>.json`, POST it to
+  `/api/connect/v1/imports` with `"via":"drive"` and `idempotency_key` = the job file name, then create the
+  result file. Never move or delete inbox files.

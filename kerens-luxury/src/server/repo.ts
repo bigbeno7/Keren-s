@@ -26,6 +26,8 @@ export interface Item {
   set_id: string;
   /** A short video of the piece (stored in parts, see server/media.ts), with a still frame as poster. */
   video: ItemVideo | null;
+  /** Media Connect: house model chosen for the next photos / video of the piece ('' = none). */
+  house_model?: string;
   status: ItemStatus;
   created_at: string;
   updated_at: string;
@@ -164,7 +166,7 @@ export async function getItem(id: string) {
   const r = await first<ItemRow>("SELECT * FROM items WHERE id = ?", id);
   return r ? toItem(r) : null;
 }
-export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images" | "video">;
+export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images" | "video" | "house_model">;
 /** The item's video (its own action: saved at once, not with the item form). Old video files stay in storage. */
 export async function setItemVideo(id: string, v: ItemVideo | null) {
   await run("UPDATE items SET video = ?, updated_at = ? WHERE id = ?", v ? JSON.stringify(v) : "", now(), id);

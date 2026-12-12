@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
 import { listAllItems, nextBookingByItem, type ItemStatus, type Item } from "@/server/repo";
+import { pendingCounts } from "@/server/connect";
 import { AddButton, Chip, Empty, PageTitle, SearchBox, tabCls } from "@/components/admin/ui";
 import { itemStatus } from "@/components/admin/labels";
 import { categories } from "@/data/catalog";
@@ -28,7 +29,8 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   await requireAdmin();
   const { s = "all", q = "", size = "" } = await searchParams;
   const today = todayIL();
-  const [all, next] = await Promise.all([listAllItems(), nextBookingByItem(today)]);
+  const [all, next, pending] = await Promise.all([listAllItems(), nextBookingByItem(today), pendingCounts()]);
+  const waiting = Object.values(pending).reduce((a, b) => a + b, 0);
   const tab = tabs.find((t) => t.id === s) ?? tabs[0];
   const inTab = tab.id === "all" ? all.filter((i) => i.status !== "archived") : all.filter((i) => i.status === tab.id);
   const sizes = [...new Set(inTab.map((i) => i.size.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "he", { numeric: true }));
@@ -37,6 +39,11 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageTitle title="פריטים" sub={`${all.filter((i) => i.status === "published").length} באתר · ${all.length} סה״כ`} action={<AddButton href="/admin/items/new" label="פריט" />} />
+      {waiting > 0 && (
+        <Link href="/admin/connect" className="mb-3 flex min-h-12 items-center justify-between rounded-xl bg-[#f3e3c3] px-4 py-3 text-[0.92rem] text-[#6b4a12]">
+          <span>{waiting === 1 ? "מדיה חדשה ממתינה לאישור" : `${waiting} תמונות וסרטונים ממתינים לאישור`}</span><span>←</span>
+        </Link>
+      )}
       <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
         {tabs.map((t) => (
           <Link key={t.id} href={`/admin/items?s=${t.id}`} className={tabCls(tab.id === t.id)}>{t.he}</Link>

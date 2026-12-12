@@ -25,6 +25,10 @@ export default async function SettingsPage() {
       <Link href="/admin/help" className="mb-4 flex min-h-12 items-center justify-between rounded-xl bg-cream px-4 py-3 text-[0.92rem]">
         <span>עזרה ומדריכים</span><span className="text-taupe">{helpGuides.length} מדריכים ←</span>
       </Link>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <Link href="/admin/connect" className="flex min-h-12 items-center justify-between rounded-xl bg-cream px-4 py-3 text-[0.92rem]"><span>Media Connect</span><span className="text-taupe">←</span></Link>
+        <Link href="/admin/models" className="flex min-h-12 items-center justify-between rounded-xl bg-cream px-4 py-3 text-[0.92rem]"><span>House Models</span><span className="text-taupe">←</span></Link>
+      </div>
       <HeroImageForm image={s.hero_image} mobile={s.hero_image_mobile} />
       <SettingsForm settings={s} />
       <div className="mt-4"><FittingBlocks blocks={blocks} affected={affected} /></div>

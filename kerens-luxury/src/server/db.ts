@@ -205,6 +205,76 @@ const SCHEMA = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS fitting_blocks_date ON fitting_blocks(date)`,
+  /* ── KEREN'S Media Connect (see server/connect.ts) ── */
+  // House models: the fixed cast of AI models used for item media. id = "HM-XXXXXX".
+  `CREATE TABLE IF NOT EXISTS house_models (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    face TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    refs TEXT NOT NULL DEFAULT '[]',
+    notes TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  // Every tracked image / video of an item: imported previews and gallery media with a model.
+  // status: preview (waiting for Ben/Keren) | approved (published by them) | rejected. Never deleted.
+  `CREATE TABLE IF NOT EXISTS media_assets (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    src TEXT NOT NULL,
+    poster TEXT NOT NULL DEFAULT '',
+    w INTEGER NOT NULL DEFAULT 0,
+    h INTEGER NOT NULL DEFAULT 0,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    sha256 TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL DEFAULT '',
+    model_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'preview',
+    origin TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    ai_generated INTEGER NOT NULL DEFAULT 1,
+    generator TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    decided_at TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS media_assets_src ON media_assets(src)`,
+  `CREATE INDEX IF NOT EXISTS media_assets_item ON media_assets(item_id, status)`,
+  `CREATE INDEX IF NOT EXISTS media_assets_sha ON media_assets(sha256)`,
+  // Import jobs (API, MCP, Drive inbox). status: running | done | duplicate | failed.
+  `CREATE TABLE IF NOT EXISTS media_jobs (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    model_id TEXT NOT NULL DEFAULT '',
+    origin TEXT NOT NULL DEFAULT '',
+    idem_key TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'running',
+    error TEXT NOT NULL DEFAULT '',
+    asset_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS media_jobs_idem ON media_jobs(origin, idem_key)`,
+  `CREATE INDEX IF NOT EXISTS media_jobs_item ON media_jobs(item_id, created_at)`,
+  // Who did what through Media Connect (and the admin's decisions on that media).
+  `CREATE TABLE IF NOT EXISTS connect_log (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL DEFAULT '',
+    item_id TEXT NOT NULL DEFAULT '',
+    ok INTEGER NOT NULL DEFAULT 1,
+    detail TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS connect_log_at ON connect_log(at)`,
+  `CREATE INDEX IF NOT EXISTS connect_log_actor ON connect_log(actor, at)`,
 ];
 
 /** Columns added after launch (ALTER fails harmlessly when the column already exists). */
@@ -275,6 +345,8 @@ const COLUMNS = [
   `ALTER TABLE rentals ADD COLUMN ref TEXT NOT NULL DEFAULT ''`,
   // Photos taken off an item (or replaced by a studio render): kept, never deleted, so they can be restored.
   `ALTER TABLE items ADD COLUMN removed_images TEXT NOT NULL DEFAULT '[]'`,
+  // Media Connect: the house model chosen for the item's next photos / video ('' = none chosen).
+  `ALTER TABLE items ADD COLUMN house_model TEXT NOT NULL DEFAULT ''`,
 ];
 
 /**

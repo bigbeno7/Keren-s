@@ -155,3 +155,14 @@ export async function importItemVideo(url: string, onProgress: Progress): Promis
     v.remove();
   }
 }
+
+/** Still frame + size for a video already stored here (e.g. imported by Media Connect). */
+export async function makePoster(src: string): Promise<{ poster: string; w: number; h: number }> {
+  const v = await loadVideo(src);
+  try {
+    const still = new File([await posterOf(v)], "poster.jpg", { type: "image/jpeg" });
+    return { poster: await uploadPoster(still), w: v.videoWidth, h: v.videoHeight };
+  } finally {
+    v.remove();
+  }
+}
