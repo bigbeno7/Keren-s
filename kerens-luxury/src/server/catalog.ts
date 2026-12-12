@@ -28,7 +28,8 @@ export function itemToProduct(it: Item, held: [string, string][] = [], setIds: s
     conditionNotesHe: "",
     storyHe: it.description,
     images: it.images.length ? it.images : ["/images/story-rack.jpg"],
-    ...(it.video ? { video: it.video } : {}),
+    // Only a published video reaches the site; previews are added by the item page for the admin (?preview=1).
+    ...(it.video?.published ? { video: { src: it.video.src, poster: it.video.poster, w: it.video.w, h: it.video.h } } : {}),
     addedDaysAgo: days,
     live: true,
     held,

@@ -30,12 +30,26 @@ export interface Item {
   created_at: string;
   updated_at: string;
 }
-export interface ItemVideo { src: string; poster: string }
+/** A video of the piece. `published` false = preview only (admin), not shown on the site yet. */
+export interface ItemVideo { src: string; poster: string; w: number; h: number; published: boolean; source?: string }
 type ItemRow = Omit<Item, "images" | "info_images" | "removed_images" | "set_id" | "video"> & { images: string; info_images?: string; removed_images?: string; set_id?: string; video?: string };
+/** Only our own stored files; numbers clamped. Anything else → null. */
+export function cleanVideo(x: unknown): ItemVideo | null {
+  const v = x as Partial<ItemVideo> | null;
+  if (!v || typeof v.src !== "string" || !/^\/media\/v\/[a-z0-9]+$/.test(v.src)) return null;
+  const n = (k: unknown) => Math.max(0, Math.min(8000, Math.round(Number(k) || 0)));
+  return {
+    src: v.src,
+    poster: typeof v.poster === "string" && /^\/media\/p\/[a-z0-9]+$/.test(v.poster) ? v.poster : "",
+    w: n(v.w),
+    h: n(v.h),
+    published: v.published === true,
+    ...(typeof v.source === "string" && v.source ? { source: v.source.slice(0, 300) } : {}),
+  };
+}
 function parseVideo(raw?: string): ItemVideo | null {
   try {
-    const v = raw ? (JSON.parse(raw) as ItemVideo) : null;
-    return v && /^\/media\/v\/[a-z0-9]+$/.test(v.src) ? { src: v.src, poster: /^\/media\/p\/[a-z0-9]+$/.test(v.poster) ? v.poster : "" } : null;
+    return cleanVideo(raw ? JSON.parse(raw) : null);
   } catch { return null; }
 }
 
@@ -150,7 +164,11 @@ export async function getItem(id: string) {
   const r = await first<ItemRow>("SELECT * FROM items WHERE id = ?", id);
   return r ? toItem(r) : null;
 }
-export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images">;
+export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images" | "video">;
+/** The item's video (its own action: saved at once, not with the item form). Old video files stay in storage. */
+export async function setItemVideo(id: string, v: ItemVideo | null) {
+  await run("UPDATE items SET video = ?, updated_at = ? WHERE id = ?", v ? JSON.stringify(v) : "", now(), id);
+}
 
 /** Make `id` + `members` one set (empty `members` → take `id` out of its set). Sets left with one piece dissolve. */
 /** Full-outfit price of each set (0 / missing = no special price). */
@@ -183,16 +201,16 @@ export async function saveItem(id: string | null, v: ItemInput) {
   const t = now();
   if (id) {
     await run(
-      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, info_images=?, video=?, status=?, updated_at=? WHERE id=?`,
-      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.video ? JSON.stringify(v.video) : "", v.status, t, id,
+      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, info_images=?, status=?, updated_at=? WHERE id=?`,
+      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.status, t, id,
     );
     return id;
   }
   const nid = newId(8);
   await run(
-    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, info_images, video, status, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.video ? JSON.stringify(v.video) : "", v.status, t, t,
+    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, info_images, status, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.status, t, t,
   );
   return nid;
 }

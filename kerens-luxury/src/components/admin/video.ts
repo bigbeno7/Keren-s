@@ -13,21 +13,22 @@ const KEEP_AS_IS = 20 * 1024 * 1024; // already small enough to upload as it is
 const MAX_UPLOAD = 90 * 1024 * 1024;
 const LONG_SIDE = 1080;
 
-export interface ItemVideo { src: string; poster: string }
+export interface ItemVideo { src: string; poster: string; w: number; h: number }
 type Progress = (stage: "compress" | "upload", ratio: number) => void;
 
-function loadVideo(file: Blob): Promise<HTMLVideoElement> {
+function loadVideo(file: Blob | string): Promise<HTMLVideoElement> {
   return new Promise((resolve, reject) => {
     const v = document.createElement("video");
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
-    v.src = URL.createObjectURL(file);
+    v.src = typeof file === "string" ? file : URL.createObjectURL(file);
     // Safari plays and draws only an element that is in the page.
     Object.assign(v.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", opacity: "0", pointerEvents: "none" });
     document.body.appendChild(v);
     v.onloadeddata = () => resolve(v);
     v.onerror = () => { v.remove(); reject(new Error("הסרטון לא נפתח. נסי סרטון אחר (MP4 / MOV).")); };
+    if (typeof file === "string") v.load();
   });
 }
 
@@ -83,8 +84,8 @@ async function compress(v: HTMLVideoElement, type: string, onProgress: Progress)
   return new Blob(chunks, { type: type.split(";")[0] });
 }
 
-async function post(url: string, body?: Blob) {
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body });
+async function post(url: string, body?: Blob | string) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": typeof body === "string" ? "application/json" : "application/octet-stream" }, body });
   const j = (await r.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
   if (!r.ok || !j) throw new Error(j?.error ?? `השרת לא הגיב כמו שצריך (קוד ${r.status}). נסי שוב.`);
   return j;
@@ -121,11 +122,36 @@ export async function uploadItemVideo(file: File, onProgress: Progress): Promise
     const videoType = out === file ? (file.type === "video/quicktime" ? "video/quicktime" : file.type || "video/mp4") : out.type || "video/mp4";
     const [src, poster] = await Promise.all([
       uploadParts(out, videoType === "video/webm" || videoType === "video/quicktime" ? videoType : "video/mp4", onProgress),
-      Promise.all([resizeImage(stillFile, 1600, 0.86), resizeImage(stillFile, 640, 0.8)]).then(([full, thumb]) => uploadPhoto(full, thumb)),
+      uploadPoster(stillFile),
     ]);
-    return { src, poster };
+    return { src, poster, w: v.videoWidth, h: v.videoHeight };
   } finally {
     URL.revokeObjectURL(v.src);
+    v.remove();
+  }
+}
+
+function uploadPoster(still: File) {
+  return Promise.all([resizeImage(still, 1600, 0.86), resizeImage(still, 640, 0.8)]).then(([full, thumb]) => uploadPhoto(full, thumb));
+}
+
+/**
+ * Import a video from a link (e.g. a file ChatGPT made): the server downloads it and keeps its own copy,
+ * then the browser opens that copy for the still frame and the size. The file is kept as it is.
+ */
+export async function importItemVideo(url: string, onProgress: Progress): Promise<ItemVideo> {
+  onProgress("upload", 0.15);
+  const j = await post("/admin/api/video?import=1", JSON.stringify({ url: url.trim() }));
+  const src = j.path!;
+  onProgress("upload", 0.8);
+  const v = await loadVideo(src);
+  try {
+    if (v.duration > VIDEO_MAX_SECONDS * 3) throw new Error(`הסרטון ארוך מדי (${Math.round(v.duration)} שניות).`);
+    const still = new File([await posterOf(v)], "poster.jpg", { type: "image/jpeg" });
+    const poster = await uploadPoster(still);
+    onProgress("upload", 1);
+    return { src, poster, w: v.videoWidth, h: v.videoHeight };
+  } finally {
     v.remove();
   }
 }

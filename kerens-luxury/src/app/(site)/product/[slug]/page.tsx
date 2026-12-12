@@ -2,13 +2,31 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDesigner } from "@/data/catalog";
 import { ProductView } from "@/components/product/ProductView";
-import { getCatalog } from "@/server/catalog";
+import { getCatalog, itemToProduct } from "@/server/catalog";
+import { getItem } from "@/server/repo";
+import { isAdmin } from "@/server/auth";
 import { brand } from "@/config/brand";
+import type { Product } from "@/data/types";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+/**
+ * `?preview=1`, for the admin only: the item as it would look with its video before the video is
+ * published (and a draft item before it goes live). Nobody else sees anything different.
+ */
+async function previewOf(slug: string, sp: Props["searchParams"]): Promise<{ p: Product; kind: "video" | "item" } | null> {
+  if ((await sp).preview !== "1" || !slug.startsWith("item-") || !(await isAdmin())) return null;
+  const it = await getItem(slug.slice(5));
+  if (!it) return null;
+  const live = (await getCatalog()).find((x) => x.slug === slug);
+  const base = live ?? itemToProduct(it);
+  const p: Product = it.video ? { ...base, video: { src: it.video.src, poster: it.video.poster, w: it.video.w, h: it.video.h } } : base;
+  return { p, kind: it.video && !it.video.published ? "video" : "item" };
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
+  if ((await searchParams).preview) return { title: "תצוגה מקדימה", robots: { index: false, follow: false } };
   const p = (await getCatalog()).find((x) => x.slug === slug);
   if (!p) return {};
   const title = `${getDesigner(p.designer).name} — ${p.nameHe} להשכרה`;
@@ -22,10 +40,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ProductPage({ params }: Props) {
+export default async function ProductPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const products = await getCatalog();
-  const p = products.find((x) => x.slug === slug);
+  const pv = await previewOf(slug, searchParams);
+  const p = pv?.p ?? products.find((x) => x.slug === slug);
   if (!p) notFound();
   const set = products.filter((x) => p.setIds?.includes(x.id));
   const others = products.filter((x) => x.id !== p.id && !p.setIds?.includes(x.id));
@@ -56,8 +75,8 @@ export default async function ProductPage({ params }: Props) {
   };
   return (
     <>
-      {p.live && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
-      <ProductView p={p} related={related} set={set} />
+      {p.live && !pv && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
+      <ProductView p={p} related={related} set={set} preview={pv?.kind} />
     </>
   );
 }

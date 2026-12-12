@@ -12,7 +12,7 @@ import { checkMeta, SocialError } from "@/server/social";
 import {
   saveItem, setItemSet, setRemovedImages, rentalsForItem, getItem, saveCustomer, conflicts, setSetting, getSettings, normPhone, ensureLeadToken,
   findCustomerByPhone, otherCustomerWithPhone, customerHistory, mergeCustomers, deleteCustomer, setSecretSetting, getInternal, saveLead, getLead, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail,
-  patchLead, appendLeadNote, fittingsOverlapping, addFittingBlock, removeFittingBlock, listFittingBlocks, fittingsOn, getRentalByRef,
+  patchLead, appendLeadNote, fittingsOverlapping, addFittingBlock, removeFittingBlock, listFittingBlocks, fittingsOn, getRentalByRef, setItemVideo, cleanVideo,
   type LeadStatus, type ItemInput, type CustomerInput, type SettingKey, SETTING_KEYS, type LeadFull,
 } from "@/server/repo";
 
@@ -55,12 +55,6 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
     description: str(fd.get("description"), 3000),
     images,
     info_images,
-    video: (() => {
-      try {
-        const x = JSON.parse(str(fd.get("video"), 300) || "null") as { src?: string; poster?: string } | null;
-        return x && /^\/media\/v\/[a-z0-9]+$/.test(x.src ?? "") ? { src: x.src!, poster: /^\/media\/p\/[a-z0-9]+$/.test(x.poster ?? "") ? x.poster! : "" } : null;
-      } catch { return null; }
-    })(),
     status: (["draft", "published", "archived"].includes(str(fd.get("status"))) ? str(fd.get("status")) : "draft") as ItemInput["status"],
   };
   if (!v.title) return { ok: false, error: "חסר שם לפריט" };
@@ -517,4 +511,27 @@ export async function saveMetaAction(fd: FormData): Promise<Result<{ pageName: s
   } catch (e) {
     return { ok: false, error: e instanceof SocialError ? e.message : "הבדיקה מול Meta נכשלה. נסי שוב." };
   }
+}
+
+/* ───────────── Item video ───────────── */
+/** Attach (or with null, take off) the item's video. A new video is always a preview until Keren publishes it. */
+export async function setItemVideoAction(id: string, video: unknown): Promise<Result> {
+  await requireAdmin();
+  const item = await getItem(id);
+  if (!item) return { ok: false, error: "הפריט לא נמצא" };
+  const v = video === null ? null : cleanVideo(video);
+  if (video !== null && !v) return { ok: false, error: "הסרטון לא תקין" };
+  await setItemVideo(id, v ? { ...v, published: false } : null);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Show the video on the site (or hide it back to preview). */
+export async function publishItemVideoAction(id: string, published: boolean): Promise<Result> {
+  await requireAdmin();
+  const item = await getItem(id);
+  if (!item?.video) return { ok: false, error: "לפריט אין סרטון" };
+  await setItemVideo(id, { ...item.video, published });
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
