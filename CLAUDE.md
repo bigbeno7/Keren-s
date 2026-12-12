@@ -79,6 +79,10 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
   loop (`public/videos/show-teaser.mp4`), the 9:16 phone loop (`show-teaser-tall.mp4`) and the poster
   (`public/images/show-poster.jpg`). The full 60s film (`public/videos/show-film.mp4`, 23.5 MB) is over the Drive
   connector's ~7 MB upload limit; it is to be added to `05 - Video & Reels` by hand.
+- 2026-12-12, batch claude_002: the 55 gallery photos of 31 published `KR-` items not yet in the hub (same method
+  as batch 002; 49 items / 93 photos on the site, 41 already synced). All 55 are `ai_generated` AI Studio product
+  renders (front/back, cream backdrop) → `03 - Product Photography/KR items from live site - AI product renders`;
+  55/55 size-verified, 0 duplicates, all `unreviewed`. KR-Q7WMABIH (batch 002) is no longer on the site.
 
 ## KEREN'S Media Connect (ChatGPT / Claude → item media)
 
