@@ -28,6 +28,7 @@ export function itemToProduct(it: Item, held: [string, string][] = [], setIds: s
     conditionNotesHe: "",
     storyHe: it.description,
     images: it.images.length ? it.images : ["/images/story-rack.jpg"],
+    ...(it.video ? { video: it.video } : {}),
     addedDaysAgo: days,
     live: true,
     held,

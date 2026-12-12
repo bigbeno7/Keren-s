@@ -5,11 +5,12 @@ import { runAction } from "./useAct";
 import { Alert } from "./Alert";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch, Layers, Check } from "lucide-react";
+import { Camera, ImagePlus, Star, Trash2, Loader2, Sparkles, Undo2, FileSearch, Layers, Check, Video } from "lucide-react";
 import { categories, conditions, designers } from "@/data/catalog";
 import type { Item } from "@/server/repo";
 import { saveItemAction } from "@/app/admin/actions";
 import { uploadPhoto } from "./upload";
+import { uploadItemVideo, VIDEO_MAX_SECONDS, type ItemVideo } from "./video";
 import { resizeImage, frameImage } from "./resize";
 import { StudioSheet, type StudioState } from "./StudioSheet";
 import { RecordButton } from "./VoiceNotes";
@@ -26,6 +27,25 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
   const router = useRouter();
   const [images, setImages] = useState<string[]>(item?.images ?? []);
   const [info, setInfo] = useState<string[]>(item?.info_images ?? []);
+  /** A short video of the piece (optional). */
+  const [video, setVideo] = useState<ItemVideo | null>(item?.video ?? null);
+  const [videoJob, setVideoJob] = useState<null | { stage: "load" | "compress" | "upload"; ratio: number }>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const videoCamera = useRef<HTMLInputElement>(null);
+  const videoGallery = useRef<HTMLInputElement>(null);
+  async function addVideo(files: FileList | null) {
+    const f = files?.[0];
+    if (!f) return;
+    setVideoError(null);
+    setVideoJob({ stage: "load", ratio: 0 });
+    try {
+      setVideo(await uploadItemVideo(f, (stage, ratio) => setVideoJob({ stage, ratio })));
+    } catch (e) {
+      setVideoError(e instanceof Error ? e.message : "שגיאה בהעלאת הסרטון");
+    } finally {
+      setVideoJob(null);
+    }
+  }
   /** Photos taken off the item: kept (never deleted) and can be brought back. */
   const [removed, setRemoved] = useState<string[]>(item?.removed_images ?? []);
   const takeOff = (src: string) => setRemoved((r) => [src, ...r.filter((x) => x !== src)]);
@@ -35,7 +55,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
   /** Unsaved changes: asks before leaving. */
   const [typed, setDirty] = useState(false);
   const saved = useRef(false);
-  const dirty = typed || JSON.stringify([images, info]) !== JSON.stringify([item?.images ?? [], item?.info_images ?? []]);
+  const dirty = typed || JSON.stringify([images, info, video]) !== JSON.stringify([item?.images ?? [], item?.info_images ?? [], item?.video ?? null]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { if (!saved.current) e.preventDefault(); };
@@ -167,6 +187,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
   async function submit(fd: FormData, force = false) {
     fd.set("images", JSON.stringify(images));
     fd.set("info_images", JSON.stringify(info));
+    fd.set("video", JSON.stringify(video));
     fd.set("removed_images", JSON.stringify(removed));
     fd.set("set_members", JSON.stringify(setMembers));
     if (force) fd.set("force", "1");
@@ -257,6 +278,44 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
         )}
         <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex items-start gap-2">
+          <Video strokeWidth={1.4} className="mt-0.5 h-5 w-5 shrink-0 text-champagne" />
+          <div>
+            <p className="text-[0.95rem] text-espresso">וידאו של הפריט · לא חובה</p>
+            <p className="mt-0.5 text-[0.85rem] leading-relaxed text-taupe">סרטון קצר (עד {VIDEO_MAX_SECONDS} שניות) שמראה איך הבד זז ונופל. מוצג בעמוד הפריט באתר, בלי קול. סרטון גדול מתכווץ בטלפון לפני ההעלאה — להשאיר את המסך פתוח עד שזה נגמר.</p>
+          </div>
+        </div>
+        {video && !videoJob && (
+          <div className="mb-3 overflow-hidden rounded-xl border border-espresso/8 bg-cream">
+            <video src={video.src} poster={video.poster ? `${video.poster}?w=640` : undefined} controls playsInline muted preload="metadata" className="aspect-[4/5] w-full bg-ink object-contain" />
+            <button type="button" onClick={async () => { if (await ask("להסיר את הסרטון מהפריט?", { ok: "הסרה" })) setVideo(null); }} className="flex h-11 w-full items-center justify-center gap-1.5 bg-white text-[0.9rem]">
+              <Trash2 strokeWidth={1.5} className="h-4 w-4" /> הסרת הסרטון
+            </button>
+          </div>
+        )}
+        {videoJob && (
+          <div className="mb-3 rounded-xl bg-cream p-4 text-[0.9rem] text-mocha" role="status">
+            <div className="flex items-center gap-2">
+              <Loader2 className="h-5 w-5 animate-spin text-taupe" />
+              {videoJob.stage === "load" ? "פותחת את הסרטון…" : videoJob.stage === "compress" ? `מכווצת את הסרטון… ${Math.round(videoJob.ratio * 100)}%` : `מעלה… ${Math.round(videoJob.ratio * 100)}%`}
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white"><div className="h-full bg-espresso transition-[width]" style={{ width: `${Math.round(videoJob.ratio * 100)}%` }} /></div>
+          </div>
+        )}
+        {videoError && <Alert>{videoError}</Alert>}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => videoCamera.current?.click()} disabled={!!videoJob} className={btnGhost}>
+            <Video strokeWidth={1.4} className="h-5 w-5" /> {video ? "צילום חדש" : "צילום סרטון"}
+          </button>
+          <button type="button" onClick={() => videoGallery.current?.click()} disabled={!!videoJob} className={btnGhost}>
+            <ImagePlus strokeWidth={1.4} className="h-5 w-5" /> מהגלריה
+          </button>
+        </div>
+        <input ref={videoCamera} type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => { void addVideo(e.target.files); e.target.value = ""; }} />
+        <input ref={videoGallery} type="file" accept="video/*" className="hidden" onChange={(e) => { void addVideo(e.target.files); e.target.value = ""; }} />
       </Card>
 
       <Card>
@@ -498,7 +557,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
         </Alert>
       )}
       <div className="flex gap-3">
-        <button type="submit" disabled={saving || uploading > 0 || studioState === "busy" || studioState === "ready"} className={cn(btnPrimary, "flex-1")}>
+        <button type="submit" disabled={saving || uploading > 0 || !!videoJob || studioState === "busy" || studioState === "ready"} className={cn(btnPrimary, "flex-1")}>
           {saving ? "שומרת…" : uploading ? "מעלה תמונות…" : studioState === "busy" ? "ממתינה לסטודיו…" : studioState === "ready" ? "קודם לשמור את תמונת הסטודיו" : "שמירה"}
         </button>
         <button type="button" onClick={async () => { if (!dirty || await ask("לצאת בלי לשמור?\nהשינויים בטופס לא יישמרו.", { ok: "לצאת" })) { setDirty(false); router.push("/admin/items"); } }} className={btnGhost}>ביטול</button>

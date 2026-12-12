@@ -209,6 +209,8 @@ const SCHEMA = [
 
 /** Columns added after launch (ALTER fails harmlessly when the column already exists). */
 const COLUMNS = [
+  // Items: an optional short video of the piece ({ src, poster } as JSON, '' = none).
+  `ALTER TABLE items ADD COLUMN video TEXT NOT NULL DEFAULT ''`,
   // Customers: how she wants to receive her contract (whatsapp | sms | email).
   `ALTER TABLE customers ADD COLUMN contract_via TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE items ADD COLUMN info_images TEXT NOT NULL DEFAULT '[]'`,

@@ -27,3 +27,42 @@ export async function deletePhoto(path: string) {
   const env = await getEnv();
   await Promise.all([env.MEDIA.delete(key), env.MEDIA.delete(`${key}-t`)]);
 }
+
+/* ───────────── Item videos ─────────────
+ * KV values are capped at 25 MiB, so a video is stored in parts (`v/<id>/<n>`) plus a manifest (`v/<id>`).
+ * The phone compresses the video before upload (see components/admin/video.ts). */
+export const VIDEO_PART = 16 * 1024 * 1024;
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+const VIDEO_MAX_PARTS = 6; // ~96 MB
+
+export interface VideoManifest { parts: number; size: number; type: string; part: number }
+
+export async function putVideoPart(id: string, n: number, bytes: ArrayBuffer) {
+  if (!/^[a-z0-9]{10,20}$/.test(id) || n < 0 || n >= VIDEO_MAX_PARTS) throw new Error("bad video part");
+  if (!bytes.byteLength || bytes.byteLength > VIDEO_PART) throw new Error("חלק הווידאו לא תקין");
+  const env = await getEnv();
+  await env.MEDIA.put(`v/${id}/${n}`, bytes);
+}
+
+export async function finishVideo(id: string, parts: number, size: number, type: string) {
+  if (!/^[a-z0-9]{10,20}$/.test(id) || parts < 1 || parts > VIDEO_MAX_PARTS) throw new Error("bad video");
+  if (!VIDEO_TYPES.includes(type)) throw new Error("סוג וידאו לא נתמך");
+  const env = await getEnv();
+  // Every part must be there before the video is usable.
+  const heads = await Promise.all(Array.from({ length: parts }, (_, n) => env.MEDIA.get(`v/${id}/${n}`, "arrayBuffer")));
+  const got = heads.reduce((s, b) => s + (b?.byteLength ?? 0), 0);
+  if (heads.some((b) => !b) || got !== size) throw new Error("העלאת הווידאו לא הושלמה. נסי שוב.");
+  const m: VideoManifest = { parts, size, type, part: VIDEO_PART };
+  await env.MEDIA.put(`v/${id}`, JSON.stringify(m));
+  return `/media/v/${id}`;
+}
+
+export async function getVideoManifest(id: string): Promise<VideoManifest | null> {
+  const env = await getEnv();
+  return env.MEDIA.get<VideoManifest>(`v/${id}`, "json");
+}
+
+export async function getVideoPart(id: string, n: number) {
+  const env = await getEnv();
+  return env.MEDIA.get(`v/${id}/${n}`, "arrayBuffer");
+}

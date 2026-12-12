@@ -24,11 +24,20 @@ export interface Item {
   removed_images: string[];
   /** Pieces that make one outfit (suit: jacket + skirt…) share a set_id; each piece still rents on its own. */
   set_id: string;
+  /** A short video of the piece (stored in parts, see server/media.ts), with a still frame as poster. */
+  video: ItemVideo | null;
   status: ItemStatus;
   created_at: string;
   updated_at: string;
 }
-type ItemRow = Omit<Item, "images" | "info_images" | "removed_images" | "set_id"> & { images: string; info_images?: string; removed_images?: string; set_id?: string };
+export interface ItemVideo { src: string; poster: string }
+type ItemRow = Omit<Item, "images" | "info_images" | "removed_images" | "set_id" | "video"> & { images: string; info_images?: string; removed_images?: string; set_id?: string; video?: string };
+function parseVideo(raw?: string): ItemVideo | null {
+  try {
+    const v = raw ? (JSON.parse(raw) as ItemVideo) : null;
+    return v && /^\/media\/v\/[a-z0-9]+$/.test(v.src) ? { src: v.src, poster: /^\/media\/p\/[a-z0-9]+$/.test(v.poster) ? v.poster : "" } : null;
+  } catch { return null; }
+}
 
 export interface Customer {
   id: string;
@@ -122,7 +131,7 @@ export function rentalFingerprint(r: Rental, lines: RentalLine[]) {
   });
 }
 
-const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]"), removed_images: safeJSON(r.removed_images ?? "[]") });
+const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", video: parseVideo(r.video), images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]"), removed_images: safeJSON(r.removed_images ?? "[]") });
 function safeJSON(s: string): string[] {
   try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; }
 }
@@ -174,16 +183,16 @@ export async function saveItem(id: string | null, v: ItemInput) {
   const t = now();
   if (id) {
     await run(
-      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, info_images=?, status=?, updated_at=? WHERE id=?`,
-      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.status, t, id,
+      `UPDATE items SET title=?, designer=?, category=?, size=?, color=?, rental_price=?, value=?, condition=?, description=?, images=?, info_images=?, video=?, status=?, updated_at=? WHERE id=?`,
+      v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.video ? JSON.stringify(v.video) : "", v.status, t, id,
     );
     return id;
   }
   const nid = newId(8);
   await run(
-    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, info_images, status, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.status, t, t,
+    `INSERT INTO items (id, title, designer, category, size, color, rental_price, value, condition, description, images, info_images, video, status, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    nid, v.title, v.designer, v.category, v.size, v.color, v.rental_price, v.value, v.condition, v.description, JSON.stringify(v.images), JSON.stringify(v.info_images), v.video ? JSON.stringify(v.video) : "", v.status, t, t,
   );
   return nid;
 }

@@ -20,6 +20,37 @@ import { isBooked, whatsappLink } from "@/lib/rental";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
+/** The piece in motion: plays muted and looping while on screen (phones allow muted autoplay inline). */
+function PieceVideo({ video, name }: { video: { src: string; poster: string }; name: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) void v.play().catch(() => {}); else v.pause(); }, { threshold: 0.35 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <figure className="mt-3 lg:ms-[6.25rem]">
+      <div className="frame relative aspect-[4/5] overflow-hidden">
+        <video
+          ref={ref}
+          src={video.src}
+          poster={video.poster || undefined}
+          muted
+          loop
+          playsInline
+          controls
+          preload="metadata"
+          aria-label={`וידאו: ${name}`}
+          className="h-full w-full object-cover"
+        />
+      </div>
+      <figcaption lang="en" dir="ltr" className="label mt-2 px-6 text-right text-taupe lg:px-0">In motion</figcaption>
+    </figure>
+  );
+}
+
 function Gallery({ p }: { p: Product }) {
   const [active, setActive] = useState(0);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -293,6 +324,7 @@ export function ProductView({ p, related, set = [] }: { p: Product; related: Pro
       <div className="mx-auto grid max-w-[1600px] gap-8 lg:grid-cols-12 lg:gap-16 lg:px-12 lg:pt-8">
         <div className="lg:col-span-7">
           <Gallery p={p} />
+          {p.video && <PieceVideo video={p.video} name={p.nameHe} />}
         </div>
 
         <div className="px-6 lg:col-span-5 lg:px-0">

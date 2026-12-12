@@ -49,6 +49,8 @@ export interface Product {
   conditionNotesHe: string;
   storyHe: string;
   images: string[];
+  /** Live pieces: a short video of the piece (played muted under the photos) */
+  video?: { src: string; poster: string };
   /** True for pieces Keren uploaded in the admin app (vs. sample inventory) */
   live?: boolean;
   /** Live pieces: date ranges [pickup, return] already reserved */

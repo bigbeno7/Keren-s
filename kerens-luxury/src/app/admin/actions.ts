@@ -55,6 +55,12 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
     description: str(fd.get("description"), 3000),
     images,
     info_images,
+    video: (() => {
+      try {
+        const x = JSON.parse(str(fd.get("video"), 300) || "null") as { src?: string; poster?: string } | null;
+        return x && /^\/media\/v\/[a-z0-9]+$/.test(x.src ?? "") ? { src: x.src!, poster: /^\/media\/p\/[a-z0-9]+$/.test(x.poster ?? "") ? x.poster! : "" } : null;
+      } catch { return null; }
+    })(),
     status: (["draft", "published", "archived"].includes(str(fd.get("status"))) ? str(fd.get("status")) : "draft") as ItemInput["status"],
   };
   if (!v.title) return { ok: false, error: "חסר שם לפריט" };
