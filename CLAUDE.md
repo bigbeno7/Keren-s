@@ -74,6 +74,11 @@ labelled) · `05 - Video & Reels` · `06 - Website Media` (copies of what the si
 - 2026-12-10, batch claude_002: two home-page images in the cover style (same invented model):
   the editorial card for KR-6UEADWA5 and the private-fitting band; copied to `06 - Website Media`, approved by Ben.
   In the repo as `public/images/editorial-ivory-suit-ai.jpg` and `fitting-atelier-ai.jpg` (set in `brand.ts`).
+- 2026-12-12, batch claude_001: the home-cover fashion film (AI-generated runway film from fal.ai, invented models,
+  not a real event; garments not mapped to KR- items), approved by Ben. Copied to `06 - Website Media`: the 1080p
+  loop (`public/videos/show-teaser.mp4`), the 9:16 phone loop (`show-teaser-tall.mp4`) and the poster
+  (`public/images/show-poster.jpg`). The full 60s film (`public/videos/show-film.mp4`, 23.5 MB) is over the Drive
+  connector's ~7 MB upload limit; it is to be added to `05 - Video & Reels` by hand.
 
 ## KEREN'S Media Connect (ChatGPT / Claude → item media)
 
