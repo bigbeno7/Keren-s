@@ -9,9 +9,9 @@ const ease = [0.22, 1, 0.36, 1] as const;
 /** The KEREN'S fashion film (AI-generated runway show). The home cover plays a 20-second silent loop cut from it
  *  (16:9 on computers, a 9:16 centre crop on phones); the full 60-second film, with sound, opens on demand. */
 export const FILM = {
-  teaser: "/videos/show-teaser.mp4",
-  teaserTall: "/videos/show-teaser-tall.mp4",
-  full: "/videos/show-film.mp4",
+  teaser: "/film/show-teaser.mp4",
+  teaserTall: "/film/show-teaser-tall.mp4",
+  full: "/film/show-film.mp4",
   poster: "/images/show-poster.jpg",
 };
 

@@ -50,8 +50,20 @@ export function Hero({ image, imageMobile }: { image?: string; imageMobile?: str
   useEffect(() => {
     const v = vid.current;
     if (!v || !src) return;
-    if (inView && !open) void v.play().catch(() => {});
-    else v.pause();
+    if (!inView || open) { v.pause(); return; }
+    // iPhone Low Power Mode refuses autoplay: start on the visitor's first touch instead.
+    const retry = () => { void v.play().catch(() => {}); };
+    let waiting = false;
+    v.play().catch(() => {
+      waiting = true;
+      document.addEventListener("touchend", retry, { once: true });
+      document.addEventListener("click", retry, { once: true });
+    });
+    return () => {
+      if (!waiting) return;
+      document.removeEventListener("touchend", retry);
+      document.removeEventListener("click", retry);
+    };
   }, [inView, open, src]);
 
   return (
