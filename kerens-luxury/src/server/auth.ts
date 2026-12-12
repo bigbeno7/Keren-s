@@ -42,6 +42,7 @@ const putSetting = (k: string, v: string) =>
 
 /**
  * Password, in order: one Keren changed in the app (D1) → ADMIN_PASSWORD secret → ADMIN_PASSWORD_HASH var.
+ * The ADMIN_PASSWORD secret also always works as a recovery password (see checkPassword).
  */
 async function credential(): Promise<{ hash?: string; plain?: string } | null> {
   const fromApp = await getSetting("admin_hash").catch(() => "");
@@ -89,7 +90,12 @@ async function checkPassword(password: string) {
   if (!c) return null;
   // Slow down guessing a little.
   await new Promise((r) => setTimeout(r, 400));
-  return c.hash ? verifyHash(password.trim(), c.hash) : same(password.trim(), c.plain!);
+  const p = password.trim();
+  if (c.hash ? await verifyHash(p, c.hash) : same(p, c.plain!)) return true;
+  // Recovery: the ADMIN_PASSWORD secret in Cloudflare always signs in, even after a password was changed in the
+  // app, so whoever owns the Cloudflare account can get back in.
+  const secret = ((await getEnv()).ADMIN_PASSWORD ?? "").trim();
+  return !!secret && same(p, secret);
 }
 
 async function setCookie(key: string) {
