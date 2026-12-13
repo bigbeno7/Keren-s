@@ -32,7 +32,7 @@ export function ReturnSheet({ r, daysLate, photoCounts, onClose, onWarning }: {
   const { act, pending, error, setError } = useAct();
   const [lines, setLines] = useState(() => r.lines.map((l) => ({ item_id: l.item_id, title: l.item?.title ?? "פריט", condition_in: "ok", notes_in: "" })));
   const [charges, setCharges] = useState<ChargeRow[]>(() =>
-    daysLate > 0 ? [{ key: "late", item_id: "", kind: "late", amount: terms.lateDayFee ? String(daysLate * terms.lateDayFee) : "", note: `${daysLate} ימי איחור` }] : []);
+    daysLate > 0 ? [{ key: "late", item_id: "", kind: "late", amount: String(daysLate * terms.lateDayFee * r.lines.length), note: `${daysLate} ימי איחור × ${r.lines.length} פריטים × ${terms.lateDayFee} ₪` }] : []);
 
   function setCond(i: number, cond: string) {
     const l = lines[i];
@@ -96,8 +96,9 @@ export function ReturnSheet({ r, daysLate, photoCounts, onClose, onWarning }: {
                 inputMode="numeric" dir="ltr" placeholder={c.kind === "late" ? "סכום" : "עלות"} aria-label="סכום" className={cn(inputCls, "h-11 w-28")} />
               <input value={c.note} onChange={(e) => setCharges((x) => x.map((y, j) => (j === i ? { ...y, note: e.target.value } : y)))} placeholder="פירוט" aria-label="פירוט" className={cn(inputCls, "h-11 flex-1")} />
             </div>
-            {c.kind === "late" && !terms.lateDayFee && <p className="text-[0.8rem] text-taupe">אין עדיין סכום איחור בתקנון (טיוטה) — כתבי סכום, או הסירי.</p>}
-            {(c.kind === "stain" || c.kind === "damage" || c.kind === "missing") && <p className="text-[0.8rem] text-taupe">לפי התקנון: עלות התיקון או הניקוי המיוחד.</p>}
+            {c.kind === "late" && <p className="text-[0.8rem] text-taupe">לפי התקנון: {terms.lateDayFee} ₪ ליום איחור לכל פריט. אפשר לשנות או להסיר.</p>}
+            {(c.kind === "stain" || c.kind === "damage") && <p className="text-[0.8rem] text-taupe">לפי התקנון: עלות התיקון או הניקוי המיוחד. נזק שלא ניתן לתקן — שווי הפריט.</p>}
+            {c.kind === "missing" && <p className="text-[0.8rem] text-taupe">לפי התקנון: שווי הפריט כפי שמופיע בחוזה.</p>}
           </div>
         ))}
         <div className="flex flex-wrap gap-2">

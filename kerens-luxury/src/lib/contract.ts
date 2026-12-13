@@ -24,6 +24,8 @@ export interface ContractLineInput {
   price: number;
   condition_out: string;
   notes_out: string;
+  /** Replacement value (loss, theft, damage beyond repair). Absent in contracts issued before 2026-12-13. */
+  value?: number;
 }
 export interface ContractInput {
   number: number;
@@ -45,7 +47,8 @@ export interface ContractInput {
 
 export interface ContractSnapshot extends ContractInput {
   version: string;
-  draft: true;
+  /** Contracts issued before the final wording carry true */
+  draft: boolean;
   return_window: string;
   full: number;
   extras: number;
@@ -77,7 +80,7 @@ export function buildContractSnapshot(c: ContractInput): ContractSnapshot {
   return {
     ...c,
     version: TERMS_VERSION,
-    draft: true,
+    draft: false,
     return_window: terms.returnWindowHe,
     full,
     extras: c.extra_days * c.extra_day_fee * c.lines.length,

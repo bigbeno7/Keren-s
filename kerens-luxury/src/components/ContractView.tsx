@@ -1,7 +1,6 @@
 import { brand } from "@/config/brand";
 import { formatDate, chargeKindHe } from "@/lib/rental";
 import { conditionOutHe, type ContractSnapshot } from "@/lib/contract";
-import { termsDraftNoteHe } from "@/lib/terms";
 import { formatPrice } from "@/lib/format";
 
 const at = (iso: string) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -14,7 +13,6 @@ export function ContractView({ s, signed }: { s: ContractSnapshot; signed?: { at
       <header>
         <p className="latin text-[0.8rem] tracking-[0.3em] text-taupe">{brand.name}</p>
         <h1 className="display mt-2 text-[2rem]">חוזה השכרה #{s.number}</h1>
-        <p className="mt-3 bg-cream px-3 py-2 text-[0.85rem] text-mocha">{termsDraftNoteHe}. נוסח לדוגמה — הסכומים והתנאים כפופים לאישור סופי.</p>
       </header>
 
       <section>
@@ -39,6 +37,7 @@ export function ContractView({ s, signed }: { s: ContractSnapshot; signed?: { at
                 <span>{l.title}{l.size && ` · מידה ${l.size}`} <span className="latin text-[0.8rem] text-taupe">KR-{l.item_id.toUpperCase()}</span></span>
                 <span className="tabular-nums">{formatPrice(l.list_price)}</span>
               </div>
+              {l.value ? <p className="text-[0.85rem] text-mocha">שווי הפריט (לאובדן או נזק בלתי הפיך): <span className="tabular-nums">{formatPrice(l.value)}</span></p> : null}
               <p className="text-[0.85rem] text-mocha">מצב במסירה: {l.condition_out ? `${conditionOutHe[l.condition_out] ?? l.condition_out}${l.notes_out ? ` — ${l.notes_out}` : ""}` : "ייבדק במסירה"}</p>
             </li>
           ))}

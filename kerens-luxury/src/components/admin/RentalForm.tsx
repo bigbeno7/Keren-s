@@ -217,7 +217,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
             <div>
               <p className="mb-1.5 text-[0.9rem] text-mocha">החזרה</p>
               <Choice label="החזרה" value={returnChoice} options={returnOptions} onChange={(id) => setRet(returnOptions.find((o) => o.id === id)!.date)} />
-              {x.late > 0 && <p className="mt-1 text-[0.82rem] text-[#6b4a12]">החזרה מאוחרת מתומחרת כמו יום נוסף ({formatPrice(terms.extraDayFee)} ליום) — טיוטה, לאישור קרן ועו״ד</p>}
+              {x.late > 0 && <p className="mt-1 text-[0.82rem] text-[#6b4a12]">החזרה מאוחרת מתואמת = יום נוסף ({formatPrice(terms.extraDayFee)} ליום לכל פריט)</p>}
             </div>
             <button type="button" onClick={() => setManualDates(true)} className="inline-flex min-h-11 items-center px-2 text-[0.88rem] text-mocha underline underline-offset-4">עקיפה ידנית (תאריכים אחרים)</button>
           </>
@@ -329,7 +329,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
             <div className="flex justify-between"><span>לתשלום</span><span className="tabular-nums">{formatPrice(price.toPay)}</span></div>
           </div>
         )}
-        <Field label="מסגרת ביטחון (₪)" hint={`נלקחת באיסוף. לפי התקנון (טיוטה): בגובה סכום ההשכרה — ${formatPrice(price.total)}. אפשר לשנות.`}>
+        <Field label="מסגרת ביטחון (₪)" hint={`נלקחת באיסוף. לפי התקנון: בגובה סכום ההשכרה — ${formatPrice(price.total)}. אפשר לשנות.`}>
           <input value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(price.total)} dir="ltr" className={inputCls} />
         </Field>
         <Field label="הערות"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="תיקון אורך, איסוף ע״י אמא…" className={cn(inputCls, "h-auto py-3")} /></Field>

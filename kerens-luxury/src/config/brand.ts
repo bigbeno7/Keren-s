@@ -39,8 +39,7 @@ export const brand = {
 
 /**
  * Rental terms — the single source for every number shown on the site
- * (product page, rental request, /terms). DRAFT values, pending Keren's
- * confirmation and legal review.
+ * (product page, rental request, /terms, the contract).
  */
 export const rental = {
   /** Fee per extra day when picking up earlier than the evening before */
@@ -53,11 +52,12 @@ export const rental = {
   creditValidityMonths: 12,
   returnWindowHe: "10:00–12:00",
   zipperFee: 100,
-  /**
-   * Late-return fee per day. DRAFT — not set: pending Keren + legal. While null, the return sheet
-   * asks for a free amount ("חיוב איחור") instead of suggesting days × fee. Not shown on /terms.
-   */
-  lateDayFee: null as number | null,
+  /** Late-return fee per day, per item */
+  lateDayFee: 150,
+  /** Days after the return date with no contact before an item counts as lost */
+  notReturnedDays: 7,
+  /** Hours after a return within which damage is reported */
+  inspectHours: 48,
 } as const;
 
 export const prototypeNoticeShort = "חלק מהפריטים באתר הם לדוגמה בלבד";

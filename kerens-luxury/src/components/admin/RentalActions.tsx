@@ -234,7 +234,7 @@ function ContractCard({ r, tr }: { r: RentalFull; tr: T.TextRental }) {
         <button type="button" disabled={pending} onClick={() => send(false)} className={cn(btnPrimary, "w-full")}><FileSignature className="h-4 w-4" strokeWidth={1.4} /> {pending ? "מפיקה…" : "הפקת חוזה ושליחה לחתימה"}</button>
       ) : null}
       <Link href={`/admin/rentals/${r.id}/contract`} className={cn(btnGhost, "w-full")}><Printer className="h-4 w-4" strokeWidth={1.4} /> הדפסה / PDF</Link>
-      <p className="text-[0.78rem] text-taupe">נוסח החוזה הוא טיוטה — לאישור קרן ועו״ד.</p>
+      {r.lines.some((l) => !l.item?.value) && <p className="text-[0.82rem] text-[#6b4a12]">לחלק מהפריטים אין „שווי הפריט” — בלי שווי, סעיף האובדן בחוזה לא נוקב בסכום. אפשר להשלים בעמוד הפריט ולהפיק חוזה מעודכן.</p>}
       {error && <Alert>{error}</Alert>}
     </Card>
   );

@@ -2,7 +2,7 @@ import { brand, rental as terms } from "@/config/brand";
 import { formatDate, formatDateY, paymentMethodHe, paymentKindHe } from "@/lib/rental";
 import { formatPrice } from "@/lib/format";
 
-/** WhatsApp texts Keren sends about a rental. Wording about the hold follows the (draft) terms. */
+/** WhatsApp texts Keren sends about a rental. Wording about the hold follows the terms. */
 export interface TextRental {
   first: string;
   items: string;
@@ -47,7 +47,7 @@ export const returnText = (r: TextRental) =>
   `היי ${r.first}, מקווה שהיה אירוע מושלם 🤍 תזכורת: החזרה ב${formatDate(r.return_date)} בין ${terms.returnWindowHe}. בלי לכבס — הניקוי עלינו. ${sign}`;
 
 export const lateText = (r: TextRental) =>
-  `היי ${r.first}, כאן קרן מ-${sign}. ${r.items} היה אמור לחזור ב${formatDate(r.return_date)} בין ${terms.returnWindowHe}. הפריטים משוריינים ללקוחות הבאות, אז נשמח לתאם החזרה היום. מתי נוח לך?`;
+  `היי ${r.first}, כאן קרן מ-${sign}. ${r.items} היה אמור לחזור ב${formatDate(r.return_date)} בין ${terms.returnWindowHe}. הפריטים משוריינים ללקוחות הבאות, אז נשמח לתאם החזרה היום. מתי נוח לך? (לפי החוזה, על כל יום איחור נגבים ${formatPrice(terms.lateDayFee)} לפריט.)`;
 
 export const noShowText = (r: TextRental) =>
   `היי ${r.first}, כאן קרן מ-${sign}. חיכינו לך לאיסוף ${r.items} ב${formatDate(r.pickup_date)}. הכול בסדר? נשמח לתאם איסוף לפני האירוע.`;

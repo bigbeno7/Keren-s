@@ -90,7 +90,7 @@ export function HandoverSheet({ r, hold, balance, photoCounts, onClose }: {
           </label>
           {held && (
             <>
-              <Field label="סכום המסגרת (₪)" hint="לפי התקנון (טיוטה): בגובה סכום ההשכרה">
+              <Field label="סכום המסגרת (₪)" hint="לפי התקנון: בגובה סכום ההשכרה">
                 <input value={holdAmount} onChange={(e) => setHoldAmount(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" dir="ltr" className={inputCls} />
               </Field>
               <Choice label="אמצעי המסגרת" value={holdMethod} options={HOLD_METHODS} onChange={setHoldMethod} />

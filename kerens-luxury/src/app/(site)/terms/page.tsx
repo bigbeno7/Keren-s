@@ -12,9 +12,6 @@ export default function Page() {
       <article className="mx-auto max-w-2xl px-6 py-16 md:py-24">
         <p className="eyebrow text-taupe" dir="ltr">Rental Terms</p>
         <h1 className="display mt-4 text-[2.8rem] md:text-[3.8rem]">תקנון השכרה</h1>
-        <p className="mt-4 bg-cream px-4 py-3 text-[0.85rem] text-mocha">
-          טיוטה לאב-הטיפוס. הסכומים והמועדים לדוגמה, ויש לעבור על הנוסח הסופי עם עורך/ת דין לפני שמתחילים לקבל הזמנות מהאתר.
-        </p>
         {sections.map((s, i) => (
           <section key={s.title} className="mt-12">
             <h2 className="flex items-baseline gap-3 text-[1.35rem]">
