@@ -97,13 +97,13 @@ export function parseItemId(x: unknown): string {
 const abs = (p: string) => (p && p.startsWith("/") ? `${brand.siteUrl}${p}` : p);
 
 /* ───────────── House models ───────────── */
-export interface HouseModel { id: string; name: string; face: string; body: string; refs: string[]; notes: string; active: boolean; created_at: string; updated_at: string }
+export interface HouseModel { id: string; name: string; name_en: string; registry: string; face: string; body: string; refs: string[]; notes: string; active: boolean; created_at: string; updated_at: string }
 type ModelRow = Omit<HouseModel, "refs" | "active"> & { refs: string; active: number };
 const toModel = (r: ModelRow): HouseModel => ({ ...r, refs: arr(r.refs), active: r.active === 1 });
 function arr(s: string): string[] { try { const v = JSON.parse(s); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } }
 
 export async function listModels(activeOnly = false) {
-  const rows = await all<ModelRow>(`SELECT * FROM house_models ${activeOnly ? "WHERE active = 1" : ""} ORDER BY active DESC, name`);
+  const rows = await all<ModelRow>(`SELECT * FROM house_models ${activeOnly ? "WHERE active = 1" : ""} ORDER BY active DESC, (registry LIKE '%"role":"cover_model"%') DESC, (registry != '') DESC, created_at, name`);
   return rows.map(toModel);
 }
 export async function getModel(id: string) {
@@ -112,6 +112,7 @@ export async function getModel(id: string) {
 }
 const photoPath = (x: unknown) => (typeof x === "string" && /^\/media\/p\/[a-z0-9]+$/.test(x) ? x : "");
 export async function saveModel(id: string | null, input: { name: string; face: string; body: string; refs: string[]; notes: string; active: boolean }) {
+  if (id && /^KR-HM-/.test(id)) throw new ConnectError("registry_model", "דוגמנית מספריית הבית נשמרת מהרישום הרשמי בלבד; השם ותמונות העוגן שלה נעולים.");
   const name = input.name.trim().slice(0, 60);
   if (!name) throw new ConnectError("bad_model", "צריך שם לדוגמנית");
   const refs = input.refs.map(photoPath).filter(Boolean).slice(0, 24);
@@ -173,7 +174,7 @@ export async function checkImportUrl(raw: string): Promise<URL> {
 }
 
 /** Follows redirects by hand so every hop is checked again. */
-async function safeFetch(start: URL, accept: string): Promise<Response> {
+export async function safeFetch(start: URL, accept: string): Promise<Response> {
   let url = start;
   for (let hop = 0; hop <= LIMITS.redirects; hop++) {
     let res: Response;
@@ -243,7 +244,7 @@ export function mp4Size(b: Uint8Array): { w: number; h: number } | null {
 }
 
 /* ───────────── Storing ───────────── */
-type Stored = { src: string; bytes: number; sha256: string; mime: string; w: number; h: number; drop: () => Promise<void> };
+export type Stored = { src: string; bytes: number; sha256: string; mime: string; w: number; h: number; drop: () => Promise<void> };
 
 async function readCapped(body: ReadableStream<Uint8Array>, max: number, onChunk: (c: Uint8Array) => Promise<void> | void) {
   const reader = body.getReader();
@@ -298,12 +299,20 @@ async function storeVideo(body: ReadableStream<Uint8Array>): Promise<Stored> {
 }
 
 async function storeImage(body: ReadableStream<Uint8Array>): Promise<Stored> {
-  const env = await getEnv();
   const chunks: Uint8Array[] = [];
   const size = await readCapped(body, LIMITS.imageBytes, (c) => { chunks.push(c); });
   const bytes = new Uint8Array(size);
   let o = 0;
   for (const c of chunks) { bytes.set(c, o); o += c.length; }
+  return storeImageBytes(bytes);
+}
+
+/** Keeps an image byte for byte in KV (p/<id>), with a 640px copy for lists. */
+export async function storeImageBytes(bytes: Uint8Array<ArrayBuffer>): Promise<Stored> {
+  const env = await getEnv();
+  const size = bytes.length;
+  if (!size) throw new ConnectError("empty_file", "The file is empty.");
+  if (size > LIMITS.imageBytes) throw new ConnectError("too_large", `The file is larger than ${Math.round(LIMITS.imageBytes / 1048576)} MB.`, 413);
   const info = sniffImage(bytes);
   if (!info) throw new ConnectError("not_an_image", "The file is not a JPEG / PNG / WebP image.", 415);
   const key = `p/${newId(14)}`;

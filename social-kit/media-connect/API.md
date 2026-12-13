@@ -32,8 +32,8 @@ Every import is saved as a **preview**. Only Ben or Keren publish, in the admin 
 | `whoami` | – | Who is connected, permissions, limits |
 | `list_items` | `status`: published (default) \| draft \| all | Number, title, designer, size, colour, chosen house model, pending media |
 | `get_item` | `item_id` | Description, gallery photos (full size, with model), reference photos, live video, all imported media |
-| `list_house_models` | `include_inactive?` | id `HM-…`, name, notes, face/body/reference URLs |
-| `get_house_model` | `model_id` | |
+| `list_house_models` | `include_inactive?` | Production rules + every model: permanent id `KR-HM-…` (older hand-made ones `HM-…`), Hebrew/English name, identity text, `identity_references` (anchors + approved: url, kind, label, status, sha256, size), `candidate_references` (not approved) |
+| `get_house_model` | `model_id` or `name` (exact Hebrew/English) | One model, as above, with the production rules. Unknown name → 404: never substitute |
 | `import_media` | `item_id`, `kind` (video\|image), `url`, `model_id?`, `note?`, `generator?`, `ai_generated?`, `idempotency_key?` | Downloads the file to our server → preview |
 | `get_import` | `job_id` | running \| done \| duplicate \| failed, with `preview_url` |
 | `list_imports` | `item_id?` | Latest jobs |
@@ -46,7 +46,7 @@ OpenAPI 3.1: `GET /api/connect/v1/openapi.json` (no key needed to read the descr
 GET  /v1/whoami
 GET  /v1/items?status=published|draft|all
 GET  /v1/items/KR-CPYXZ22B
-GET  /v1/models            GET /v1/models/HM-XXXXXX
+GET  /v1/models            GET /v1/models/KR-HM-ELLA   (or /v1/models/Ella)
 POST /v1/imports           JSON {item_id, kind, url, model_id?, note?, generator?, ai_generated?, idempotency_key?}
 POST /v1/imports?item_id=KR-…&kind=video[&model_id&note&generator&idempotency_key]   body = the file bytes
 GET  /v1/imports?item_id=KR-…      GET /v1/imports/{job_id}
@@ -78,3 +78,15 @@ Errors: `{"error":{"code","message"},"job":{…}}`.
 Each media has: `id` (med_…), item, kind, our URL, poster, width/height, bytes, SHA-256, MIME, house model,
 status (`preview` → `approved` | `rejected`), origin (chatgpt | claude | drive | admin), source link,
 `ai_generated`, generator, quality notes, dates. Nothing is deleted; rejected media stays in the record.
+
+## House Models library (official registry)
+
+Imported by Ben/Keren in the admin (House Models → ייבוא ZIP) from the package with `house_models_registry.json`.
+Each model keeps its registry id (`KR-HM-…`) for good: an existing model is never renamed or recreated, a
+different name or identity version is reported as a conflict and left unchanged. Reference photos are stored
+byte for byte (SHA-256 checked against the registry). Status per reference: `anchor` (the original identity
+reference, never replaced), `candidate` (supplementary view, not approved), `approved` / `rejected` (decided
+by Ben/Keren on the model page). Remote references (Naomi, fal.media) are downloaded by the server; if a
+download fails, nothing is stored and no substitute is made. "בדיקת תקינות" checks every profile: the
+anchors exist, their checksums match the registry, and every stored file is present in storage unchanged.
+

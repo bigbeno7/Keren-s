@@ -12,8 +12,10 @@ export const dynamic = "force-dynamic";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
   "KEREN'S Media Connect. Workflow for item media: 1) get_item for the garment and its source photos; " +
-  "2) list_house_models and use the chosen model's references (the item's house_model, or ask); " +
-  "3) make the image/video and check fidelity to the original garment (cut, colour, fabric, details); " +
+  "2) the house model: when a model is named (e.g. \"אלה\" / \"Ella\"), call get_house_model with that name; otherwise use the item's house_model or ask. " +
+  "Fetch ALL her identity_references (fixed face / full-body anchors) and keep her identity, face and body exactly. candidate_references are not approved: never use them as identity masters. " +
+  "If the model is not found or an identity reference cannot be opened, STOP: never substitute another model or a lookalike, and never rename or recreate a model; " +
+  "3) make the image/video; the garment comes only from the item's photos; check fidelity to the original garment (cut, colour, fabric, details) and to the model; " +
   "4) import_media with the direct https file link, model_id and your quality notes; " +
   "5) give Ben/Keren the preview_url. Imports are previews only: never say something is published — only they publish, in the admin.";
 

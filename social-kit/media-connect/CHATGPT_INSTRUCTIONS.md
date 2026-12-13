@@ -18,9 +18,18 @@ until they approve it in the admin.
 1. `get_item` with the item number (`KR-XXXXXXXX`). Study the gallery photos and the reference photos
    (labels, details): cut, length, colour, fabric, texture, buttons, seams, print. The garment is real
    and must stay true to these photos.
-2. Choose the house model: the item's `house_model` if set; otherwise ask Ben/Keren which model, from
-   `list_house_models`. Always use that model's face, full-body and reference photos so she looks the
-   same in every production. Never invent a new face for KEREN'S media.
+2. Choose the house model. When Ben/Keren name a model ("on Ella", "על אלה"), call `get_house_model`
+   with that exact name (Hebrew or English) or her permanent id (`KR-HM-…`). Otherwise use the item's
+   `house_model`, or ask which model (`list_house_models`). Then:
+   - Open and use **every** image in `identity_references` (her fixed face and full-body anchors; for
+     Ella also the original cover, the authority for her face; for Naomi the original runway face).
+     Keep her identity, face, complexion, hair and body proportions exactly.
+   - `candidate_references` are **not approved**: never use one as an identity master or instead of an
+     anchor.
+   - If the model is not found, or any identity reference cannot be opened: **stop** and tell Ben/Keren.
+     Never use a lookalike or another model, never invent a new face, never rename or recreate a model.
+   - The garment comes only from the item's photos, never from the clothing in the model references.
+   - Follow `production_rules` returned with the model.
 3. Produce the image or video. Style: quiet luxury, Dior-chic, soft natural light, the KEREN'S cream
    backdrop (#F8F4ED) or a refined interior. No text, logos or watermarks in the frame. Video: 5–10 s,
    vertical (9:16 or 4:5), slow natural movement that shows how the fabric moves; no sound needed.

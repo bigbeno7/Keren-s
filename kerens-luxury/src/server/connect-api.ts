@@ -7,9 +7,10 @@ import "server-only";
 import { getItem } from "./repo";
 import { brand } from "@/config/brand";
 import {
-  ConnectError, LIMITS, getJob, importMedia, itemDetail, jobView, listItemSummaries, listJobs, listModels, getModel, modelView,
+  ConnectError, LIMITS, getJob, importMedia, itemDetail, jobView, listItemSummaries, listJobs,
   parseItemId, logConnect, rateLimit, type Actor,
 } from "./connect";
+import { connectGetModel, connectListModels } from "./house-models";
 
 type Schema = Record<string, unknown>;
 export interface Tool { name: string; title: string; description: string; input: Schema; readOnly: boolean; run: (args: Record<string, unknown>, actor: Actor) => Promise<unknown> }
@@ -53,22 +54,28 @@ export const TOOLS: Tool[] = [
   {
     name: "list_house_models",
     title: "House models",
-    description: "The KEREN'S house models (fixed cast of AI models): id (HM-…), name, notes, face photo, full-body photo and extra reference angles. Use the same model's references for every new image or video of her.",
+    description:
+      "The KEREN'S house models: the fixed cast of fictional AI models (permanent ids KR-HM-…, e.g. KR-HM-ELLA). Each has her Hebrew and English name, " +
+      "identity description, identity_references (the fixed face / full-body anchors: always use ALL of them) and candidate_references (not approved: never an identity master). " +
+      "Also returns the production rules. When asked to show an item on a model by name, use get_house_model with that name.",
     input: { type: "object", properties: { include_inactive: { type: "boolean" } }, additionalProperties: false },
     readOnly: true,
-    run: async (a) => ({ models: (await listModels(a.include_inactive !== true)).map(modelView) }),
+    run: async (a) => connectListModels(a.include_inactive === true),
   },
   {
     name: "get_house_model",
     title: "One house model",
-    description: "One house model by id (HM-…), with her face, full-body and reference photos.",
-    input: { type: "object", properties: { model_id: { type: "string", description: "e.g. HM-AB12CD" } }, required: ["model_id"], additionalProperties: false },
-    readOnly: true,
-    run: async (a) => {
-      const m = await getModel(String(a.model_id ?? ""));
-      if (!m) throw new ConnectError("model_not_found", `No house model ${String(a.model_id)}.`, 404);
-      return modelView(m);
+    description:
+      "One house model by permanent id (KR-HM-… / HM-…) or by her exact Hebrew or English name (e.g. \"אלה\" or \"Ella\"). " +
+      "Returns her identity_references (fixed anchors to pass to every generation of her), candidate_references (not approved), her description and the production rules. " +
+      "If she is not found or a reference cannot be opened, stop: never substitute another model or a lookalike.",
+    input: {
+      type: "object",
+      properties: { model_id: { type: "string", description: "e.g. KR-HM-ELLA" }, name: { type: "string", description: "Exact Hebrew or English name, e.g. אלה / Ella" } },
+      additionalProperties: false,
     },
+    readOnly: true,
+    run: async (a) => connectGetModel(String(a.model_id ?? a.name ?? "")),
   },
   {
     name: "import_media",

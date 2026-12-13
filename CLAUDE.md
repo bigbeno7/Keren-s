@@ -97,6 +97,11 @@ Item → מדיה ודוגמניות.
 - Everything imported is `status=preview`. Only Ben/Keren publish (admin). Claude never publishes media.
 - Tables: `house_models` (HM-…), `media_assets` (med_…), `media_jobs` (job_…), `connect_log`;
   `items.house_model` = model chosen for the next production.
+- House Models library: the official registry (`house_models_registry.json`, ids `KR-HM-…`: ELLA cover model, NAOMI,
+  NOA, EDEN, SHIRA, MIYA, YAEL, LIEL) is imported in the admin (House Models → ייבוא ZIP); code `src/server/house-models.ts`,
+  table `house_model_refs` (anchor | candidate | approved | rejected). When asked to show an item on a model by name,
+  resolve the name to its KR-HM id (`get_house_model`), use all her anchor/approved references, never candidates as
+  identity masters; if an anchor is missing, stop. Never recreate, rename or replace a model or an anchor.
 - Drive fallback: Media Hub folder `11 - Media Connect` (`Inbox/` jobs, `Results/` results). When asked to
   process it: for each `Inbox/JOB_*.json` without `Results/RESULT_<name>.json`, POST it to
   `/api/connect/v1/imports` with `"via":"drive"` and `idempotency_key` = the job file name, then create the

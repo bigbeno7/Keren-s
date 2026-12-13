@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/server/auth";
 import { approveAsset, rejectAsset, saveModel, setAssetPoster, setMediaModel, setItemHouseModel, ConnectError } from "@/server/connect";
+import { addModelRefFromUrl, decideRef, healthCheck, importRegistry, type PlanItem } from "@/server/house-models";
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
 const wrap = async (fn: () => Promise<unknown>): Promise<Result> => {
@@ -51,4 +52,26 @@ export async function setMediaModelAction(itemId: string, kind: "image" | "video
 export async function setItemHouseModelAction(itemId: string, modelId: string): Promise<Result> {
   await requireAdmin();
   return wrap(async () => { await setItemHouseModel(itemId, modelId); revalidatePath("/admin", "layout"); });
+}
+
+/* ── House Models library (official registry, KR-HM-…) ── */
+export async function importRegistryAction(registryJson: string): Promise<Result> {
+  await requireAdmin();
+  return wrap(async () => { const out = await importRegistry(registryJson); revalidatePath("/admin/models", "layout"); return out; });
+}
+
+/** A remote reference (e.g. Naomi's fal files): downloaded by the server; on failure nothing is stored or substituted. */
+export async function addModelRefUrlAction(modelId: string, item: PlanItem): Promise<Result> {
+  await requireAdmin();
+  return wrap(async () => { const out = await addModelRefFromUrl(modelId, item); return { result: out.result, sha256: out.ref.sha256, bytes: out.ref.bytes }; });
+}
+
+export async function decideRefAction(refId: string, decision: "approved" | "rejected" | "candidate"): Promise<Result> {
+  await requireAdmin();
+  return wrap(async () => { const id = await decideRef(refId, decision); revalidatePath(`/admin/models/${id}`); revalidatePath("/admin/models"); });
+}
+
+export async function healthCheckAction(): Promise<Result> {
+  await requireAdmin();
+  return wrap(() => healthCheck());
 }

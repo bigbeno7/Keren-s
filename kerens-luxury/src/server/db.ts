@@ -218,6 +218,27 @@ const SCHEMA = [
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  // Reference photos of a house model, kept byte for byte (KV p/<id>). status: anchor (the fixed original
+  // identity reference, never replaced) | candidate (not approved: never an identity master) | approved | rejected.
+  `CREATE TABLE IF NOT EXISTS house_model_refs (
+    id TEXT PRIMARY KEY,
+    model_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    src TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    w INTEGER NOT NULL DEFAULT 0,
+    h INTEGER NOT NULL DEFAULT 0,
+    mime TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    decided_at TEXT NOT NULL DEFAULT '',
+    UNIQUE (model_id, sha256)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_house_model_refs_model ON house_model_refs(model_id, status)`,
   // Every tracked image / video of an item: imported previews and gallery media with a model.
   // status: preview (waiting for Ben/Keren) | approved (published by them) | rejected. Never deleted.
   `CREATE TABLE IF NOT EXISTS media_assets (
@@ -347,6 +368,9 @@ const COLUMNS = [
   `ALTER TABLE items ADD COLUMN removed_images TEXT NOT NULL DEFAULT '[]'`,
   // Media Connect: the house model chosen for the item's next photos / video ('' = none chosen).
   `ALTER TABLE items ADD COLUMN house_model TEXT NOT NULL DEFAULT ''`,
+  // House models from the official registry (KR-HM-…): English name and the registry entry as JSON.
+  `ALTER TABLE house_models ADD COLUMN name_en TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE house_models ADD COLUMN registry TEXT NOT NULL DEFAULT ''`,
 ];
 
 /**
