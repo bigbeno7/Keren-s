@@ -12,6 +12,8 @@ import { approveAssetAction, rejectAssetAction, setAssetPosterAction, setItemHou
 import type { MediaAsset } from "@/server/connect";
 import type { ItemVideo } from "@/server/repo";
 import { cn } from "@/lib/format";
+import { VideoMaker } from "./VideoMaker";
+import type { GenJob } from "@/server/genvideo";
 
 type Model = { id: string; name: string; face: string; active: boolean };
 type Asset = MediaAsset & { on_site: boolean };
@@ -41,7 +43,7 @@ function Media({ a }: { a: Pick<Asset, "kind" | "src" | "poster" | "w" | "h"> })
   );
 }
 
-export function MediaPanel({ itemId, houseModel, images, video, assets, models }: { itemId: string; houseModel: string; images: string[]; video: ItemVideo | null; assets: Asset[]; models: Model[] }) {
+export function MediaPanel({ itemId, houseModel, images, video, assets, models, jobs = [], falReady = false }: { itemId: string; houseModel: string; images: string[]; video: ItemVideo | null; assets: Asset[]; models: Model[]; jobs?: GenJob[]; falReady?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +87,8 @@ export function MediaPanel({ itemId, houseModel, images, video, assets, models }
           <a href="/admin/models/new" className="text-[0.9rem] underline">קודם מוסיפים דוגמנית ב-House Models</a>
         )}
       </Card>
+
+      {images.length > 0 && <VideoMaker itemId={itemId} images={images} houseModel={houseModel} jobs={jobs} ready={falReady} modelName={name} />}
 
       <section>
         <h2 className="mb-2 text-[1.05rem]">ממתינים לאישור {pending.length ? `(${pending.length})` : ""}</h2>

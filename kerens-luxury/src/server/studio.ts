@@ -77,6 +77,9 @@ export async function openaiKey() {
 
 export class StudioError extends Error {}
 
+/** Local tests only: OPENAI_TEST_BASE points the image calls to a stand-in server. */
+export const openaiBase = () => (process.env.NODE_ENV === "development" && process.env.OPENAI_TEST_BASE) || "https://api.openai.com";
+
 /** Image edit with the shop's OpenAI account. Returns JPEG bytes. */
 export function buildPrompt(mode: AIMode, notes = "", view: View = "front") {
   const n = notes.replace(/\s+/g, " ").trim().slice(0, 1500);
@@ -106,7 +109,13 @@ Styling direction from the boutique owner (may be in Hebrew) — follow it where
 const refRule = (n: number, facts: string) =>
   `${n ? `Reference images: the FIRST image is the photo to transform. The other ${n} image${n > 1 ? "s are" : " is"} the SAME garment photographed from other sides or already edited for the shop. Use them only as a colour and material reference — the garment in the result must be exactly the same colour, shade and fabric as in them, so all photos of this item look identical in colour. Do not copy their angle, view or composition. ` : ""}${facts ? `Verified details from the boutique (use the colour name as a check, not to recolour): ${facts}.` : ""}`.trim();
 
-export async function aiStudioBytes(path: string, mode: AIMode, notes = "", direction = "", view: View = "front", extra: { refs?: string[]; facts?: string } = {}) {
+/** The fixed identity rule when Keren chose a house model: her reference photos come after the garment photos. */
+export function identityRule(first: number, count: number, name: string) {
+  const range = count > 1 ? `images ${first}–${first + count - 1}` : `image ${first}`;
+  return `House model — this overrides any description of the woman above: the woman in the result is ${name}, the exact woman shown in reference ${range}. Keep her identity exactly: the same face and facial geometry, eye colour, complexion, hair colour, length and texture, and body silhouette and proportions. Never blend her with anyone else, never change her into a different woman. Those reference images are only for her identity — ignore the clothes, setting and pose in them; the garment comes only from the garment photo.`;
+}
+
+export async function aiStudioBytes(path: string, mode: AIMode, notes = "", direction = "", view: View = "front", extra: { refs?: string[]; facts?: string; model?: { name: string; paths: string[] } } = {}) {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const got = await getPhoto(keyOf(path));
@@ -117,16 +126,20 @@ export async function aiStudioBytes(path: string, mode: AIMode, notes = "", dire
     const k = keyOf(p);
     return (await getPhoto(`${k}-t`)) ?? (await getPhoto(k));
   }))).filter((r) => r?.value);
-  const rule = refRule(refs.length, (extra.facts ?? "").slice(0, 300));
+  const people = mode === "ai_model" && extra.model ? (await Promise.all(extra.model.paths.slice(0, 4).map((p) => getPhoto(keyOf(p))))).filter((r) => r?.value) : [];
+  if (extra.model && mode === "ai_model" && !people.length) throw new StudioError("תמונות הרפרנס של הדוגמנית לא נמצאו. לא מפיקים בלעדיהן.");
+  if (extra.model && people.length < Math.min(extra.model.paths.length, 4)) throw new StudioError("חלק מתמונות העוגן של הדוגמנית לא נמצאו. לא מפיקים בלעדיהן.");
+  const rule = [refRule(refs.length, (extra.facts ?? "").slice(0, 300)), people.length ? identityRule(refs.length + 2, people.length, extra.model!.name) : ""].filter(Boolean).join("\n\n");
   const prompt = direction ? editorialPrompt(direction, notes, view) : buildPrompt(mode, notes, view);
   fd.append("prompt", rule ? `${prompt}\n\n${rule}` : prompt);
   fd.append("image[]", new File([got.value], "photo.jpg", { type: got.metadata?.type ?? "image/jpeg" }));
   refs.forEach((r, i) => fd.append("image[]", new File([r!.value!], `ref${i + 1}.jpg`, { type: r!.metadata?.type ?? "image/jpeg" })));
+  people.forEach((r, i) => fd.append("image[]", new File([r!.value!], `model${i + 1}.${(r!.metadata?.type ?? "").includes("png") ? "png" : "jpg"}`, { type: r!.metadata?.type ?? "image/jpeg" })));
   fd.append("size", "1024x1280");
   fd.append("quality", "high");
   fd.append("output_format", "jpeg");
   fd.append("n", "1");
-  const res = await fetch("https://api.openai.com/v1/images/edits", {
+  const res = await fetch(`${openaiBase()}/v1/images/edits`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}` },
     body: fd,

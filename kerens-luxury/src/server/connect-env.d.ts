@@ -5,4 +5,8 @@ interface CloudflareEnv {
   CONNECT_KEY_CLAUDE?: string;
   /** Optional: comma-separated hosts imports may come from (e.g. "fal.media,*.fal.media"). Unset = any public host. */
   CONNECT_ALLOWED_HOSTS?: string;
+  /** fal.ai key for videos made in the admin ("סרטון על דוגמנית"). Secret, set in Cloudflare only. */
+  FAL_KEY?: string;
+  /** Optional: the fal image-to-video model (default in server/genvideo.ts). */
+  FAL_VIDEO_MODEL?: string;
 }

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/server/auth";
 import { approveAsset, rejectAsset, saveModel, setAssetPoster, setMediaModel, setItemHouseModel, ConnectError } from "@/server/connect";
-import { addModelRefFromUrl, decideRef, healthCheck, importRegistry, type PlanItem } from "@/server/house-models";
+import { advanceVideo, startVideo } from "@/server/genvideo";
+import { addModelRefFromUrl, decideRef, healthCheck, importRegistry, modelChoices, type PlanItem } from "@/server/house-models";
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
 const wrap = async (fn: () => Promise<unknown>): Promise<Result> => {
@@ -74,4 +75,20 @@ export async function decideRefAction(refId: string, decision: "approved" | "rej
 export async function healthCheckAction(): Promise<Result> {
   await requireAdmin();
   return wrap(() => healthCheck());
+}
+
+export async function modelChoicesAction(): Promise<Result> {
+  await requireAdmin();
+  return wrap(() => modelChoices());
+}
+
+/** "סרטון על דוגמנית": submits the video (the still was made in the studio). */
+export async function startVideoAction(input: { itemId: string; imageSrc: string; modelId: string; notes?: string; seconds?: number; still?: boolean }): Promise<Result> {
+  await requireAdmin();
+  return wrap(async () => { const j = await startVideo(input); revalidatePath(`/admin/items/${input.itemId}/media`); return j; });
+}
+
+export async function checkVideoAction(id: string): Promise<Result> {
+  await requireAdmin();
+  return wrap(() => advanceVideo(id));
 }

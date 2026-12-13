@@ -102,6 +102,10 @@ Item → מדיה ודוגמניות.
   table `house_model_refs` (anchor | candidate | approved | rejected). When asked to show an item on a model by name,
   resolve the name to its KR-HM id (`get_house_model`), use all her anchor/approved references, never candidates as
   identity masters; if an anchor is missing, stop. Never recreate, rename or replace a model or an anchor.
+- On-model media in the admin (no ChatGPT needed): the item studio's "הפקת אופנה על דוגמנית" takes a house model
+  (her anchors go to OpenAI as identity references); the item media page's "סרטון על דוגמנית" makes the still, then a
+  fal image-to-video (`src/server/genvideo.ts`, table `gen_jobs`, secret `FAL_KEY`, optional `FAL_VIDEO_MODEL`).
+  Results are previews; only Ben/Keren publish.
 - Drive fallback: Media Hub folder `11 - Media Connect` (`Inbox/` jobs, `Results/` results). When asked to
   process it: for each `Inbox/JOB_*.json` without `Results/RESULT_<name>.json`, POST it to
   `/api/connect/v1/imports` with `"via":"drive"` and `idempotency_key` = the job file name, then create the

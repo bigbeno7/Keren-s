@@ -1,6 +1,6 @@
 import "server-only";
 import { getPhoto } from "./media";
-import { openaiKey, StudioError, MODEST, viewRule, type View } from "./studio";
+import { openaiKey, openaiBase, StudioError, MODEST, viewRule, type View } from "./studio";
 import { TEXT_MODELS, outputText, dataUrls } from "./describe";
 
 /**
@@ -47,7 +47,7 @@ const SCHEMA = {
 
 export interface Editorial { style: string; inspiration: string; styling: string; message: string }
 
-export async function artDirection(path: string, notes: string, facts = "", infoPaths: string[] = [], view: View = "front"): Promise<{ prompt: string; note: Editorial }> {
+export async function artDirection(path: string, notes: string, facts = "", infoPaths: string[] = [], view: View = "front", houseModel = ""): Promise<{ prompt: string; note: Editorial }> {
   const key = await openaiKey();
   if (!key) throw new StudioError("כדי להשתמש ב-AI צריך להוסיף מפתח OpenAI בהגדרות.");
   const k = path.replace(/^\/media\//, "");
@@ -61,12 +61,13 @@ export async function artDirection(path: string, notes: string, facts = "", info
     facts && `Verified details from the boutique: ${facts}`,
     view !== "front" && `Important: ${viewRule("ai_model", view)} Plan the pose and framing around that.`,
     info.length ? `The first image is the garment. The next ${info.length} are reference photos (labels, care tags, close-ups) — use them only to read facts (house, fabric, details); they are not to be reproduced.` : "",
+    houseModel && `The model is fixed: ${houseModel}, a KEREN'S house model whose reference photos the image model receives. Skip Step 2: in image_prompt call her only "the woman from the model reference images" and never describe her face, hair, skin, eyes, age, height or body; style her hair and make-up only in ways that keep her own hair colour, length and texture.`,
     n ? `The owner's styling directions: "${n}"` : "No styling directions from the owner — make every choice yourself.",
   ].filter(Boolean).join("\n");
 
   let last = "";
   for (const model of TEXT_MODELS) {
-    const res = await fetch("https://api.openai.com/v1/responses", {
+    const res = await fetch(`${openaiBase()}/v1/responses`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({

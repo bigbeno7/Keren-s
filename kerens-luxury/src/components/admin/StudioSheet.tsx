@@ -6,6 +6,7 @@ import { studioImage, uploadPhoto, type Editorial } from "./upload";
 import { composeStudio, dataUrlToBlob, matchColour } from "./compose";
 import { resizeImage, frameImage } from "./resize";
 import { VoiceNotes } from "./VoiceNotes";
+import { ModelPicker } from "./ModelPicker";
 import { btnPrimary, btnGhost } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -28,7 +29,8 @@ export type StudioState = "idle" | "busy" | "ready" | "error";
 
 /** Full-screen studio. While an AI image is being made, Keren can minimise it (`hidden`) and keep editing the item;
  *  the request keeps running because the component stays mounted. */
-export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDone, onClose, hidden = false, onMinimize, onState }: { src: string; refs?: string[]; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void; hidden?: boolean; onMinimize?: () => void; onState?: (s: StudioState) => void }) {
+export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDone, onClose, hidden = false, onMinimize, onState, defaultModel = "" }: { src: string; refs?: string[]; facts?: () => string; info?: string[]; notes: string; onNotes: (v: string) => void; onDone: (path: string, replace: boolean) => void; onClose: () => void; hidden?: boolean; onMinimize?: () => void; onState?: (s: StudioState) => void; defaultModel?: string }) {
+  const [model, setModel] = useState(defaultModel);
   const [mode, setMode] = useState<Mode | null>(null);
   const [view, setView] = useState<View>("front");
   const [busy, setBusy] = useState<"make" | "save" | null>(null);
@@ -55,7 +57,7 @@ export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDon
     setEditorial(null);
     setBusy("make");
     try {
-      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "clean" ? "" : facts?.() ?? "", m === "ai_model" ? info ?? [] : [], view, m === "clean" ? [] : refs);
+      const out = await studioImage(src, m, m === "clean" ? "" : notes, m === "clean" ? "" : facts?.() ?? "", m === "ai_model" ? info ?? [] : [], view, m === "clean" ? [] : refs, m === "ai_model" ? model : "");
       setEditorial(out.editorial);
       const img = out.blob;
       let blob = img;
@@ -204,6 +206,7 @@ export function StudioSheet({ src, refs = [], facts, info, notes, onNotes, onDon
                 ))}
               </div>
             </div>
+            <ModelPicker value={model} onChange={setModel} disabled={!!busy} />
             <VoiceNotes value={notes} onChange={onNotes} disabled={!!busy} />
             <p className="px-1 pt-2 text-[0.85rem] text-taupe">ההנחיות חלות על סטודיו AI ועל הפקת האופנה. בלי הנחיות — ה-AI בוחר הכול לבד.</p>
             {MODES.map(({ id, icon: Icon, title, text, time }) => (

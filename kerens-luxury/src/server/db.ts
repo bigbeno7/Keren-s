@@ -239,6 +239,26 @@ const SCHEMA = [
     UNIQUE (model_id, sha256)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_house_model_refs_model ON house_model_refs(model_id, status)`,
+  // Videos made in the admin from an on-model photo (fal image-to-video). The result is imported as a preview.
+  `CREATE TABLE IF NOT EXISTS gen_jobs (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    model_id TEXT NOT NULL DEFAULT '',
+    start_src TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    request_id TEXT NOT NULL DEFAULT '',
+    status_url TEXT NOT NULL DEFAULT '',
+    response_url TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'running',
+    phase TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    asset_id TEXT NOT NULL DEFAULT '',
+    still_asset_id TEXT NOT NULL DEFAULT '',
+    prompt TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_gen_jobs_item ON gen_jobs(item_id, created_at)`,
   // Every tracked image / video of an item: imported previews and gallery media with a model.
   // status: preview (waiting for Ben/Keren) | approved (published by them) | rejected. Never deleted.
   `CREATE TABLE IF NOT EXISTS media_assets (

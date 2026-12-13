@@ -336,3 +336,31 @@ export async function connectGetModel(idOrName: string) {
   const rules = await getRules();
   return { ...houseModelView(m, refs), production_rules: rules?.production_rules_en ?? [], identity_lock_rule: rules?.identity_lock_rule || null };
 }
+
+/**
+ * The photos that define a model's identity, for generation: anchors first (for Ella the original cover,
+ * which rules her face), then approved views. Never candidates. Throws if the model or her anchors are missing.
+ */
+export async function identityPaths(modelId: string): Promise<{ id: string; name: string; paths: string[] }> {
+  const m = await getModel(modelId);
+  if (!m) throw new ConnectError("model_not_found", "הדוגמנית לא נמצאה.", 404);
+  const label = m.name_en ? `${m.name_en} (${m.name})` : m.name;
+  if (!entryOf(m)) {
+    const paths = [m.face, m.body, ...m.refs].filter(Boolean).slice(0, 4);
+    if (!paths.length) throw new ConnectError("no_refs", `לדוגמנית ${m.name} אין תמונות רפרנס.`);
+    return { id: m.id, name: label, paths };
+  }
+  const refs = await listRefs(m.id);
+  const rank: Record<string, number> = { cover: 0, face: 1, body: 2, runway: 3, view: 4, sheet: 5 };
+  const anchors = refs.filter((r) => r.status === "anchor" && r.kind !== "runway").sort((a, b) => rank[a.kind] - rank[b.kind]);
+  if (!anchors.some((r) => r.kind === "face" || r.kind === "cover") || !anchors.some((r) => r.kind === "body")) {
+    throw new ConnectError("anchor_missing", `חסרות תמונות עוגן לדוגמנית ${m.name}. לא מפיקים בלעדיהן.`);
+  }
+  const approved = refs.filter((r) => r.status === "approved").sort((a, b) => rank[a.kind] - rank[b.kind]);
+  return { id: m.id, name: label, paths: [...anchors, ...approved].slice(0, 4).map((r) => r.src) };
+}
+
+/** For pickers in the admin: active models with their face photo. */
+export async function modelChoices() {
+  return (await listModels(true)).map((m) => ({ id: m.id, name: m.name, name_en: m.name_en || "", face: m.face || m.body || "" }));
+}

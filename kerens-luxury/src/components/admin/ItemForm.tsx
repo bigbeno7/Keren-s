@@ -457,6 +457,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
           key={studio}
           src={studio}
           refs={images.filter((x) => x !== studio).slice(0, 3)}
+          defaultModel={item?.house_model ?? ""}
           hidden={studioHidden}
           onMinimize={() => setStudioHidden(true)}
           onState={setStudioState}
