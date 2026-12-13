@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/server/auth";
 import { listCustomers, listItems, setPrices, getLead, openLeadForCustomer } from "@/server/repo";
-import { RentalForm } from "@/components/admin/RentalForm";
+import { PaperContractStart } from "@/components/admin/PaperContractStart";
 import { PageTitle } from "@/components/admin/ui";
 
 export const metadata = { title: "השכרה חדשה" };
@@ -14,7 +14,7 @@ export default async function NewRentalPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageTitle title="השכרה חדשה" sub={fromLead ? `מתוך הפנייה של ${fromLead.customer?.name ?? ""}` : undefined} />
-      <RentalForm
+      <PaperContractStart
         customers={customers}
         items={items}
         preselectCustomer={fromLead?.customer_id ?? customer}

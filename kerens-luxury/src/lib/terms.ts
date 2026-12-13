@@ -5,7 +5,7 @@ import { formatPrice } from "./format";
  * The rental terms — one source for the public /terms page and the rental contract.
  * Bump TERMS_VERSION whenever the wording changes; signed contracts keep the text they were signed with.
  */
-export const TERMS_VERSION = "2026-12-13";
+export const TERMS_VERSION = "2026-12-13.2";
 
 export interface TermsSection { title: string; items: string[] }
 
@@ -34,6 +34,7 @@ export function termsSections(): TermsSection[] {
       title: "איסוף ומסגרת ביטחון",
       items: [
         "האיסוף מהסטודיו מתבצע ערב לפני האירוע או ביום האירוע, בתיאום ולפי הזמינות.",
+        "בשבת הסטודיו סגור: איסוף שחל בשבת מוקדם ליום שישי, והחזרה שחלה בשבת נדחית ליום ראשון — ללא תוספת תשלום.",
         `יום נוסף, באיסוף מוקדם או בהחזרה מאוחרת שתואמה מראש ונרשמה בחוזה: ${formatPrice(rental.extraDayFee)} לכל יום, לכל פריט, עד ${rental.maxExtraDays} ימים.`,
         "בעת האיסוף הפריטים נבדקים יחד עם השוכרת ומצולמים. השוכרת רשאית לציין פגם קיים לפני היציאה מהסטודיו; פריט שיצא בלי הערה נחשב תקין.",
         "בעת האיסוף נלקחת מסגרת ביטחון בכרטיס אשראי (או פיקדון בביט שמוחזר בהחזרה), בגובה הסכום שבחוזה. המסגרת משתחררת עם החזרת הפריטים במועד ובמצב תקין.",

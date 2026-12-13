@@ -9,7 +9,7 @@ import type { Customer, Item, Clash } from "@/server/repo";
 import { checkConflictsAction } from "@/app/admin/actions";
 import { createRentalAction, updateRentalDetailsAction, creditInfoAction } from "@/app/admin/rental-actions";
 import { rental as terms } from "@/config/brand";
-import { addDays, formatDate, formatDateY, priceRental, extraDaysOf, daysBetween, todayIL } from "@/lib/rental";
+import { addDays, formatDate, formatDateY, priceRental, extraDaysOf, daysBetween, todayIL, isShabbat, shabbatHe, basePickup, pickupDate, returnDate, returnDatePlus } from "@/lib/rental";
 import { setSizes } from "@/lib/sets";
 import { searchCustomers } from "@/lib/search";
 import { formatPrice, cn } from "@/lib/format";
@@ -43,7 +43,10 @@ export interface RentalFormInitial {
  * The price is shown as a receipt: pieces, full-outfit discount, extra days, Keren's discount or
  * extra charge (with a reason), store credit, and the security hold. The server recomputes it.
  */
-export function RentalForm({ customers, items, preselectCustomer, preselectEvent, preselectItems, leadId, setPrices = {}, mode = "create", initial }: {
+/** Prefill from a photographed paper contract (new rental only). */
+export interface PaperPrefill { photo: string; pickup: string; ret: string; notes: string; deposit: number; total: number }
+
+export function RentalForm({ customers, items, preselectCustomer, preselectEvent, preselectItems, leadId, setPrices = {}, mode = "create", initial, paper }: {
   customers: Customer[];
   items: Item[];
   preselectCustomer?: string;
@@ -53,6 +56,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
   setPrices?: Record<string, number>;
   mode?: "create" | "edit";
   initial?: RentalFormInitial;
+  paper?: PaperPrefill;
 }) {
   const router = useRouter();
   const edit = mode === "edit" && !!initial;
@@ -63,16 +67,17 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
   const [selected, setSelected] = useState<string[]>((initial?.item_ids ?? preselectItems ?? []).filter((id) => items.some((i) => i.id === id)));
   const [itemQ, setItemQ] = useState("");
   const [event, setEvent] = useState(initial?.event_date ?? preselectEvent ?? "");
-  const [pickup, setPickup] = useState(initial?.pickup_date ?? (preselectEvent ? addDays(preselectEvent, -1) : ""));
-  const [ret, setRet] = useState(initial?.return_date ?? (preselectEvent ? addDays(preselectEvent, 1) : ""));
-  const [manualDates, setManualDates] = useState(false);
+  const [pickup, setPickup] = useState(initial?.pickup_date ?? (paper?.pickup || (preselectEvent ? basePickup(preselectEvent) : "")));
+  const [ret, setRet] = useState(initial?.return_date ?? (paper?.ret || (preselectEvent ? returnDate(preselectEvent) : "")));
+  // Dates read off a paper contract may be any day: show them as typed dates.
+  const [manualDates, setManualDates] = useState(!!(paper && (paper.pickup || paper.ret)));
   const [adjSign, setAdjSign] = useState<"-" | "+">((initial?.adjustment ?? 0) > 0 ? "+" : "-");
   const [adjAmount, setAdjAmount] = useState(initial?.adjustment ? String(Math.abs(initial.adjustment)) : "");
   const [adjNote, setAdjNote] = useState(initial?.adjustment_note ?? "");
-  const [deposit, setDeposit] = useState(initial?.deposit != null ? String(initial.deposit) : "");
+  const [deposit, setDeposit] = useState(initial?.deposit != null ? String(initial.deposit) : paper?.deposit ? String(paper.deposit) : "");
   const [useCredit, setUseCredit] = useState(initial?.use_credit ?? false);
   const [credit, setCredit] = useState<{ available: number; expires: string }>({ available: 0, expires: "" });
-  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? paper?.notes ?? "");
   const [busy, setBusy] = useState<Clash[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -97,8 +102,10 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
     setEvent(v);
     if (!v) return;
     const shift = prev && pickup && ret ? daysBetween(prev, v) : null;
-    setPickup(shift !== null ? addDays(pickup, shift) : addDays(v, -1));
-    setRet(shift !== null ? addDays(ret, shift) : addDays(v, 1));
+    // Keep the same number of extra days around the new date (never landing on Shabbat).
+    const before = shift !== null ? extraDaysOf(prev, pickup, ret) : { early: 0, late: 0 };
+    setPickup(shift !== null && pickup === prev ? (isShabbat(v) ? basePickup(v) : v) : pickupDate(v, before.early));
+    setRet(returnDatePlus(v, before.late));
   }
 
   const x = event && pickup && ret ? extraDaysOf(event, pickup, ret) : { early: 0, late: 0, total: 0 };
@@ -130,12 +137,14 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
 
   const overMax = x.early > terms.maxExtraDays || x.late > terms.maxExtraDays;
   const needNote = (adjustment !== 0 || overMax) && !adjNote.trim();
+  const shabbatBad = (!!pickup && isShabbat(pickup)) || (!!ret && isShabbat(ret));
   const datesBad = !!(event && pickup && ret && (pickup > event || event > ret));
   const pastPickup = !!pickup && pickup < todayIL() && (!edit || initial?.pickup_date !== pickup);
   const missing = [
     !customerId && "לקוחה",
     !event && "תאריך אירוע",
     datesBad && "תאריכים לא בסדר",
+    shabbatBad && "איסוף/החזרה בשבת",
     !selected.length && "פריט",
     busy.length > 0 && "פריט תפוס",
     needNote && "סיבה להנחה/תוספת",
@@ -153,7 +162,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
         if (!r.ok) { setError(r.error); return; }
         router.push(`/admin/rentals/${initial!.rentalId}`);
       } else {
-        const r = await runAction(() => createRentalAction({ ...body, customer_id: customerId, lead_id: leadId }));
+        const r = await runAction(() => createRentalAction({ ...body, customer_id: customerId, lead_id: leadId, paper_photo: paper?.photo }));
         if (!r.ok) { setError(r.error); return; }
         router.push(`/admin/rentals/${r.data}?new=1`);
       }
@@ -161,14 +170,15 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
     });
   }
 
+  // Shabbat: no pickup or return on a Saturday; the defaults move to Friday / Sunday at no charge.
   const pickupOptions = event ? [
-    { id: "0", he: "ביום האירוע", date: event },
-    { id: "1", he: "ערב לפני", date: addDays(event, -1) },
-    ...Array.from({ length: terms.maxExtraDays }, (_, i) => ({ id: String(i + 2), he: `+${i + 1} ${i ? "ימים" : "יום"}`, date: addDays(event, -2 - i) })),
+    ...(isShabbat(event) ? [] : [{ id: "0", he: "ביום האירוע", date: event }]),
+    { id: "1", he: basePickup(event) === addDays(event, -1) ? "ערב לפני" : "שישי (שבת סגור)", date: basePickup(event) },
+    ...Array.from({ length: terms.maxExtraDays }, (_, i) => ({ id: String(i + 2), he: `+${i + 1} ${i ? "ימים" : "יום"}`, date: pickupDate(event, i + 1) })),
   ] : [];
   const returnOptions = event ? [
-    { id: "0", he: "למחרת", date: addDays(event, 1) },
-    ...Array.from({ length: terms.maxExtraDays }, (_, i) => ({ id: String(i + 1), he: `+${i + 1} ${i ? "ימים" : "יום"}`, date: addDays(event, 2 + i) })),
+    { id: "0", he: returnDate(event) === addDays(event, 1) ? "למחרת" : "ראשון (שבת סגור)", date: returnDate(event) },
+    ...Array.from({ length: terms.maxExtraDays }, (_, i) => ({ id: String(i + 1), he: `+${i + 1} ${i ? "ימים" : "יום"}`, date: returnDatePlus(event, i + 1) })),
   ] : [];
   const pickupChoice = pickupOptions.find((o) => o.date === pickup)?.id ?? "";
   const returnChoice = returnOptions.find((o) => o.date === ret)?.id ?? "";
@@ -230,6 +240,7 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
               <Field label="איסוף"><input type="date" value={pickup} max={event} onChange={(e) => setPickup(e.target.value)} className={inputCls} /></Field>
               <Field label="החזרה"><input type="date" value={ret} min={event} onChange={(e) => setRet(e.target.value)} className={inputCls} /></Field>
             </div>
+            {shabbatBad && <p className={noteCls}>{shabbatHe} — בחרי יום אחר לאיסוף ולהחזרה.</p>}
             {overMax && <p className={noteCls}>יותר מ-{terms.maxExtraDays} ימים נוספים — חריגה מהתקנון. כתבי סיבה בשדה &quot;סיבה&quot; למטה.</p>}
           </>
         )}
@@ -316,6 +327,9 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
           )}
         </div>
         <div className="flex items-baseline justify-between border-t border-espresso/10 pt-3 text-[1.05rem]"><span>סה״כ</span><span className="tabular-nums">{formatPrice(price.total)}</span></div>
+        {paper && paper.total > 0 && paper.total !== price.total && (
+          <p className={noteCls}>בחוזה המודפס: {formatPrice(paper.total)} · לפי המערכת: {formatPrice(price.total)}. אם סיכמתן על {formatPrice(paper.total)} — הוסיפי הנחה/תוספת של {formatPrice(Math.abs(paper.total - price.total))} עם סיבה.</p>
+        )}
         {edit && initial!.total !== price.total && (
           <p className={noteCls}>עד עכשיו: {formatPrice(initial!.total)} · אחרי השמירה: {formatPrice(price.total)}. אם צריך את המחיר הקודם — הוסיפי הנחה/תוספת עם סיבה.</p>
         )}

@@ -23,9 +23,25 @@ export const todayISO = () => toISO(new Date());
 const heDate = new Intl.DateTimeFormat("he-IL", { weekday: "long", day: "numeric", month: "long" });
 export const formatDate = (s: string) => heDate.format(fromISO(s));
 
-/** Pickup is the evening before the event, minus any extra days bought. */
-export const pickupDate = (event: string, extraDays: number) => addDays(event, -1 - extraDays);
-export const returnDate = (event: string) => addDays(event, 1);
+/** The studio is closed on Shabbat: no pickup or return on a Saturday. */
+export const isShabbat = (s: string) => fromISO(s).getDay() === 6;
+export const shabbatHe = "בשבת הסטודיו סגור";
+/** Moves a date off Shabbat: pickups to Friday, returns to Sunday. */
+const offShabbat = (s: string, dir: -1 | 1) => (isShabbat(s) ? addDays(s, dir) : s);
+/** Steps n studio days (Saturdays skipped) back (dir −1) or forward (dir 1) from s. */
+const stepDays = (s: string, n: number, dir: -1 | 1) => {
+  let d = s;
+  for (let i = 0; i < n; i++) d = offShabbat(addDays(d, dir), dir);
+  return d;
+};
+
+/** Pickup is the evening before the event (Friday if that is Shabbat), minus any extra days bought. */
+export const basePickup = (event: string) => offShabbat(addDays(event, -1), -1);
+export const pickupDate = (event: string, extraDays: number) => stepDays(basePickup(event), extraDays, -1);
+/** Return is the day after the event (Sunday if that is Shabbat). */
+export const returnDate = (event: string) => offShabbat(addDays(event, 1), 1);
+/** Return n extra studio days after the default return. */
+export const returnDatePlus = (event: string, extraDays: number) => stepDays(returnDate(event), extraDays, 1);
 
 /**
  * PROTOTYPE availability: deterministic fake bookings so the calendar behaves
@@ -99,8 +115,10 @@ export const daysBetween = (a: string, b: string) => Math.round((fromISO(b).getT
  * DRAFT rule (the terms only define early pickup) — pending Keren + legal.
  */
 export function extraDaysOf(event: string, pickup: string, ret: string) {
-  const early = Math.max(0, daysBetween(pickup, pickupDate(event, 0)));
-  const late = Math.max(0, daysBetween(returnDate(event), ret));
+  // Studio days between the dates: a Shabbat in between is never charged.
+  const count = (from: string, to: string) => { let n = 0; for (let d = from; d < to; d = addDays(d, 1)) if (!isShabbat(d)) n++; return n; };
+  const early = count(pickup, basePickup(event));
+  const late = count(addDays(returnDate(event), 1), addDays(ret, 1));
   return { early, late, total: early + late };
 }
 

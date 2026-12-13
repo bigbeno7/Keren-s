@@ -1,18 +1,16 @@
 "use client";
 
-import { ask } from "./ConfirmSheet";
+import { BlockRow } from "./BlockRow";
 import { Alert } from "./Alert";
 import { useState } from "react";
 import type { ItemBlock } from "@/server/rentals";
-import { addBlockAction, endBlockAction } from "@/app/admin/rental-actions";
-import { formatDate, todayIL } from "@/lib/rental";
+import { addBlockAction } from "@/app/admin/rental-actions";
+import { todayIL } from "@/lib/rental";
 import { cn } from "@/lib/format";
 import { useAct } from "./useAct";
-import { Card, Choice, Field, inputCls, btnPrimary, btnGhost, alertCls } from "./ui";
+import { Card, Choice, Field, inputCls, btnPrimary, alertCls } from "./ui";
 
 const REASONS = [{ id: "cleaning", he: "בניקוי" }, { id: "repair", he: "בתיקון" }, { id: "damaged", he: "פגום" }, { id: "other", he: "אחר" }];
-const reasonHe = Object.fromEntries(REASONS.map((r) => [r.id, r.he]));
-const OPEN = "9999-12-31";
 
 /** "זמינות": dates the piece cannot be rented (cleaner, repair…). Blocks it in the admin form and on the site. */
 export function ItemBlocks({ itemId, blocks }: { itemId: string; blocks: ItemBlock[] }) {
@@ -26,19 +24,9 @@ export function ItemBlocks({ itemId, blocks }: { itemId: string; blocks: ItemBlo
     <Card className="mt-6 space-y-3">
       <p className="text-[0.9rem] text-mocha">זמינות</p>
       {blocks.length === 0 && <p className="text-[0.9rem] text-taupe">הפריט זמין (חוץ מהשכרות שכבר נקבעו).</p>}
-      <ul className="space-y-2">
-        {blocks.map((b) => (
-          <li key={b.id} className="flex items-center gap-2 rounded-xl bg-[#f4dcd3]/60 px-3 py-2 text-[0.9rem]">
-            <span className="flex-1">
-              {reasonHe[b.reason] ?? "חסום"} · מ{formatDate(b.from_date)}{b.to_date === OPEN ? " (עד שתסמני)" : ` עד ${formatDate(b.to_date)}`}
-              {b.note && <span className="block text-[0.82rem] text-taupe">{b.note}</span>}
-            </span>
-            <button type="button" disabled={pending} onClick={() => void ask("לסמן שהפריט זמין שוב?").then((ok) => ok && act(() => endBlockAction(b.id)))} className={cn(btnGhost, "h-11 px-3 text-[0.85rem]")}>
-              {b.reason === "cleaning" ? "חזר מהניקוי" : b.reason === "repair" ? "חזר מהתיקון" : "הסרת החסימה"}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="space-y-2">
+        {blocks.map((b) => <BlockRow key={b.id} b={b} />)}
+      </div>
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center px-2 text-[0.9rem] underline underline-offset-4">+ חסימת תאריכים</button>
       ) : (

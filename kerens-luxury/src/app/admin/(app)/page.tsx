@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
+import { BlockRow } from "@/components/admin/BlockRow";
 import { Camera, CalendarPlus, MessageSquareHeart, UserPlus } from "lucide-react";
 import { dashboard, ensureLeadToken, type LeadFull, type RentalFull } from "@/server/repo";
 import { nextBookings, creditsExpiring, openBlocks } from "@/server/rentals";
@@ -206,12 +207,7 @@ export default async function Dashboard() {
         <Section title="בניקוי / בתיקון" empty="" count={blocks.length}>
           {blocks.map((b) => (
             <li key={b.id}>
-              <Link href={`/admin/items/${b.item_id}`}>
-                <Card className="flex items-center justify-between gap-3 py-3 text-[0.9rem]">
-                  <span className="truncate">{b.title}</span>
-                  <span className="shrink-0 text-taupe">{({ cleaning: "בניקוי", repair: "בתיקון", damaged: "פגום" } as Record<string, string>)[b.reason] ?? "חסום"} מ{formatDate(b.from_date)}</span>
-                </Card>
-              </Link>
+              <BlockRow b={b} title={<Link href={`/admin/items/${b.item_id}`} className="underline underline-offset-4">{b.title}</Link>} />
             </li>
           ))}
         </Section>

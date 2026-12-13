@@ -10,17 +10,19 @@ import {
 } from "@/server/repo";
 import {
   eventStmt, logEvent, paymentStmt, syncPaidStmt, removePaymentStmt, getPayment, chargeStmt, createContract,
-  addPhoto, availableCreditFor, redeemCreditStmts, blockStmt, endBlock, nextBookings, replaceLinesStmts, listCharges,
+  addPhoto, availableCreditFor, redeemCreditStmts, blockStmt, endBlock, getBlock, setBlockEnd, nextBookings, replaceLinesStmts, listCharges,
   activeCredits, OPEN_END, type PaymentKind, type PaymentMethod,
 } from "@/server/rentals";
 import { rental as terms } from "@/config/brand";
-import { priceRental, extraDaysOf, todayIL, creditExpiry, formatDate, formatDateY, chargeKindHe, paymentMethodHe as methodHe, type RentalPrice } from "@/lib/rental";
+import { priceRental, extraDaysOf, addDays, isShabbat, shabbatHe, todayIL, creditExpiry, formatDate, formatDateY, chargeKindHe, paymentMethodHe as methodHe, type RentalPrice } from "@/lib/rental";
 import { setSizes } from "@/lib/sets";
 import { conditionOutHe, conditionInHe } from "@/lib/contract";
 import { contractSnapshotFor } from "@/server/contract";
 import { TERMS_VERSION } from "@/lib/terms";
 import { formatPrice } from "@/lib/format";
 import { nowIL } from "@/lib/fitting";
+import { readPaperContract, type PaperRead } from "@/server/paper-contract";
+import { StudioError } from "@/server/studio";
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -70,6 +72,7 @@ async function validate(v: RentalDetailsInput): Promise<{ ok: true; items: Item[
   if (![v.event_date, v.pickup_date, v.return_date].every(isDate)) return { ok: false, error: "תאריכים לא תקינים" };
   if (v.pickup_date > v.event_date) return { ok: false, error: "האיסוף צריך להיות לפני האירוע או ביום האירוע" };
   if (v.event_date > v.return_date) return { ok: false, error: "ההחזרה צריכה להיות ביום האירוע או אחריו" };
+  if (isShabbat(v.pickup_date) || isShabbat(v.return_date)) return { ok: false, error: `${shabbatHe} — אי אפשר איסוף או החזרה בשבת` };
   const ids = [...new Set(v.item_ids)].slice(0, 12);
   if (!ids.length) return { ok: false, error: "בחרי לפחות פריט אחד" };
   const items = (await Promise.all(ids.map(getItem))).filter((i): i is Item => !!i && i.status !== "archived");
@@ -103,7 +106,20 @@ export async function previewPriceAction(customerId: string, rentalId: string, r
 
 /* ───────────── Create / edit ───────────── */
 
-export async function createRentalAction(input: RentalDetailsInput & { customer_id: string; lead_id?: string }): Promise<Result<string>> {
+/** A photographed paper contract → the details to prefill a new rental (nothing is saved). */
+export async function readPaperContractAction(path: string): Promise<Result<PaperRead>> {
+  await requireAdmin();
+  if (!/^\/media\/p\/[a-z0-9]+$/.test(path)) return { ok: false, error: "התמונה לא עלתה. נסי שוב." };
+  try {
+    return { ok: true, data: await readPaperContract(path) };
+  } catch (e) {
+    if (e instanceof StudioError) return { ok: false, error: e.message };
+    console.error("paper contract", e);
+    return { ok: false, error: "קריאת החוזה לא הצליחה. נסי שוב, או מלאי ידנית." };
+  }
+}
+
+export async function createRentalAction(input: RentalDetailsInput & { customer_id: string; lead_id?: string; paper_photo?: string }): Promise<Result<string>> {
   await requireAdmin();
   const v = clean(input);
   const customer = input.customer_id ? await getCustomer(String(input.customer_id)) : null;
@@ -130,6 +146,13 @@ export async function createRentalAction(input: RentalDetailsInput & { customer_
     ...(p.creditUsed ? [...(await redeemCreditStmts(customer.id, created.id, p.creditUsed, today)), await eventStmt(created.id, "credit", `שימוש בזיכוי ${formatPrice(p.creditUsed)}`)] : []),
     await syncPaidStmt(created.id),
   ]);
+  // Made from a photographed paper contract: keep the photo and mark the paper contract as signed.
+  const paper = String(input.paper_photo ?? "");
+  if (/^\/media\/p\/[a-z0-9]+$/.test(paper)) {
+    await addPhoto(created.id, "", "contract", paper);
+    await updateRental(created.id, { contract_signed_at: new Date().toISOString() });
+    await logEvent(created.id, "contract", "נוצרה מחוזה נייר חתום (צילום מצורף)");
+  }
   // Close the inquiry she came from — the one given, or her open one.
   const lead = input.lead_id ? await getLead(String(input.lead_id)) : await openLeadForCustomer(customer.id);
   if (lead && lead.customer_id === customer.id && (lead.status === "new" || lead.status === "fitting")) await setLeadStatus(lead.id, "won", created.id);
@@ -599,6 +622,19 @@ export async function addBlockAction(itemId: string, b: { from: string; to: stri
 export async function endBlockAction(blockId: string): Promise<Result> {
   await requireAdmin();
   await endBlock(text(blockId, 40));
+  done();
+  return { ok: true };
+}
+
+/** The piece is back in stock from `backDate` (the block ends the day before). A date today or earlier ends it now. */
+export async function setBlockBackAction(blockId: string, backDate: string): Promise<Result> {
+  await requireAdmin();
+  if (!isDate(backDate)) return { ok: false, error: "תאריך לא תקין" };
+  const b = await getBlock(text(blockId, 40));
+  if (!b || b.removed_at) return { ok: false, error: "החסימה כבר לא קיימת" };
+  const last = addDays(backDate, -1);
+  if (backDate <= todayIL() || last < b.from_date) await endBlock(b.id);
+  else await setBlockEnd(b.id, last);
   done();
   return { ok: true };
 }

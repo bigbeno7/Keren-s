@@ -113,7 +113,7 @@ export async function signContract(token: string, name: string, ip: string, ua: 
 export interface RentalPhoto { id: string; rental_id: string; item_id: string; stage: "pickup" | "return"; url: string; note: string; created_at: string }
 export const listPhotos = (rentalId: string) =>
   all<RentalPhoto>("SELECT * FROM rental_photos WHERE rental_id = ? ORDER BY created_at", rentalId);
-export async function addPhoto(rentalId: string, itemId: string, stage: "pickup" | "return", url: string) {
+export async function addPhoto(rentalId: string, itemId: string, stage: "pickup" | "return" | "contract", url: string) {
   await run("INSERT INTO rental_photos (id, rental_id, item_id, stage, url, note, created_at) VALUES (?,?,?,?,?,'',?)", newId(12), rentalId, itemId, stage, url, now());
 }
 
@@ -197,10 +197,26 @@ export async function blockStmt(b: { item_id: string; from_date: string; to_date
 export async function endBlock(id: string) {
   await run("UPDATE item_blocks SET removed_at = ? WHERE id = ? AND removed_at = ''", now(), id);
 }
-/** Items still blocked open-ended (at the cleaner…) — for the dashboard. */
+export const getBlock = (id: string) => first<ItemBlock>("SELECT * FROM item_blocks WHERE id = ?", id);
+export async function setBlockEnd(id: string, toDate: string) {
+  await run("UPDATE item_blocks SET to_date = ? WHERE id = ? AND removed_at = ''", toDate, id);
+}
+/** Live blocks on any of these items that overlap [from, to] (blocks that touch a booking). */
+export async function blocksOverlapping(itemIds: string[], from: string, to: string) {
+  if (!itemIds.length) return [];
+  return all<ItemBlock>(
+    `SELECT * FROM item_blocks WHERE item_id IN (${itemIds.map(() => "?").join(",")}) AND removed_at = '' AND from_date <= ? AND to_date >= ? ORDER BY from_date`,
+    ...itemIds, to, from,
+  );
+}
+/** Live blocks a return of this rental created (piece went to the cleaner / repair). */
+export const rentalBlocks = (rentalId: string) =>
+  all<ItemBlock>("SELECT * FROM item_blocks WHERE rental_id = ? AND removed_at = '' AND to_date >= date('now') ORDER BY from_date", rentalId);
+
+/** Items still blocked (at the cleaner…) — for the dashboard (at the cleaner…) — for the dashboard. */
 export async function openBlocks() {
   return all<ItemBlock & { title: string }>(
-    `SELECT b.*, i.title FROM item_blocks b JOIN items i ON i.id = b.item_id WHERE b.removed_at = '' AND b.to_date = ? ORDER BY b.from_date`, OPEN_END,
+    `SELECT b.*, i.title FROM item_blocks b JOIN items i ON i.id = b.item_id WHERE b.removed_at = '' AND b.to_date >= date('now') AND b.from_date <= date('now', '+1 day') ORDER BY b.from_date`,
   );
 }
 

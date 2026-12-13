@@ -1,16 +1,15 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRental, getSettings, depositOf, leadForRental, conflicts } from "@/server/repo";
-import { listPayments, listCharges, listPhotos, listEvents, nextBookings, lateHolders } from "@/server/rentals";
+import { getRental, getSettings, depositOf, leadForRental } from "@/server/repo";
+import { listPayments, listCharges, listPhotos, listEvents, nextBookings, lateHolders, blocksOverlapping, rentalBlocks } from "@/server/rentals";
+import { BlockRow } from "@/components/admin/BlockRow";
 import { RentalActions } from "@/components/admin/RentalActions";
 import { Card, Chip, PageTitle, noteCls, alertCls } from "@/components/admin/ui";
 import { rentalStatus, paymentStatus } from "@/components/admin/labels";
 import { formatDate, todayIL, daysBetween, balanceOf, addDays } from "@/lib/rental";
 import { contractStateHe, conditionOutHe, conditionInHe } from "@/lib/contract";
 import { formatPrice } from "@/lib/format";
-
-const blockHe: Record<string, string> = { cleaning: "בניקוי", repair: "בתיקון", damaged: "פגום", other: "חסום" };
 
 export const metadata = { title: "השכרה" };
 
@@ -31,7 +30,7 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
     r.status === "picked_up" ? nextBookings(ids, today, r.id) : Promise.resolve([]),
     upcoming ? lateHolders(ids, today, r.id) : Promise.resolve([]),
     // A piece sent to cleaning / repair after it was booked here (blocks added on a return).
-    upcoming ? conflicts(ids, r.pickup_date, r.return_date, r.id).then((c) => c.filter((x) => !x.number)) : Promise.resolve([]),
+    upcoming ? blocksOverlapping(ids, r.pickup_date, r.return_date) : r.status === "returned" ? rentalBlocks(r.id) : Promise.resolve([]),
   ]);
   const soon = waiting.filter((w) => w.pickup_date <= addDays(today, 2));
   const title = (itemId: string) => r.lines.find((l) => l.item_id === itemId)?.item?.title ?? "הפריט";
@@ -61,11 +60,12 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
           {title(h.item_id)} עוד אצל לקוחה אחרת — <Link href={`/admin/rentals/${h.id}`} className="underline underline-offset-4">השכרה #{h.number}</Link>, היה אמור לחזור ב{formatDate(h.return_date)}
         </p>
       ))}
-      {blocked.map((b) => (
-        <p key={"blk" + b.item_id + b.pickup_date} className={`${alertCls} mb-3`}>
-          {title(b.item_id)} {blockHe[b.reason] ?? "חסום"} מ־{formatDate(b.pickup_date)} — לא יהיה זמין לאיסוף. אם הוא מוכן, שחררי את החסימה בעמוד הפריט (זמינות).
-        </p>
-      ))}
+      {blocked.length > 0 && (
+        <div className="mb-3 space-y-2">
+          {upcoming && <p className={alertCls}>פריט בהשכרה הזאת חסום בתאריכים שלה — לא יהיה זמין לאיסוף. כשהוא מוכן, סמני „חזר למלאי”.</p>}
+          {blocked.map((b) => <BlockRow key={b.id} b={b} title={title(b.item_id)} />)}
+        </div>
+      )}
       <Card className="mb-4">
         {r.customer && (
           <Link href={`/admin/customers/${r.customer.id}`} className="flex items-center justify-between border-b border-espresso/8 pb-3">
@@ -130,12 +130,12 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
       {photos.length > 0 && (
         <Card className="mt-4 space-y-3">
           <p className="text-[0.9rem] text-mocha">צילומי מצב</p>
-          {(["pickup", "return"] as const).map((stage) => {
+          {(["contract", "pickup", "return"] as const).map((stage) => {
             const list = photos.filter((p) => p.stage === stage);
             if (!list.length) return null;
             return (
               <div key={stage}>
-                <p className="mb-1.5 text-[0.85rem] text-taupe">{stage === "pickup" ? "במסירה" : "בהחזרה"}</p>
+                <p className="mb-1.5 text-[0.85rem] text-taupe">{stage === "contract" ? "חוזה נייר" : stage === "pickup" ? "במסירה" : "בהחזרה"}</p>
                 <ul className="grid grid-cols-4 gap-2">
                   {list.map((p) => (
                     <li key={p.id}>

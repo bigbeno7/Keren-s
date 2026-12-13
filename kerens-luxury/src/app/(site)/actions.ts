@@ -8,7 +8,7 @@ import { getItem, findCustomerByPhone, saveCustomer, createRental, conflicts, no
 import { isRef } from "@/lib/inquiry";
 import { freeSlots, parseRules, slotRangeEnd, shiftAt } from "@/lib/slots";
 import { formatFitting, nowIL, minutesUntil, changeCutoffHours } from "@/lib/fitting";
-import { formatDate, addDays, priceRental, todayIL } from "@/lib/rental";
+import { formatDate, priceRental, todayIL, pickupDate, returnDate } from "@/lib/rental";
 import { setSizes } from "@/lib/sets";
 import { rental } from "@/config/brand";
 import { formatPrice } from "@/lib/format";
@@ -57,8 +57,8 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
   if ((await openRequestsForPhone(phone)) >= MAX_OPEN_REQUESTS)
     return { ok: false as const, error: "כבר יש בקשות פתוחות מהמספר הזה. קרן תחזור אלייך בוואטסאפ." };
 
-  const pickup = addDays(event, -1 - extra);
-  const ret = addDays(event, 1);
+  const pickup = pickupDate(event, extra);
+  const ret = returnDate(event);
   // Held — maybe by her own first tap a moment ago (two taps at once): that is not an error.
   const heldByMe = async () => { const same = ref ? await getRentalByRef(ref) : null; return same ? { ok: true as const, saved: true, number: same.number } : null; };
   const c = await conflicts(items.map((i) => i.id), pickup, ret);
