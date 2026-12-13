@@ -30,7 +30,9 @@ export default async function ContractPrintPage({ params }: { params: Promise<{ 
         <PrintButton />
       </div>
       {preview && <p className={`${noteCls} no-print mb-4`}>עוד לא הופק חוזה — זו תצוגה של החוזה כפי שייראה עכשיו.</p>}
-      {c && !c.signed_at && <p className={`${noteCls} no-print mb-4`}>החוזה נשלח וממתין לחתימה.</p>}
+      {r.contract.state.startsWith("stale") ? (
+        <p className="no-print mb-4 rounded-xl bg-[#f4dcd3] px-4 py-3 text-[0.92rem] text-[#7a3a24]">זה החוזה הקודם — הוא לא תואם להשכרה כפי שהיא עכשיו (פריטים, תאריכים או סכום השתנו). הפיקי חוזה מעודכן מעמוד ההשכרה.</p>
+      ) : c && !c.signed_at && <p className={`${noteCls} no-print mb-4`}>החוזה נשלח וממתין לחתימה.</p>}
       <div className="rounded-2xl bg-white p-5 print:p-0">
         <ContractView s={s} signed={c?.signed_at ? { at: c.signed_at, name: c.signed_name, ip: c.signed_ip } : undefined} />
         {!c?.signed_at && (

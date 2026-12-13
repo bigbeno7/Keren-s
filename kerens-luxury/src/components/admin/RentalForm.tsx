@@ -34,6 +34,8 @@ export interface RentalFormInitial {
   notes: string;
   /** Saved total, to show when the recomputed price differs */
   total: number;
+  /** The hold was taken at pickup: a fixed sum, not edited here */
+  hold_taken?: boolean;
 }
 
 /**
@@ -329,9 +331,13 @@ export function RentalForm({ customers, items, preselectCustomer, preselectEvent
             <div className="flex justify-between"><span>לתשלום</span><span className="tabular-nums">{formatPrice(price.toPay)}</span></div>
           </div>
         )}
-        <Field label="מסגרת ביטחון (₪)" hint={`נלקחת באיסוף. לפי התקנון: בגובה סכום ההשכרה — ${formatPrice(price.total)}. אפשר לשנות.`}>
-          <input value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(price.total)} dir="ltr" className={inputCls} />
-        </Field>
+        {initial?.hold_taken ? (
+          <p className="text-[0.9rem] text-mocha">מסגרת ביטחון: נלקחה באיסוף{initial.deposit != null ? ` — ${formatPrice(initial.deposit)}` : ""}. היא לא משתנה בעריכה.</p>
+        ) : (
+          <Field label="מסגרת ביטחון (₪)" hint={`נלקחת באיסוף. לפי התקנון: בגובה סכום ההשכרה — ${formatPrice(price.total)}. אפשר לשנות.`}>
+            <input value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder={String(price.total)} dir="ltr" className={inputCls} />
+          </Field>
+        )}
         <Field label="הערות"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="תיקון אורך, איסוף ע״י אמא…" className={cn(inputCls, "h-auto py-3")} /></Field>
       </Card>
 

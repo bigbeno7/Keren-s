@@ -265,9 +265,13 @@ function PaymentsCard({ r, tr, balance, payments, charges, paymentLink, paymentN
         {r.charges > 0 && <div className="flex justify-between"><dt>חיובים נוספים</dt><dd className="tabular-nums">{formatPrice(r.charges)}</dd></div>}
         {r.credit_used > 0 && <div className="flex justify-between text-[#3d5230]"><dt>מזיכוי</dt><dd className="tabular-nums">−{formatPrice(r.credit_used)}</dd></div>}
         {r.paid !== 0 && <div className="flex justify-between"><dt>{r.paid < 0 ? "הוחזר" : "שולם"}</dt><dd className="tabular-nums">{r.paid > 0 ? "−" : "+"}{formatPrice(Math.abs(r.paid))}</dd></div>}
-        <div className={cn("flex justify-between border-t border-espresso/10 pt-1.5 text-[1rem]", balance < 0 && "text-[#7a3a24]")}>
-          <dt>{balance < 0 ? "החזר ללקוחה" : "נשאר לתשלום"}</dt><dd className="tabular-nums">{formatPrice(Math.abs(balance))}</dd>
-        </div>
+        {r.status === "cancelled" && balance >= 0 ? (
+          <div className="flex justify-between border-t border-espresso/10 pt-1.5 text-[1rem]"><dt>בוטלה — אין יתרה לתשלום</dt><dd /></div>
+        ) : (
+          <div className={cn("flex justify-between border-t border-espresso/10 pt-1.5 text-[1rem]", balance < 0 && "text-[#7a3a24]")}>
+            <dt>{balance < 0 ? "החזר ללקוחה" : "נשאר לתשלום"}</dt><dd className="tabular-nums">{formatPrice(Math.abs(balance))}</dd>
+          </div>
+        )}
       </dl>
       {r.status !== "cancelled" && balance > 0 && (
         <>

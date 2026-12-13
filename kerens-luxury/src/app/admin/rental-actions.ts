@@ -54,12 +54,13 @@ export interface RentalDetailsInput {
   notes: string;
 }
 
-async function priceFor(items: Item[], v: RentalDetailsInput, creditAvailable: number): Promise<RentalPrice> {
+/** keep: agreed list prices of pieces already in the rental (a later catalog change does not re-price them). */
+async function priceFor(items: Item[], v: RentalDetailsInput, creditAvailable: number, keep: Record<string, number> = {}): Promise<RentalPrice> {
   const [all, prices] = await Promise.all([listItems(), setPrices()]);
   const sizes = setSizes(all);
   const x = extraDaysOf(v.event_date, v.pickup_date, v.return_date);
   return priceRental(
-    items.map((i) => ({ item_id: i.id, list_price: i.rental_price, set: i.set_id, setSize: i.set_id ? sizes[i.set_id] ?? 1 : 1, setPrice: i.set_id ? prices[i.set_id] ?? 0 : 0 })),
+    items.map((i) => ({ item_id: i.id, list_price: keep[i.id] || i.rental_price, set: i.set_id, setSize: i.set_id ? sizes[i.set_id] ?? 1 : 1, setPrice: i.set_id ? prices[i.set_id] ?? 0 : 0 })),
     { extraDays: x.total, adjustment: v.adjustment, creditAvailable, useCredit: v.use_credit, deposit: v.deposit },
   );
 }
@@ -95,7 +96,9 @@ export async function previewPriceAction(customerId: string, rentalId: string, r
   if (![v.event_date, v.pickup_date, v.return_date].every(isDate) || !v.item_ids.length) return null;
   const items = (await Promise.all(v.item_ids.map(getItem))).filter((i): i is Item => !!i);
   const creditAvailable = customerId ? await availableCreditFor(customerId, rentalId, todayIL()) : 0;
-  return { price: await priceFor(items, v, creditAvailable), creditAvailable };
+  const r = rentalId ? await getRental(rentalId) : null;
+  const keep = Object.fromEntries((r?.lines ?? []).map((l) => [l.item_id, l.list_price]));
+  return { price: await priceFor(items, v, creditAvailable, keep), creditAvailable };
 }
 
 /* ───────────── Create / edit ───────────── */
@@ -150,9 +153,10 @@ export async function updateRentalDetailsAction(id: string, input: RentalDetails
   const c = await conflicts(ids, v.pickup_date, v.return_date, id);
   if (c.length) return { ok: false, error: clashHe(c[0]) };
   const today = todayIL();
-  const p = await priceFor(ok.items, v, r.customer ? await availableCreditFor(r.customer_id, id, today) : 0);
-  // Once the hold was taken at pickup it is a fixed sum (it does not follow a new total).
-  const deposit = r.deposit_held ? (v.deposit == null ? depositOf(r) : v.deposit) : v.deposit == null || v.deposit === p.total ? -1 : v.deposit;
+  const keep = Object.fromEntries(r.lines.map((l) => [l.item_id, l.list_price]));
+  const p = await priceFor(ok.items, v, r.customer ? await availableCreditFor(r.customer_id, id, today) : 0, keep);
+  // Once the hold was taken at pickup it is a fixed sum: it does not follow a new total and is not edited here.
+  const deposit = r.deposit_held ? depositOf(r) : v.deposit == null || v.deposit === p.total ? -1 : v.deposit;
   const before = rentalFingerprint(r, r.lines);
   const d = await db();
   const changes: string[] = [];
@@ -162,7 +166,7 @@ export async function updateRentalDetailsAction(id: string, input: RentalDetails
   const removed = r.lines.filter((l) => !ids.includes(l.item_id));
   if (added.length) changes.push(`נוספו: ${ok.items.filter((i) => added.includes(i.id)).map((i) => i.title).join(", ")}`);
   if (removed.length) changes.push(`הוסרו: ${removed.map((l) => l.item?.title ?? l.item_id).join(", ")}`);
-  if (r.total !== p.total) changes.push(`מחיר ${r.total}→${p.total}${v.adjustment_note ? `: ${v.adjustment_note}` : ""}`);
+  if (r.total !== p.total) changes.push(`מחיר ${formatPrice(r.total)}→${formatPrice(p.total)}${v.adjustment_note ? `: ${v.adjustment_note}` : ""}`);
   if (depositOf(r) !== (deposit < 0 ? p.total : deposit)) changes.push(`מסגרת ביטחון ${formatPrice(deposit < 0 ? p.total : deposit)}`);
   if (r.credit_used !== p.creditUsed) changes.push(`זיכוי ${formatPrice(p.creditUsed)}`);
   await d.batch([

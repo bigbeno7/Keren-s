@@ -103,16 +103,17 @@ export function snapshotFingerprint(snapshot: string) {
   }
 }
 
-/** Name check for signing: same letters, ignoring spaces, punctuation and Hebrew/Latin case. */
+/**
+ * Name check for signing: whole words, ignoring punctuation and Hebrew/Latin case. She types her
+ * first and family name (any order); a fragment or the first name alone is not enough.
+ */
 export function namesMatch(typed: string, onFile: string) {
-  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}]/gu, "");
-  const a = norm(typed), b = norm(onFile);
-  if (a.length < 2 || !b) return false;
-  if (a === b || (a.length >= 4 && (a.includes(b) || b.includes(a)))) return true;
-  // First name + family name in either order, or just the full first name when that is all we have.
-  const words = (s: string) => s.toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, "")).filter(Boolean);
+  const words = (s: string) => s.toLowerCase().split(/[\s\-]+/).map((w) => w.replace(/[^\p{L}]/gu, "")).filter(Boolean);
   const ta = words(typed), tb = words(onFile);
-  return (tb.length > 0 && tb.every((w) => ta.includes(w))) || (ta.length >= 2 && ta.every((w) => tb.includes(w)));
+  if (!ta.length || !tb.length) return false;
+  if (ta.join("") === tb.join("")) return true;
+  // Every word she typed is a word of the name on file, covering at least first + family name.
+  return ta.every((w) => tb.includes(w)) && new Set(ta).size >= Math.min(2, tb.length);
 }
 
 export type ContractState = "none" | "pending" | "signed" | "paper" | "stale_pending" | "stale_signed";

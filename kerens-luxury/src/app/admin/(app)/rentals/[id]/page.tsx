@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/server/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRental, getSettings, depositOf, leadForRental } from "@/server/repo";
+import { getRental, getSettings, depositOf, leadForRental, conflicts } from "@/server/repo";
 import { listPayments, listCharges, listPhotos, listEvents, nextBookings, lateHolders } from "@/server/rentals";
 import { RentalActions } from "@/components/admin/RentalActions";
 import { Card, Chip, PageTitle, noteCls, alertCls } from "@/components/admin/ui";
@@ -9,6 +9,8 @@ import { rentalStatus, paymentStatus } from "@/components/admin/labels";
 import { formatDate, todayIL, daysBetween, balanceOf, addDays } from "@/lib/rental";
 import { contractStateHe, conditionOutHe, conditionInHe } from "@/lib/contract";
 import { formatPrice } from "@/lib/format";
+
+const blockHe: Record<string, string> = { cleaning: "בניקוי", repair: "בתיקון", damaged: "פגום", other: "חסום" };
 
 export const metadata = { title: "השכרה" };
 
@@ -24,9 +26,12 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
   const ids = r.lines.map((l) => l.item_id);
   const daysLate = r.status === "picked_up" && r.return_date < today ? daysBetween(r.return_date, today) : 0;
   // Who is waiting for these pieces / who still has them.
-  const [waiting, holders] = await Promise.all([
+  const upcoming = r.status === "confirmed" || r.status === "request";
+  const [waiting, holders, blocked] = await Promise.all([
     r.status === "picked_up" ? nextBookings(ids, today, r.id) : Promise.resolve([]),
-    r.status === "confirmed" || r.status === "request" ? lateHolders(ids, today, r.id) : Promise.resolve([]),
+    upcoming ? lateHolders(ids, today, r.id) : Promise.resolve([]),
+    // A piece sent to cleaning / repair after it was booked here (blocks added on a return).
+    upcoming ? conflicts(ids, r.pickup_date, r.return_date, r.id).then((c) => c.filter((x) => !x.number)) : Promise.resolve([]),
   ]);
   const soon = waiting.filter((w) => w.pickup_date <= addDays(today, 2));
   const title = (itemId: string) => r.lines.find((l) => l.item_id === itemId)?.item?.title ?? "הפריט";
@@ -39,7 +44,7 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
       <PageTitle title={`השכרה #${r.number}`} sub={r.source === "site" ? "בקשה מהאתר" : undefined} />
       <div className="mb-4 flex flex-wrap gap-2">
         <Chip tone={rentalStatus[r.status].tone}>{rentalStatus[r.status].he}</Chip>
-        <Chip tone={paymentStatus[r.payment_status].tone}>{paymentStatus[r.payment_status].he}</Chip>
+        {r.status !== "cancelled" && <Chip tone={paymentStatus[r.payment_status].tone}>{paymentStatus[r.payment_status].he}</Chip>}
         {r.status !== "cancelled" && r.status !== "request" && <Chip tone={contractStateHe[r.contract.state].tone}>{contractStateHe[r.contract.state].he}</Chip>}
         {daysLate > 0 && <Chip tone="bg-[#f4dcd3] text-[#7a3a24]">באיחור {daysLate} ימים</Chip>}
       </div>
@@ -54,6 +59,11 @@ export default async function RentalPage({ params, searchParams }: { params: Pro
       {holders.map((h) => (
         <p key={h.id + h.item_id} className={`${noteCls} mb-3`}>
           {title(h.item_id)} עוד אצל לקוחה אחרת — <Link href={`/admin/rentals/${h.id}`} className="underline underline-offset-4">השכרה #{h.number}</Link>, היה אמור לחזור ב{formatDate(h.return_date)}
+        </p>
+      ))}
+      {blocked.map((b) => (
+        <p key={"blk" + b.item_id + b.pickup_date} className={`${alertCls} mb-3`}>
+          {title(b.item_id)} {blockHe[b.reason] ?? "חסום"} מ־{formatDate(b.pickup_date)} — לא יהיה זמין לאיסוף. אם הוא מוכן, שחררי את החסימה בעמוד הפריט (זמינות).
         </p>
       ))}
       <Card className="mb-4">

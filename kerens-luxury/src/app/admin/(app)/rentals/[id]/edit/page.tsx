@@ -22,7 +22,10 @@ export default async function EditRentalPage({ params }: { params: Promise<{ id:
   }
   const [items, prices, customer] = await Promise.all([listItems(), setPrices(), getCustomer(r.customer_id)]);
   // A piece that was archived meanwhile still belongs to this rental.
-  const all = [...items, ...r.lines.map((l) => l.item).filter((i): i is NonNullable<typeof i> => !!i && !items.some((x) => x.id === i.id))];
+  // Pieces already in the rental keep the price agreed with her, even if the catalog price changed since.
+  const agreed = Object.fromEntries(r.lines.map((l) => [l.item_id, l.list_price]));
+  const all = [...items, ...r.lines.map((l) => l.item).filter((i): i is NonNullable<typeof i> => !!i && !items.some((x) => x.id === i.id))]
+    .map((i) => (agreed[i.id] ? { ...i, rental_price: agreed[i.id] } : i));
   return (
     <>
       <PageTitle title={`עריכת השכרה #${r.number}`} sub="שינוי פריטים, תאריכים, ימים נוספים ומחיר" />
@@ -37,7 +40,7 @@ export default async function EditRentalPage({ params }: { params: Promise<{ id:
           item_ids: r.lines.map((l) => l.item_id),
           adjustment: r.adjustment, adjustment_note: r.adjustment_note,
           deposit: r.deposit_amount >= 0 ? r.deposit_amount : null,
-          use_credit: r.credit_used > 0, notes: r.notes, total: r.total,
+          use_credit: r.credit_used > 0, notes: r.notes, total: r.total, hold_taken: !!r.deposit_held,
         }}
       />
     </>

@@ -57,7 +57,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             </div>
           ))}
           <div className={`${row} mt-2 border-t border-espresso/15 pt-2 text-[1.05rem] tabular-nums`}>
-            <span>{balance > 0 ? "נשאר לתשלום" : balance < 0 ? "להחזר" : "שולם במלואו"}</span><span>{balance ? formatPrice(Math.abs(balance)) : "✓"}</span>
+            {r.status === "cancelled" && balance >= 0
+              ? <span>ההשכרה בוטלה — אין יתרה לתשלום</span>
+              : <><span>{balance > 0 ? "נשאר לתשלום" : balance < 0 ? "להחזר" : "שולם במלואו"}</span><span>{balance ? formatPrice(Math.abs(balance)) : "✓"}</span></>}
           </div>
         </section>
         <p className="text-[0.8rem] text-taupe">הופק {day(new Date().toISOString())}</p>
