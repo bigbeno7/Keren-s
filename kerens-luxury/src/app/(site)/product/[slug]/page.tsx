@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDesigner } from "@/data/catalog";
 import { ProductView } from "@/components/product/ProductView";
+import { tryonSettings } from "@/server/tryon";
 import { getCatalog, itemToProduct } from "@/server/catalog";
 import { getItem } from "@/server/repo";
 import { isAdmin } from "@/server/auth";
@@ -90,7 +91,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   return (
     <>
       {p.live && !pv && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
-      <ProductView p={p} related={related} set={set} preview={pv?.kind} />
+      <ProductView p={p} related={related} set={set} preview={pv?.kind} tryon={(await tryonSettings()).on} />
     </>
   );
 }

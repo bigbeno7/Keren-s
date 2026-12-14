@@ -456,7 +456,9 @@ export async function saveSettingsAction(fd: FormData): Promise<Result> {
     if (v === null) continue;
     let s = str(v, 1000);
     if (k === "payment_link" && s && !/^https:\/\//.test(s)) return { ok: false, error: "קישור התשלום צריך להתחיל ב-https://" };
-    if (k === "samples_on") s = s === "1" ? "1" : "0";
+    if (k === "samples_on" || k === "tryon_on") s = s === "1" ? "1" : "0";
+    if (k === "tryon_per_user") s = String(Math.min(20, Math.max(0, Math.round(Number(s) || 0))));
+    if (k === "tryon_daily") s = String(Math.min(500, Math.max(0, Math.round(Number(s) || 0))));
     if (k === "fitting_days") s = s.split(",").filter((d) => /^[0-6]$/.test(d)).join(",");
     if (k === "fitting_hours" && s && !validHours(s)) return { ok: false, error: "שעות המדידה צריכות להיות בצורה 10:00-14:00, 17:00-20:00" };
     if (k === "fitting_slot") s = String(Math.min(180, Math.max(15, Math.round(Number(s) || 60))));

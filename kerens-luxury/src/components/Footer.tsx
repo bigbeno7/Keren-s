@@ -93,6 +93,7 @@ const cols = [
       { he: "השכירי דרכנו", href: "/lend" },
       { he: "תקנון השכרה", href: "/terms" },
       { he: "קביעת מדידה בשואורום", href: "/fitting" },
+      { he: "תא המדידה (AI)", href: "/fitting-room" },
     ],
   },
   {

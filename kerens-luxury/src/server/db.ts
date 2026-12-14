@@ -183,6 +183,36 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS credit_uses_credit ON credit_uses(credit_id)`,
   // Dates an item cannot be rented (cleaner, repair…). to_date '9999-12-31' = until Keren ends it.
+  // Fitting room (תא מדידה): a visitor signs in with name + phone, uploads her photo and tries pieces on with AI.
+  // Photos and results live in KV with a 30-day expiry; rows are purged after the same time.
+  `CREATE TABLE IF NOT EXISTS tryon_sessions (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    height INTEGER NOT NULL DEFAULT 0,
+    usual_size TEXT NOT NULL DEFAULT '',
+    marketing INTEGER NOT NULL DEFAULT 0,
+    photo TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    last_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS tryon_sessions_phone ON tryon_sessions(phone)`,
+  `CREATE TABLE IF NOT EXISTS tryon_images (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    device TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '',
+    item_ids TEXT NOT NULL DEFAULT '[]',
+    photo TEXT NOT NULL DEFAULT '',
+    result TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS tryon_images_session ON tryon_images(session_id)`,
+  `CREATE INDEX IF NOT EXISTS tryon_images_created ON tryon_images(created_at)`,
   `CREATE TABLE IF NOT EXISTS item_blocks (
     id TEXT PRIMARY KEY,
     item_id TEXT NOT NULL,

@@ -9,7 +9,7 @@ import { cn } from "@/lib/format";
 
 const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
-export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; advance_amount: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string; fitting_change_hours: string } }) {
+export function SettingsForm({ settings }: { settings: { payment_link: string; payment_note: string; advance_amount: string; samples_on: string; fitting_days: string; fitting_hours: string; fitting_slot: string; fitting_change_hours: string; tryon_on: string; tryon_per_user: string; tryon_daily: string } }) {
   const [days, setDays] = useState<number[]>(settings.fitting_days.split(",").filter(Boolean).map(Number));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -64,6 +64,19 @@ export function SettingsForm({ settings }: { settings: { payment_link: string; p
             {["0", "1", "2", "3", "6", "12", "24"].map((h) => <option key={h} value={h}>{h === "0" ? "עד תחילת המדידה" : `${h} שעות לפני`}</option>)}
           </select>
         </Field>
+      </Card>
+      <Card className="space-y-3">
+        <p className="text-[0.9rem] text-mocha">תא המדידה (הדמיית AI באתר)</p>
+        <Field label="מצב" hint="כשסגור, רק את (מחוברת לאדמין) יכולה לנסות אותו — כדי לבדוק לפני הפתיחה. כל הדמיה עולה כסף ב-OpenAI.">
+          <select name="tryon_on" defaultValue={settings.tryon_on} className={inputCls}>
+            <option value="0">סגור ללקוחות</option>
+            <option value="1">פתוח באתר</option>
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="הדמיות ללקוחה"><input name="tryon_per_user" defaultValue={settings.tryon_per_user} inputMode="numeric" dir="ltr" className={inputCls} /></Field>
+          <Field label="מקסימום ביום (כל האתר)"><input name="tryon_daily" defaultValue={settings.tryon_daily} inputMode="numeric" dir="ltr" className={inputCls} /></Field>
+        </div>
       </Card>
       <Card>
         <Field label="פריטים לדוגמה באתר" hint="ברירת המחדל: רק הפריטים שלך. הדוגמאות מוצגות אוטומטית רק כשאין אף פריט מפורסם.">

@@ -327,7 +327,7 @@ function OutfitBox({ p, set }: { p: Product; set: Product[] }) {
   );
 }
 
-export function ProductView({ p, related, set = [], preview }: { p: Product; related: Product[]; set?: Product[]; preview?: "video" | "item" | "media" }) {
+export function ProductView({ p, related, set = [], preview, tryon = false }: { p: Product; related: Product[]; set?: Product[]; preview?: "video" | "item" | "media"; tryon?: boolean }) {
   const { addToBag, inBag, setBagOpen, notify, eventDate, extraDays } = useStore();
   const d = getDesigner(p.designer);
   const c = getCondition(p.condition);
@@ -445,6 +445,11 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
               </a>
               {p.live && (
                 <Link href={`/fitting?item=${p.id}`} className="link-luxe mt-3 inline-block text-[0.86rem] text-mocha">רוצה למדוד לפני? קביעת מדידה בשואורום</Link>
+              )}
+              {p.live && tryon && (
+                <Link href={`/fitting-room?item=${p.id}`} className="btn-outline mt-3 flex w-full px-4 text-[0.88rem] tracking-[0.04em]">
+                  <Sparkles strokeWidth={1.25} className="h-4 w-4" /> לראות את זה עליי — תא המדידה
+                </Link>
               )}
 
               {set.length > 0 && <OutfitBox p={p} set={set} />}
