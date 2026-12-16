@@ -72,3 +72,12 @@ export async function getCatalog(): Promise<Product[]> {
     return samples;
   }
 }
+
+/** Categories worth their own search result: they have live items and are not the whole collection. */
+export async function indexableCategories() {
+  const live = (await getCatalog()).filter((p) => p.live);
+  return categories.filter((c) => {
+    const n = live.filter((p) => p.category === c.id).length;
+    return n > 0 && n < live.length;
+  });
+}

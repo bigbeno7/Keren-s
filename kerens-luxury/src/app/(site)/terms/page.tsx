@@ -3,7 +3,7 @@ import Link from "next/link";
 import { brand } from "@/config/brand";
 import { termsSections } from "@/lib/terms";
 
-export const metadata: Metadata = { title: "תקנון השכרה" };
+export const metadata: Metadata = { title: "תקנון השכרה", alternates: { canonical: "/terms" } };
 
 export default function Page() {
   const sections = termsSections();
