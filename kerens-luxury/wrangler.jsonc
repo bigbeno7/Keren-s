@@ -20,6 +20,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "kerens-db" }],
   // Photos uploaded from Keren's phone (resized in the browser before upload).
   "kv_namespaces": [{ "binding": "MEDIA" }],
+  // Alerts to Keren about new requests (server/alerts.ts). The address is set in the admin app, never here.
+  "send_email": [{ "name": "EMAIL" }],
   // Starting admin password, stored only as a salted PBKDF2 hash (safe in a public repo).
   // Keren can change it in the app (Settings); an ADMIN_PASSWORD secret also overrides it.
   "vars": { "ADMIN_PASSWORD_HASH": "pbkdf2$100000$mR0smcqDQvNW8s1Zy5Pxvw$esi-EC13uW55QJb6_XDS0ab1Gdia7N3P2s4b_jUNG2Y" }

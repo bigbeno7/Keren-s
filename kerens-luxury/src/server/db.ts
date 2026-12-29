@@ -318,6 +318,16 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS connect_log_actor ON connect_log(actor, at)`,
 ];
 
+/** Anonymous traffic counters (server/stats.ts): one number per day, kind, source and item. No visitor data. */
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS site_stats (
+  day TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  item TEXT NOT NULL DEFAULT '',
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, kind, source, item)
+)`);
+
 /** Columns added after launch (ALTER fails harmlessly when the column already exists). */
 const COLUMNS = [
   // Items: an optional short video of the piece ({ src, poster } as JSON, '' = none).
@@ -391,6 +401,8 @@ const COLUMNS = [
   // House models from the official registry (KR-HM-…): English name and the registry entry as JSON.
   `ALTER TABLE house_models ADD COLUMN name_en TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE house_models ADD COLUMN registry TEXT NOT NULL DEFAULT ''`,
+  // Which of the item's photos Keren marked as a real photo of the piece (the others are illustrations).
+  `ALTER TABLE items ADD COLUMN real_images TEXT NOT NULL DEFAULT '[]'`,
 ];
 
 /**

@@ -5,7 +5,6 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { Wordmark } from "./Wordmark";
-import { useStore } from "./Store";
 import { brand } from "@/config/brand";
 import { subscribeNewsletter } from "@/app/(site)/actions";
 
@@ -81,8 +80,6 @@ const cols = [
     links: [
       { he: "שמלות וביגוד", href: "/collection?category=ready-to-wear" },
       { he: "חדש להשכרה", href: "/collection?sort=new" },
-      { he: "תיקים", href: "/collection?category=bags" },
-      { he: "תכשיטים", href: "/collection?category=jewelry" },
       { he: "בתי אופנה", href: "/designers" },
     ],
   },
@@ -101,14 +98,13 @@ const cols = [
       { he: "הסיפור שלנו", href: "/#story" },
       { he: "המכתב החודשי", href: "/#letter" },
       { he: "יהי רצון", href: "/blessing" },
-      { he: "תנאי שימוש", href: "#demo" },
-      { he: "מדיניות פרטיות", href: "#demo" },
+      { he: "תנאי שימוש", href: "/site-terms" },
+      { he: "מדיניות פרטיות", href: "/privacy" },
     ],
   },
 ];
 
 export function Footer() {
-  const { notify } = useStore();
   return (
     <footer id="contact" className="relative overflow-hidden border-t hairline bg-ivory text-espresso">
       <div className="mx-auto max-w-[1600px] px-6 pt-20 md:px-12 md:pt-28">
@@ -128,10 +124,6 @@ export function Footer() {
                     <li key={l.he}>
                       {l.href.startsWith("https://") ? (
                         <a href={l.href} target="_blank" rel="noopener noreferrer" className="link-luxe text-espresso hover:text-mocha">{l.he}</a>
-                      ) : l.href === "#demo" ? (
-                        <button type="button" className="link-luxe text-espresso hover:text-mocha" onClick={() => notify(`${l.he} — בקרוב`, "העמוד הזה ייכתב בשלב הבא של הפרויקט.")}>
-                          {l.he}
-                        </button>
                       ) : (
                         <Link href={l.href} className="link-luxe text-espresso hover:text-mocha">{l.he}</Link>
                       )}
@@ -145,7 +137,7 @@ export function Footer() {
               <p>וואטסאפ: <a href={`https://wa.me/${brand.whatsappIntl}`} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.whatsapp}</bdi></a></p>
               <p>אימייל: <a href={`mailto:${brand.email}`} className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.email}</bdi></a></p>
               <p><a href={brand.googleMaps} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso">KEREN'S בגוגל</a></p>
-              <p dir="ltr" className="latin text-right">{brand.instagramHandle}</p>
+              <p>אינסטגרם: <a href={brand.instagramUrl} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.instagramHandle}</bdi></a></p>
             </div>
           </nav>
         </div>
@@ -159,7 +151,7 @@ export function Footer() {
         <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-6 py-6 text-[0.75rem] text-taupe md:flex-row md:items-center md:justify-between md:px-12">
           <p>© 2026 <bdi>{brand.name}</bdi> · {brand.descriptorHe}</p>
           <p>
-            צילום: <bdi dir="ltr">Unsplash</bdi> (רישיון <bdi dir="ltr">Unsplash</bdi>) · שמות בתי האופנה מוזכרים לצורכי המחשה בלבד ואינם מעידים על שיתוף פעולה.
+            שמות המותגים מתארים את הפריטים עצמם. <bdi>{brand.name}</bdi> אינו נציג רשמי שלהם. חלק מהתמונות באתר הן להמחשה, וחלקן נוצרו בעזרת AI.
           </p>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { CatalogProvider } from "@/components/Catalog";
 import { Header } from "@/components/Header";
 import { MobileMenu, SearchOverlay, BagDrawer, Toasts } from "@/components/Overlays";
 import { Footer } from "@/components/Footer";
+import { Track } from "@/components/Track";
 import { getCatalog } from "@/server/catalog";
 
 // The catalog comes from the database (Keren's admin app), so render per request.
@@ -23,6 +24,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <main id="main">{children}</main>
         <Footer />
         <Toasts />
+        <Track />
       </StoreProvider>
     </CatalogProvider>
   );

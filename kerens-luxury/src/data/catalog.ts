@@ -105,14 +105,36 @@ export const designers: Designer[] = [
   { slug: "vintage-archive", name: "Archive", originHe: "אירופה", founded: 1920, noteHe: "פריטים עתיקים ללא חתימת בית, שנבחרו בזכות האומנות." },
 ];
 
+/** Maisons Keren actually carries, one spelling each. No house note: the site then shows only the name. */
+const stocked: Designer[] = [
+  ["victoria-beckham", "Victoria Beckham"],
+  ["vvb", "VVB Victoria Beckham"],
+  ["alberta-ferretti", "Alberta Ferretti"],
+  ["toteme", "TOTEME"],
+  ["nili-lotan", "Nili Lotan"],
+  ["polo-ralph-lauren", "Polo Ralph Lauren"],
+  ["ba-sh", "ba&sh"],
+].map(([slug, name]) => ({ slug, name, originHe: "", founded: 0, noteHe: "" }));
+
+/** Other ways the same maison was typed in the admin app (letters and digits only) → slug. */
+const aliases: Record<string, string> = {
+  polobyralphlauren: "polo-ralph-lauren",
+  bash: "ba-sh",
+};
+
 /** Known maison, or a generic entry for a free-text designer typed in the admin app. */
 export const getDesigner = (slug: string): Designer =>
-  designers.find((d) => d.slug === slug) ?? { slug, name: slug || "—", originHe: "", founded: 0, noteHe: "" };
+  [...stocked, ...designers].find((d) => d.slug === slug) ?? { slug, name: slug, originHe: "", founded: 0, noteHe: "" };
+
+/** The maisons that really have pieces in this catalog, by name. Pieces without a designer are skipped. */
+export const maisonsOf = (list: { designer: string }[]): Designer[] =>
+  [...new Set(list.map((p) => p.designer).filter(Boolean))].map(getDesigner).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 
 /** Match a free-text designer name ("chanel", "Chanel ", "Dior") to a known slug. */
 export const designerSlug = (name: string) => {
   const n = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
-  return designers.find((d) => d.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === n || d.slug.replace(/-/g, "") === n)?.slug ?? name.trim();
+  if (!n) return name.trim(); // a Hebrew name, or empty
+  return aliases[n] ?? [...stocked, ...designers].find((d) => d.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === n || d.slug.replace(/-/g, "") === n)?.slug ?? name.trim();
 };
 export const getCondition = (id: ConditionId) => conditions.find((c) => c.id === id)!;
 export const getCategory = (id: CategoryId) => categories.find((c) => c.id === id)!;

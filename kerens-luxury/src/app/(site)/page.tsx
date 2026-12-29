@@ -23,7 +23,7 @@ const business = {
   address: { "@type": "PostalAddress", addressLocality: "Yad Binyamin", addressCountry: "IL" },
   areaServed: ["Yad Binyamin","Gedera","Rehovot","Ness Ziona","Yavne","Gan Yavne","Mazkeret Batya","Kiryat Ekron","Kiryat Malakhi","Ashdod","Ashkelon","Kiryat Gat","Beit Shemesh","Rishon LeZion","Modiin","Tel Aviv-Yafo"].map((name) => ({ "@type": "City", name })),
   hasMap: brand.googleMaps,
-  sameAs: [brand.googleMaps],
+  sameAs: [brand.googleMaps, brand.instagramUrl],
   knowsLanguage: ["he", "en"],
   contactPoint: { "@type": "ContactPoint", telephone: `+${brand.whatsappIntl}`, contactType: "customer service", availableLanguage: ["Hebrew", "English"] },
 };

@@ -4,14 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { motion, useScroll, useTransform, AnimatePresence, useMotionValue, useSpring } from "motion/react";
-import { ArrowLeft, ArrowRight, ShieldCheck, ScanSearch, PackageCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, ScanSearch, PackageCheck, Sparkles } from "lucide-react";
 import { Reveal } from "../Reveal";
 import { ProductCard } from "../ProductCard";
 import { DesignerName } from "../DesignerName";
 import { ConditionMark } from "../ConditionMark";
 import { WishButton } from "../WishButton";
 import { useStore } from "../Store";
-import { categories, designers } from "@/data/catalog";
+import { categories, maisonsOf } from "@/data/catalog";
 import { getProduct } from "@/data/products";
 import { useCatalog } from "@/components/Catalog";
 import { formatPrice, cn } from "@/lib/format";
@@ -73,9 +73,7 @@ export function NewArrivals() {
   const items = [...products].sort((a, b) => a.addedDaysAgo - b.addedDaysAgo).slice(0, 8);
   const filters = [
     { href: "/collection?sort=new", he: "הכל" },
-    { href: "/collection?category=ready-to-wear", he: "שמלות וביגוד" },
-    { href: "/collection?category=bags", he: "תיקים" },
-    { href: "/collection?category=jewelry", he: "תכשיטים" },
+    ...categories.filter((c) => products.some((p) => p.category === c.id)).map((c) => ({ href: `/collection?category=${c.id}`, he: c.he })),
   ];
   return (
     <section className="mx-auto max-w-[1600px] px-4 pb-24 md:px-12 md:pb-32" aria-labelledby="new-title">
@@ -396,7 +394,7 @@ export function Spotlight() {
 /* ───────── Maisons index with cursor-following preview ───────── */
 export function Maisons() {
   const products = useCatalog();
-  const featured = designers.filter((d) => products.some((p) => p.designer === d.slug)).slice(0, 12);
+  const featured = maisonsOf(products).slice(0, 12);
   const [hover, setHover] = useState<string | null>(null);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -437,7 +435,7 @@ export function Maisons() {
                   className="border-b border-ivory/15"
                 >
                     <Link
-                      href={`/collection?designer=${d.slug}`}
+                      href={`/collection?designer=${encodeURIComponent(d.slug)}`}
                       onMouseEnter={() => setHover(d.slug)}
                       className={cn("flex items-baseline justify-between py-5 transition-opacity duration-500 md:py-7", hover && hover !== d.slug && "md:opacity-35")}
                     >
@@ -445,7 +443,7 @@ export function Maisons() {
                         <span className="latin text-[0.85rem] text-ivory/40 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                         <bdi dir="ltr" className="latin text-[1.9rem] leading-none md:text-[2.6rem]">{d.name}</bdi>
                       </span>
-                      <span className="text-[0.8rem] text-ivory/50">{d.originHe} · {n} {n === 1 ? "פריט" : "פריטים"}</span>
+                      <span className="text-[0.8rem] text-ivory/50">{d.originHe ? `${d.originHe} · ` : ""}{n} {n === 1 ? "פריט" : "פריטים"}</span>
                     </Link>
                 </motion.li>
               );
@@ -475,10 +473,10 @@ export function Maisons() {
 /* ───────── Trust & authenticity ───────── */
 export function Trust() {
   const pillars = [
-    { icon: ShieldCheck, he: "מקורי ונבדק", en: "Authentication", text: "כל פריט עובר בדיקה פיזית של חומרים, תפרים, חותמות ומספרים סידוריים לפני שהוא עולה להשכרה." },
-    { icon: ScanSearch, he: "מה שרואים — זה מה שמקבלים", en: "Real Photos", text: "לצד צילומי הסטודיו, כל פריט מצולם גם כמו שהוא, עם מידות מדויקות — בלי הפתעות ביום האירוע." },
+    { icon: ScanSearch, he: "רואים את הפריט לפני", en: "See it first", text: "במדידה אפשר לבדוק מקרוב את הבד, התפרים והתווית. רחוקה מיד בנימין? קרן תשלח צילום של הפריט עצמו בוואטסאפ." },
+    { icon: Camera, he: "תמונות גלויות", en: "Honest photos", text: "חלק מהתמונות באתר הן תמונות המחשה. צילום של הפריט עצמו מסומן ״צילום אמיתי״." },
     { icon: PackageCheck, he: "נקי, מגוהץ ומוכן", en: "Ready to Wear", text: "ניקוי מקצועי בין השכרה להשכרה. אוספים ערב לפני האירוע, מחזירים למחרת — בלי לכבס." },
-    { icon: Sparkles, he: "צנוע ומהודר", en: "Modest by design", text: "כתפיים מכוסות, מחשוף עדין, אורך עד הברך ומטה, בלי בדים שקופים ובלי צמוד מדי. אלגנטי, לא מחמיר." },
+    { icon: Sparkles, he: "צנוע ומהודר", en: "Modest by design", text: "מבחר אלגנטי עם דגש על צניעות. יש לך כלל משלך לאורך, לשרוול או למחשוף? כתבי לקרן והיא תתאים לך." },
   ];
   return (
     <section id="authenticity" className="bg-ivory pb-24 pt-4 md:pb-32" aria-labelledby="trust-title">

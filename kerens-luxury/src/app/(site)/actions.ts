@@ -11,7 +11,9 @@ import { formatFitting, nowIL, minutesUntil, changeCutoffHours } from "@/lib/fit
 import { formatDate, priceRental, todayIL, pickupDate, returnDate } from "@/lib/rental";
 import { setSizes } from "@/lib/sets";
 import { rental } from "@/config/brand";
+import { categories } from "@/data/catalog";
 import { formatPrice } from "@/lib/format";
+import { alertKeren } from "@/server/alerts";
 import { logEvent, getContractByToken, signContract } from "@/server/rentals";
 import { namesMatch, snapshotFingerprint } from "@/lib/contract";
 
@@ -20,9 +22,12 @@ const sameFirstName = (a: string, b: string) => {
   const f = (s: string) => s.trim().toLowerCase().split(/\s+/)[0]?.replace(/[^\p{L}]/gu, "") ?? "";
   return !!f(a) && f(a) === f(b);
 };
+/** Inquiries from "השכירי דרכנו": someone offering a piece, never mixed with her own rental inquiry. */
+const LEND_SOURCE = "השכירי דרכנו";
+const MAX_OPEN_OFFERS = 3;
 /** Her open inquiry: the newest open one of this customer under the same first name (typed on the site, or on file). */
 async function openLeadNamed(customerId: string, name: string) {
-  const open = (await leadsForCustomer(customerId)).filter((l) => l.status === "new" || l.status === "fitting");
+  const open = (await leadsForCustomer(customerId)).filter((l) => (l.status === "new" || l.status === "fitting") && l.source !== LEND_SOURCE);
   return open.find((l) => sameFirstName(name, l.contact_name || l.customer?.name || "")) ?? null;
 }
 /** Site requests one phone may have waiting at once (stops a prank from holding the calendar). */
@@ -107,6 +112,7 @@ export async function submitSiteRequest(input: { productIds: string[]; eventDate
     );
   }
   revalidatePath("/", "layout");
+  await alertKeren("request");
   return { ok: true as const, saved: true, number: created.number };
 }
 
@@ -185,7 +191,48 @@ export async function submitInquiry(input: {
   }
   if (email && input.consent) await addSubscriber({ email, name, phone, customer_id: sameName || !existing ? customerId : "", source: "טופס מדידה" });
   revalidatePath("/admin", "layout");
+  await alertKeren("inquiry");
   return { ok: true as const, token: await ensureLeadToken(open?.id ?? ref) };
+}
+
+/**
+ * Public: "השכירי דרכנו". Saves the offer as an inquiry in Keren's admin app. Photos go by WhatsApp,
+ * so the site never stores pictures from an open form.
+ */
+export async function submitLendOffer(input: { ref: string; name: string; phone: string; category: string; designer: string; size?: string; notes?: string; website?: string }) {
+  if (input.website) return { ok: true as const }; // honeypot
+  const ref = String(input.ref ?? "");
+  const text = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const name = text(input.name, 120);
+  const phone = normPhone(String(input.phone ?? ""));
+  const designer = text(input.designer, 100);
+  const cat = categories.find((c) => c.id === input.category);
+  if (!isRef(ref)) return { ok: false as const, error: "משהו השתבש. נסי לרענן את הדף." };
+  if (!name) return { ok: false as const, error: "נא להזין שם" };
+  if (!/^0\d{8,9}$/.test(phone)) return { ok: false as const, error: "נא להזין מספר טלפון תקין" };
+  if (!cat || !designer) return { ok: false as const, error: "נא למלא את סוג הפריט ובית האופנה" };
+  if (await getLeadByRef(ref)) return { ok: true as const }; // double tap
+
+  const existing = await findCustomerByPhone(phone);
+  if (existing) {
+    const offers = (await leadsForCustomer(existing.id)).filter((l) => l.source === LEND_SOURCE && l.status === "new");
+    if (offers.length >= MAX_OPEN_OFFERS) return { ok: false as const, error: "כבר קיבלנו ממך כמה פריטים. קרן תחזור אלייך, ואפשר להוסיף עוד בוואטסאפ." };
+  }
+  const customerId = existing?.id ?? (await saveCustomer(null, { name, phone, email: "", notes: "נוספה מ״השכירי דרכנו״ באתר" }));
+  const size = text(input.size, 40);
+  await insertLead(ref, {
+    customer_id: customerId,
+    status: "new",
+    source: LEND_SOURCE,
+    event_date: "",
+    wanted: `מציעה להשכרה: ${cat.he} · ${designer}${size ? ` · מידה ${size}` : ""}`,
+    fitting_at: "",
+    items: [],
+    notes: String(input.notes ?? "").trim().slice(0, 2000),
+  }, name);
+  revalidatePath("/admin", "layout");
+  await alertKeren("lend");
+  return { ok: true as const };
 }
 
 /** Public: the "monthly letter" sign-up in the footer — signing up is the consent. */
@@ -239,6 +286,7 @@ export async function bookFittingByToken(token: string, at: string) {
   const booked = await bookFittingIfFree(l.id, at, shiftAt(at, -slot), shiftAt(at, slot), `${had ? "שינתה" : "קבעה"} מדידה ל${formatFitting(at)}`);
   if (!booked) return { ok: false as const, error: "המועד הזה נתפס הרגע. בחרי מועד אחר." };
   revalidatePath("/admin", "layout");
+  await alertKeren("booked");
   return { ok: true as const };
 }
 
@@ -251,6 +299,7 @@ export async function cancelFittingByToken(token: string) {
   if (st.locked) return { ok: false as const, error: `פחות מ-${st.hours} שעות לפני המדידה. כדי לבטל, כתבי לקרן בוואטסאפ.` };
   await recordCustomerAction(l.id, `ביטלה את המדידה של ${formatFitting(l.fitting_at)}`, { fitting_at: "", status: "new", reminded_at: "" });
   revalidatePath("/admin", "layout");
+  await alertKeren("cancelled");
   return { ok: true as const };
 }
 

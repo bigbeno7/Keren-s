@@ -8,7 +8,7 @@ const assistant = Assistant({ subsets: ["hebrew", "latin"], weight: ["300", "400
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-cormorant", display: "swap" });
 
 const description =
-  "KEREN'S — השכרת שמלות ערב ופריטי יוקרה לאירועים, משואורום פרטי ביד בנימין: Dior, Chanel, Valentino ועוד. לבוש צנוע ומהודר לחתונה, בר מצווה, חינה וערב גאלה. נקי ומוכן, איסוף ערב לפני והחזרה למחרת.";
+  "KEREN'S — השכרת שמלות ערב ופריטי יוקרה לאירועים, משואורום פרטי ביד בנימין: Victoria Beckham, Alberta Ferretti, TOTEME ועוד. לבוש צנוע ומהודר לחתונה, בר מצווה, חינה וערב גאלה. נקי ומוכן, איסוף ערב לפני והחזרה למחרת.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(brand.siteUrl),

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, Heart, CalendarHeart, User } from "lucide-react";
+import { Search, Heart, CalendarHeart } from "lucide-react";
 import { useCatalog } from "./Catalog";
 import { Wordmark } from "./Wordmark";
 import { useStore } from "./Store";
@@ -30,7 +30,7 @@ function Burger({ open }: { open: boolean }) {
 
 export function Header() {
   const pathname = usePathname();
-  const { wishlist, bag, setBagOpen, setSearchOpen, menuOpen, setMenuOpen, notify } = useStore();
+  const { wishlist, bag, setBagOpen, setSearchOpen, menuOpen, setMenuOpen } = useStore();
   const [scrolled, setScrolled] = useState(false);
   const hasSamples = useCatalog().some((p) => !p.live);
   const [mounted, setMounted] = useState(false);
@@ -134,14 +134,6 @@ export function Header() {
             <Link href="/fitting" className="link-luxe ml-3 hidden text-[0.82rem] tracking-[0.12em] lg:inline">קביעת מדידה</Link>
             <button type="button" className={cn(iconBtn, "hidden lg:grid")} aria-label="חיפוש" onClick={() => setSearchOpen(true)}>
               <Search strokeWidth={1.25} className="h-[19px] w-[19px]" />
-            </button>
-            <button
-              type="button"
-              className={cn(iconBtn, "hidden md:grid")}
-              aria-label="החשבון שלי"
-              onClick={() => notify("אזור אישי — בקרוב", "התחברות לקוחות אינה חלק מאב-הטיפוס.")}
-            >
-              <User strokeWidth={1.25} className="h-[19px] w-[19px]" />
             </button>
             <Link href="/wishlist" className={iconBtn} aria-label={`רשימת משאלות, ${wishlist.length} פריטים`}>
               <Heart strokeWidth={1.25} className="h-[19px] w-[19px]" />

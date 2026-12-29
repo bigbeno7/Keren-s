@@ -43,7 +43,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (sq.preview || sq.media) return { title: "תצוגה מקדימה", robots: { index: false, follow: false } };
   const p = (await getCatalog()).find((x) => x.slug === slug);
   if (!p) return {};
-  const title = `${getDesigner(p.designer).name} — ${p.nameHe} להשכרה`;
+  const maison = getDesigner(p.designer).name;
+  const title = `${maison ? `${maison} — ` : ""}${p.nameHe} להשכרה`;
   return {
     title,
     description: p.storyHe,
@@ -63,16 +64,17 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const set = products.filter((x) => p.setIds?.includes(x.id));
   const others = products.filter((x) => x.id !== p.id && !p.setIds?.includes(x.id));
   const related = [
-    ...others.filter((x) => x.designer === p.designer),
-    ...others.filter((x) => x.category === p.category && x.designer !== p.designer),
+    ...others.filter((x) => p.designer && x.designer === p.designer),
+    ...others.filter((x) => x.category === p.category && !(p.designer && x.designer === p.designer)),
   ].slice(0, 4);
+  const maison = getDesigner(p.designer).name;
   const ld = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${getDesigner(p.designer).name} ${p.nameHe}`,
+    name: `${maison} ${p.nameHe}`.trim(),
     description: p.storyHe,
     image: p.images.map((i) => `${brand.siteUrl}${i}`),
-    brand: { "@type": "Brand", name: getDesigner(p.designer).name },
+    ...(maison ? { brand: { "@type": "Brand", name: maison } } : {}),
     sku: p.id,
     ...(p.colorHe ? { color: p.colorHe } : {}),
     ...(p.size ? { size: p.size } : {}),

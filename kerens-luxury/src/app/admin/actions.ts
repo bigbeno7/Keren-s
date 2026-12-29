@@ -9,8 +9,9 @@ import { addDays, formatDate, todayIL } from "@/lib/rental";
 import { brand } from "@/config/brand";
 import { requireAdmin, signIn, signOut, changePassword } from "@/server/auth";
 import { checkMeta, SocialError } from "@/server/social";
+import { sendAlert } from "@/server/alerts";
 import {
-  saveItem, setItemSet, setRemovedImages, rentalsForItem, getItem, saveCustomer, conflicts, setSetting, getSettings, normPhone, ensureLeadToken,
+  saveItem, setItemSet, setRemovedImages, setRealImages, rentalsForItem, getItem, saveCustomer, conflicts, setSetting, getSettings, normPhone, ensureLeadToken,
   findCustomerByPhone, otherCustomerWithPhone, customerHistory, mergeCustomers, deleteCustomer, setSecretSetting, getInternal, saveLead, getLead, getCustomer, openLeadForCustomer, addSubscriber, removeSubscriber, isEmail,
   patchLead, appendLeadNote, fittingsOverlapping, addFittingBlock, removeFittingBlock, listFittingBlocks, fittingsOn, getRentalByRef, setItemVideo, cleanVideo,
   type LeadStatus, type ItemInput, type CustomerInput, type SettingKey, SETTING_KEYS, type LeadFull,
@@ -76,6 +77,7 @@ export async function saveItemAction(id: string | null, fd: FormData): Promise<R
   }
   const nid = await saveItem(id, v);
   await setRemovedImages(nid, removed);
+  if (fd.get("real_images") !== null) await setRealImages(nid, paths("real_images").filter((p) => v.images.includes(p)));
   // Other pieces of the same outfit (suit/set). Absent field = leave the set as it is.
   const setRaw = fd.get("set_members");
   if (typeof setRaw === "string") {
@@ -477,6 +479,20 @@ export async function changePasswordAction(fd: FormData): Promise<Result> {
   const next = str(fd.get("next"), 200);
   if (next !== str(fd.get("confirm"), 200)) return { ok: false, error: "הסיסמאות החדשות לא זהות" };
   return changePassword(str(fd.get("current"), 200), next);
+}
+
+/* ───────────── Alerts ───────────── */
+export async function saveAlertEmailAction(fd: FormData): Promise<Result> {
+  await requireAdmin();
+  const email = str(fd.get("alert_email"), 120).toLowerCase();
+  if (email && !isEmail(email)) return { ok: false, error: "כתובת האימייל לא תקינה" };
+  await setSecretSetting("alert_email", email);
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}
+export async function testAlertAction(): Promise<Result> {
+  await requireAdmin();
+  return sendAlert("test");
 }
 
 /* ───────────── OpenAI key ───────────── */

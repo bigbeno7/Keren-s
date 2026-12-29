@@ -9,6 +9,7 @@ import { Check, MessageCircle } from "lucide-react";
 import { submitInquiry } from "@/app/(site)/actions";
 import { makeRef } from "@/lib/inquiry";
 import { whatsappLink, todayISO } from "@/lib/rental";
+import { hit } from "@/lib/hit";
 import { brand } from "@/config/brand";
 import { cn } from "@/lib/format";
 
@@ -56,6 +57,7 @@ export function FittingView({ item }: { item?: Item }) {
     submitInquiry({ ...fields, item: item?.code, consent: f.get("consent") === "1", website: get("website") })
       .then((r) => {
         if (!r.ok) { setFailed(r.error); return; }
+        hit("request");
         // Straight on to her personal page: pick a fitting time, or go on to rent.
         if (r.token) { router.push(`/i/${r.token}`); return; }
         setSent(fields.name.split(" ")[0]);
@@ -156,7 +158,7 @@ export function FittingView({ item }: { item?: Item }) {
                   {sending ? "שולחת…" : "המשך לבחירת מועד"}
                 </button>
                 <p className="mt-3 text-[0.75rem] text-taupe">
-                  הפרטים נשמרים אצלנו רק כדי לתאם איתך את המדידה. מעדיפה לכתוב?{" "}
+                  הפרטים נשמרים אצלנו רק כדי לתאם איתך את המדידה. <Link href="/privacy" className="link-luxe text-mocha">מדיניות הפרטיות</Link>. מעדיפה לכתוב?{" "}
                   <a href={whatsappLink("היי קרן, אשמח לקבוע מדידה בשואורום") ?? "#"} target="_blank" rel="noopener noreferrer" className="link-luxe inline-flex items-center gap-1 text-mocha">
                     <MessageCircle strokeWidth={1.25} className="h-3.5 w-3.5" /> וואטסאפ לקרן
                   </a>

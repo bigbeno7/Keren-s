@@ -22,7 +22,13 @@ export const brand = {
     { id: "KR-FMXW94NQ", photo: 1 },
   ] as { id: string; photo: number; image?: string }[],
   homeFitting: { id: "KR-UKJY7MQD", photo: 0, image: "/images/fitting-atelier-ai.jpg" } as { id: string; photo: number; image?: string },
-  instagramHandle: "@kerens.boutique",
+  instagramHandle: "@kerens.luxury",
+  instagramUrl: "https://www.instagram.com/kerens.luxury/",
+  /**
+   * The registered business behind the site, shown on /privacy and /site-terms.
+   * Empty until Ben and Keren fill it in: an empty field is simply not shown.
+   */
+  legal: { name: "", id: "", address: "" },
   email: "hello@kerensluxury.com",
   phone: "03-000-0000",
   whatsapp: "058-688-4212",

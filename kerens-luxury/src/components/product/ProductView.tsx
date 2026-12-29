@@ -120,8 +120,12 @@ function Gallery({ p }: { p: Product }) {
 
   const alt = (i: number) => (i === 0 ? p.nameHe : `${p.nameHe} — פרט ${i}`);
   const cur = slides[active] ?? slides[0];
+  const isReal = (s: Slide) => s.kind === "image" && !!p.realImages?.includes(s.src);
+  const allReal = slides.every(isReal);
+  const realTag = <span className="tag pointer-events-none absolute top-4 right-4 z-10">צילום אמיתי</span>;
 
   return (
+    <div>
     <div className="lg:flex lg:gap-5">
       {/* Desktop thumbnails (start side = right) */}
       <div className="hidden w-20 shrink-0 flex-col gap-3 lg:flex">
@@ -158,6 +162,7 @@ function Gallery({ p }: { p: Product }) {
             ) : (
               <button key={s.src} type="button" onClick={() => setZoom(i)} className="frame relative aspect-[4/5] w-full shrink-0 snap-center" aria-label={`הגדלת תמונה ${i + 1}`}>
                 <Image src={s.src} alt={alt(i)} fill priority={i === 0} sizes="100vw" className="grade object-cover" />
+                {isReal(s) && realTag}
               </button>
             ),
           )}
@@ -188,6 +193,7 @@ function Gallery({ p }: { p: Product }) {
               </motion.button>
             )}
           </AnimatePresence>
+          {isReal(cur) && realTag}
           {n > 1 && (
             <>
               <div className="absolute inset-y-0 right-0 flex items-center pe-0 ps-3">
@@ -212,6 +218,15 @@ function Gallery({ p }: { p: Product }) {
         </div>
         <WishButton id={p.id} name={p.nameHe} className="absolute top-4 left-4 lg:hidden" />
       </div>
+    </div>
+
+      {/* Say plainly which pictures are illustrations, and how to see the piece itself. */}
+      {p.live && !allReal && (
+        <p className="mt-3 px-6 text-[0.82rem] leading-relaxed text-taupe lg:px-0 lg:ps-[6.25rem]">
+          {p.realImages?.length ? "תמונות בלי הסימון ״צילום אמיתי״ הן להמחשה" : "התמונות להמחשה"}, וחלקן נוצרו בעזרת AI.{" "}
+          <a href={whatsappLink(`היי קרן, אשמח לראות צילום אמיתי של ${p.nameHe} (${p.id})`) ?? "#"} target="_blank" rel="noopener noreferrer" className="link-luxe text-mocha">לבקש צילום של הפריט עצמו</a>
+        </p>
+      )}
 
       {/* Lightbox */}
       <AnimatePresence>
@@ -359,7 +374,7 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
   const cta = added ? "בבקשה · צפייה" : "הוספה לבקשת השכרה";
 
   const specs: [string, React.ReactNode][] = [
-    ["בית אופנה", <bdi key="d" dir="ltr" className="latin text-[1.05rem]">{d.name}</bdi>],
+    ...(d.name ? ([["בית אופנה", <bdi key="d" dir="ltr" className="latin text-[1.05rem]">{d.name}</bdi>]] as [string, React.ReactNode][]) : []),
     ...(p.modelEn ? ([["דגם", <bdi key="m" dir="ltr" className="latin text-[1.05rem]">{p.modelEn}</bdi>]] as [string, React.ReactNode][]) : []),
     ...(p.year ? ([["שנה", <bdi key="y">{p.year}</bdi>]] as [string, React.ReactNode][]) : []),
     ...(p.colorHe ? ([["צבע", p.colorHe]] as [string, React.ReactNode][]) : []),
@@ -377,8 +392,8 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
           <li><Link href="/" className="link-luxe">דף הבית</Link></li>
           <li aria-hidden>/</li>
           <li><Link href={`/collection?category=${cat.id}`} className="link-luxe">{cat.he}</Link></li>
-          <li aria-hidden>/</li>
-          <li><Link href={`/collection?designer=${d.slug}`} className="link-luxe"><bdi dir="ltr">{d.name}</bdi></Link></li>
+          {d.name && <li aria-hidden>/</li>}
+          {d.name && <li><Link href={`/collection?designer=${encodeURIComponent(d.slug)}`} className="link-luxe"><bdi dir="ltr">{d.name}</bdi></Link></li>}
         </ol>
       </nav>
 
@@ -404,9 +419,11 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
                   <Info strokeWidth={1.25} className="h-3.5 w-3.5" /> פריט לדוגמה · אב-טיפוס · אינו זמין להשכרה
                 </p>
               )}
-              <Link href={`/collection?designer=${d.slug}`} className="mt-6 block">
-                <DesignerName slug={p.designer} className="text-[2.4rem] leading-none tracking-[0.03em] md:text-[2.9rem]" />
-              </Link>
+              {d.name && (
+                <Link href={`/collection?designer=${encodeURIComponent(d.slug)}`} className="mt-6 block">
+                  <DesignerName slug={p.designer} className="text-[2.4rem] leading-none tracking-[0.03em] md:text-[2.9rem]" />
+                </Link>
+              )}
               <h1 className="display mt-3 text-[1.5rem] text-mocha md:text-[1.75rem]">{p.nameHe}</h1>
               <div className="ornament mt-6 max-w-[9rem]" aria-hidden><i /></div>
 
@@ -421,7 +438,7 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
               {p.size && (
                 <div className="mt-6 flex items-center justify-between text-[0.92rem]">
                   <span>מידה: <bdi dir="ltr" className="font-medium">{p.size}</bdi></span>
-                  <button type="button" onClick={() => notify("מדריך מידות — בקרוב", "יופיע בגרסה הבאה של האתר.")} className="link-luxe text-taupe">מדריך מידות</button>
+                  <a href={whatsappLink(`היי קרן, אני בדרך כלל לובשת מידה __. ${p.nameHe} (${p.id}, מידה ${p.size}) תתאים לי?`) ?? "#"} target="_blank" rel="noopener noreferrer" className="link-luxe text-taupe">תתאים לי?</a>
                 </div>
               )}
 
@@ -468,8 +485,8 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
                   </dl>
                 </Accordion>
                 <Accordion title={`מצב: ${c.he}`}>
-                  <p className="text-espresso">{p.conditionNotesHe}</p>
-                  <ul className="mt-5 space-y-3">
+                  {p.conditionNotesHe && <p className="mb-5 text-espresso">{p.conditionNotesHe}</p>}
+                  <ul className="space-y-3">
                     {conditions.map((x) => (
                       <li key={x.id} className={cn("flex gap-3", x.id !== c.id && "opacity-50")}>
                         <ConditionMark id={x.id} className="w-28 shrink-0" />
@@ -484,11 +501,11 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
                       {p.includesHe.map((x) => <li key={x}>{x}</li>)}
                     </ul>
                   ) : (
-                    <p>הפריט מגיע עטוף בבד כותנה ובקופסת <bdi>KEREN’S</bdi>, ללא אביזרים מקוריים.</p>
+                    <p>הפריט שבתיאור בלבד. נעליים, תיק ותכשיטים שמופיעים בתמונות לא כלולים.</p>
                   )}
                 </Accordion>
                 <Accordion title="אותנטיות">
-                  <p>בשירות הסופי, כל פריט ייבדק פיזית לפני העלאתו לאתר: חומרים, תפרים, חותמות, מספרים סידוריים ואביזרי מתכת.</p>
+                  <p>במדידה אפשר לבדוק מקרוב את הבד, התפרים והתוויות. אפשר גם לבקש מקרן בוואטסאפ צילום של התווית. שם המותג מתאר את הפריט, ו־<bdi>KEREN’S</bdi> אינו נציג רשמי של בית האופנה.</p>
                   {!p.live && <p className="mt-3 text-espresso">שימו לב: זהו פריט לדוגמה באב-טיפוס עיצובי. הוא לא נבדק ואינו מוצע להשכרה.</p>}
                   {!p.live && <p className="mt-3">שווי הפריט: <bdi className="tabular-nums">{formatPrice(p.price)}</bdi></p>}
                 </Accordion>
@@ -503,11 +520,13 @@ export function ProductView({ p, related, set = [], preview }: { p: Product; rel
                 </Accordion>
               </div>
 
+              {d.noteHe && (
               <div className="mt-10 border border-espresso/10 bg-linen/60 p-7">
                 <p className="eyebrow text-taupe" dir="ltr" style={{ textAlign: "right" }}>About the Maison</p>
                 <p className="mt-2"><bdi dir="ltr" className="latin text-xl">{d.name}</bdi> <span className="text-taupe">· {d.originHe}, <bdi>{d.founded}</bdi></span></p>
                 <p className="mt-2 text-[0.92rem] text-mocha">{d.noteHe}</p>
               </div>
+              )}
             </motion.div>
           </div>
         </div>

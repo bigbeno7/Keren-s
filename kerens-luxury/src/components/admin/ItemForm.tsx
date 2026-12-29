@@ -29,6 +29,9 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
   const [info, setInfo] = useState<string[]>(item?.info_images ?? []);
   /** Photos taken off the item: kept (never deleted) and can be brought back. */
   const [removed, setRemoved] = useState<string[]>(item?.removed_images ?? []);
+  /** Photos of the piece itself; the site labels them "צילום אמיתי". */
+  const [real, setReal] = useState<string[]>(item?.real_images ?? []);
+  const toggleReal = (src: string) => setReal((r) => (r.includes(src) ? r.filter((x) => x !== src) : [...r, src]));
   const takeOff = (src: string) => setRemoved((r) => [src, ...r.filter((x) => x !== src)]);
   const removePhoto = (src: string) => { setImages((im) => im.filter((x) => x !== src)); takeOff(src); };
   const removeInfo = (src: string) => { setInfo((im) => im.filter((x) => x !== src)); takeOff(src); };
@@ -36,7 +39,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
   /** Unsaved changes: asks before leaving. */
   const [typed, setDirty] = useState(false);
   const saved = useRef(false);
-  const dirty = typed || JSON.stringify([images, info]) !== JSON.stringify([item?.images ?? [], item?.info_images ?? []]);
+  const dirty = typed || JSON.stringify([images, info, real]) !== JSON.stringify([item?.images ?? [], item?.info_images ?? [], item?.real_images ?? []]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { if (!saved.current) e.preventDefault(); };
@@ -127,6 +130,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
         const thumb = await resizeImage(new File([full], "t.jpg", { type: "image/jpeg" }), 640, 0.8);
         const path = await uploadPhoto(full, thumb);
         setImages((im) => im.map((x) => (x === src ? path : x)));
+        setReal((r) => r.map((x) => (x === src ? path : x))); // same photo, new frame
         takeOff(src);
       }
     } catch (e) {
@@ -169,6 +173,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
     fd.set("images", JSON.stringify(images));
     fd.set("info_images", JSON.stringify(info));
     fd.set("removed_images", JSON.stringify(removed));
+    fd.set("real_images", JSON.stringify(real));
     fd.set("set_members", JSON.stringify(setMembers));
     if (force) fd.set("force", "1");
     setError(null);
@@ -189,6 +194,7 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
     <form ref={form} onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }} onInput={() => setDirty(true)} className="space-y-5">
       <Card>
         <p className="mb-3 text-[0.9rem] text-mocha">תמונות · הראשונה היא התמונה הראשית באתר</p>
+        <p className="-mt-2 mb-3 text-[0.82rem] leading-relaxed text-taupe">צילמת את הפריט עצמו? לחצי ״צילום אמיתי״ מתחת לתמונה והיא תסומן כך באתר. תמונה על דוגמנית או מסטודיו AI נשארת בלי סימון.</p>
         <div className="grid grid-cols-2 gap-2">
           {images.map((src, i) => (
             <div key={src} className="overflow-hidden rounded-xl border border-espresso/8 bg-cream">
@@ -211,6 +217,9 @@ export function ItemForm({ item, others = [], setPrice = 0 }: { item?: Item; oth
                   <Trash2 strokeWidth={1.5} className="h-[18px] w-[18px]" />
                 </button>
               </div>
+              <button type="button" aria-pressed={real.includes(src)} onClick={() => toggleReal(src)} className={cn("flex h-11 w-full items-center justify-center gap-1.5 border-t border-espresso/8 text-[0.85rem]", real.includes(src) ? "bg-espresso text-ivory" : "bg-white text-mocha")}>
+                {real.includes(src) && <Check strokeWidth={1.8} className="h-4 w-4" />} צילום אמיתי
+              </button>
             </div>
           ))}
           {Array.from({ length: uploading }, (_, i) => (

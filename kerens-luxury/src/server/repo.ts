@@ -22,6 +22,8 @@ export interface Item {
   info_images: string[];
   /** Photos taken off the item (newest first). Kept in storage so Keren can bring them back. */
   removed_images: string[];
+  /** Which of `images` are real photos of the piece, as marked by Keren (the others are illustrations). */
+  real_images: string[];
   /** Pieces that make one outfit (suit: jacket + skirt…) share a set_id; each piece still rents on its own. */
   set_id: string;
   /** A short video of the piece (stored in parts, see server/media.ts), with a still frame as poster. */
@@ -34,7 +36,7 @@ export interface Item {
 }
 /** A video of the piece. `published` false = preview only (admin), not shown on the site yet. */
 export interface ItemVideo { src: string; poster: string; w: number; h: number; published: boolean; source?: string }
-type ItemRow = Omit<Item, "images" | "info_images" | "removed_images" | "set_id" | "video"> & { images: string; info_images?: string; removed_images?: string; set_id?: string; video?: string };
+type ItemRow = Omit<Item, "images" | "info_images" | "removed_images" | "real_images" | "set_id" | "video"> & { images: string; real_images?: string; info_images?: string; removed_images?: string; set_id?: string; video?: string };
 /** Only our own stored files; numbers clamped. Anything else → null. */
 export function cleanVideo(x: unknown): ItemVideo | null {
   const v = x as Partial<ItemVideo> | null;
@@ -147,7 +149,7 @@ export function rentalFingerprint(r: Rental, lines: RentalLine[]) {
   });
 }
 
-const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", video: parseVideo(r.video), images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]"), removed_images: safeJSON(r.removed_images ?? "[]") });
+const toItem = (r: ItemRow): Item => ({ ...r, set_id: r.set_id ?? "", video: parseVideo(r.video), images: safeJSON(r.images), info_images: safeJSON(r.info_images ?? "[]"), removed_images: safeJSON(r.removed_images ?? "[]"), real_images: safeJSON(r.real_images ?? "[]") });
 function safeJSON(s: string): string[] {
   try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; }
 }
@@ -166,7 +168,7 @@ export async function getItem(id: string) {
   const r = await first<ItemRow>("SELECT * FROM items WHERE id = ?", id);
   return r ? toItem(r) : null;
 }
-export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images" | "video" | "house_model">;
+export type ItemInput = Omit<Item, "id" | "created_at" | "updated_at" | "set_id" | "removed_images" | "real_images" | "video" | "house_model">;
 /** The item's video (its own action: saved at once, not with the item form). Old video files stay in storage. */
 export async function setItemVideo(id: string, v: ItemVideo | null) {
   await run("UPDATE items SET video = ?, updated_at = ? WHERE id = ?", v ? JSON.stringify(v) : "", now(), id);
@@ -198,6 +200,10 @@ export async function setItemSet(id: string, members: string[], price = 0) {
 /** Photos taken off an item: remembered (never deleted from storage) so they can be restored. */
 export async function setRemovedImages(id: string, paths: string[]) {
   await run("UPDATE items SET removed_images = ? WHERE id = ?", JSON.stringify(paths.slice(0, 60)), id);
+}
+/** The photos Keren marked as real photos of the piece. */
+export async function setRealImages(id: string, paths: string[]) {
+  await run("UPDATE items SET real_images = ? WHERE id = ?", JSON.stringify(paths.slice(0, 60)), id);
 }
 export async function saveItem(id: string | null, v: ItemInput) {
   const t = now();
@@ -854,7 +860,7 @@ export async function setSetting(key: SettingKey, value: string) {
 }
 
 /** Settings that are never sent to the browser (e.g. the OpenAI key). */
-export type InternalKey = "openai_key" | "meta_token" | "meta_page_id" | "meta_ig_id";
+export type InternalKey = "alert_email" | "openai_key" | "meta_token" | "meta_page_id" | "meta_ig_id";
 export async function getInternal(key: InternalKey) {
   return (await first<{ value: string }>("SELECT value FROM settings WHERE key = ?", key))?.value ?? "";
 }

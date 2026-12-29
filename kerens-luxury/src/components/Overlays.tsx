@@ -9,7 +9,7 @@ import { X, ArrowLeft, Search, MessageCircle } from "lucide-react";
 import { useStore } from "./Store";
 import { navLinks } from "./Header";
 import { useCatalog } from "@/components/Catalog";
-import { designers, getDesigner, getCategory } from "@/data/catalog";
+import { getDesigner, getCategory, maisonsOf } from "@/data/catalog";
 import { formatPrice } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
 import { brand, rental } from "@/config/brand";
@@ -18,6 +18,7 @@ import { submitSiteRequest } from "@/app/(site)/actions";
 import { LEAD_KEY } from "./PersonalView";
 import { isBooked, requestTotals, whatsappLink, whatsappMessage } from "@/lib/rental";
 import { makeRef } from "@/lib/inquiry";
+import { hit } from "@/lib/hit";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -32,7 +33,7 @@ function useEscape(open: boolean, close: () => void) {
 
 /* ───────────────────────── Mobile menu ───────────────────────── */
 export function MobileMenu() {
-  const { menuOpen, setMenuOpen, notify } = useStore();
+  const { menuOpen, setMenuOpen } = useStore();
   const close = () => setMenuOpen(false);
   useEscape(menuOpen, close);
   // Keren's pick: the first home editorial item (a live item, so the link never 404s); hidden if it is gone.
@@ -94,11 +95,9 @@ export function MobileMenu() {
             </Link>
             )}
             <div className="flex items-center justify-between text-[0.82rem] text-mocha">
-              <button type="button" onClick={() => notify("אזור אישי — בקרוב", "התחברות לקוחות אינה חלק מאב-הטיפוס.")} className="link-luxe">
-                התחברות
-              </button>
+              <Link href="/privacy" onClick={close} className="link-luxe">פרטיות</Link>
               <a href="#contact" onClick={close} className="link-luxe">שירות לקוחות</a>
-              <span dir="ltr" className="latin">{brand.instagramHandle}</span>
+              <a href={brand.instagramUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="latin link-luxe">{brand.instagramHandle}</a>
             </div>
           </motion.div>
         </motion.div>
@@ -108,7 +107,8 @@ export function MobileMenu() {
 }
 
 /* ───────────────────────── Search ───────────────────────── */
-const suggestions = ["Chanel", "תיק ערב", "מעיל", "פנינים", "The Row", "וינטג׳"];
+/** Offered only while they find something in the catalog. */
+const suggestions = ["Victoria Beckham", "Alberta Ferretti", "שמלת מקסי", "חצאית", "שחור", "חליפה", "בלייזר"];
 
 export function SearchOverlay() {
   const products = useCatalog();
@@ -124,23 +124,19 @@ export function SearchOverlay() {
     else setQ("");
   }, [searchOpen]);
 
-  const results = useMemo(() => {
-    const t = q.trim().toLowerCase();
+  const find = (text: string) => {
+    const t = text.trim().toLowerCase();
     if (!t) return [];
-    return products
-      .filter((p) => {
-        const d = getDesigner(p.designer);
-        return [p.nameHe, d.name, p.colorHe, p.materialHe, getCategory(p.category).he, p.modelEn ?? ""]
-          .join(" ")
-          .toLowerCase()
-          .includes(t);
-      })
-      .slice(0, 6);
-  }, [q]);
+    return products.filter((p) =>
+      [p.nameHe, getDesigner(p.designer).name, p.colorHe, p.materialHe, getCategory(p.category).he, p.modelEn ?? ""].join(" ").toLowerCase().includes(t),
+    );
+  };
+  const results = useMemo(() => find(q).slice(0, 6), [q, products]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ideas = useMemo(() => suggestions.filter((s) => find(s).length > 0), [products]); // eslint-disable-line react-hooks/exhaustive-deps
   const designerHits = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? designers.filter((d) => d.name.toLowerCase().includes(t)).slice(0, 4) : [];
-  }, [q]);
+    return t ? maisonsOf(products).filter((d) => d.name.toLowerCase().includes(t)).slice(0, 4) : [];
+  }, [q, products]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,11 +183,11 @@ export function SearchOverlay() {
                 />
               </form>
 
-              {!q && (
+              {!q && ideas.length > 0 && (
                 <div className="mt-8">
                   <p className="eyebrow-he text-taupe">חיפושים נפוצים</p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {suggestions.map((s) => (
+                    {ideas.map((s) => (
                       <button key={s} type="button" onClick={() => setQ(s)} className="border border-espresso/20 px-4 py-2 text-sm transition-colors hover:border-espresso">
                         <bdi>{s}</bdi>
                       </button>
@@ -205,7 +201,7 @@ export function SearchOverlay() {
                   {designerHits.length > 0 && (
                     <div className="mb-8 flex flex-wrap gap-x-6 gap-y-2">
                       {designerHits.map((d) => (
-                        <Link key={d.slug} href={`/collection?designer=${d.slug}`} onClick={close} className="latin link-luxe text-2xl">
+                        <Link key={d.slug} href={`/collection?designer=${encodeURIComponent(d.slug)}`} onClick={close} className="latin link-luxe text-2xl">
                           <bdi dir="ltr">{d.name}</bdi>
                         </Link>
                       ))}
@@ -294,13 +290,13 @@ export function BagDrawer() {
       submitSiteRequest({ productIds: items.map((p) => p.id), eventDate, extraDays, name: name.trim(), phone, leadToken, ref, website: honeypot.current?.value })
         .then((r) => {
           if (!r.ok) notify("הבקשה לא נשמרה באתר", `${r.error} ההודעה בוואטסאפ עדיין תגיע לקרן.`);
-          else if (leadToken) { try { localStorage.removeItem(LEAD_KEY); } catch { /* ignore */ } }
+          else { hit("request"); if (leadToken) try { localStorage.removeItem(LEAD_KEY); } catch { /* ignore */ } }
         })
         .catch(() => notify("הבקשה לא נשמרה באתר", "ההודעה בוואטסאפ עדיין תגיע לקרן."));
     }
     const text = whatsappMessage(items, eventDate, extraDays, name.trim(), hasLive ? ref : "");
     const link = whatsappLink(text);
-    if (link) window.open(link, "_blank", "noopener");
+    if (link) { hit("whatsapp"); window.open(link, "_blank", "noopener"); }
     else setPreview(text);
   };
 
@@ -385,6 +381,7 @@ export function BagDrawer() {
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-[#2a1d15]" />
                   <span>קראתי ואני מסכימה ל<Link href="/terms" onClick={close} className="link-luxe text-espresso">תקנון ההשכרה</Link>, כולל ביטול בתוך {rental.freeCancelHours} שעות.</span>
                 </label>
+                <p className="mt-3 text-[0.78rem] text-taupe">הפרטים נשמרים אצל קרן לטיפול בבקשה. <Link href="/privacy" onClick={close} className="link-luxe">מדיניות הפרטיות</Link></p>
                   </div>
                 </>
               )}

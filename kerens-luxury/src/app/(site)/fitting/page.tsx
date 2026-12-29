@@ -14,7 +14,7 @@ export default async function FittingPage({ searchParams }: { searchParams: Prom
   const p = item ? (await getCatalog()).find((x) => x.live && x.id === item) : undefined;
   return (
     <FittingView
-      item={p ? { code: p.id, name: `${getDesigner(p.designer).name} · ${p.nameHe}`, image: p.images[0], size: p.size } : undefined}
+      item={p ? { code: p.id, name: [getDesigner(p.designer).name, p.nameHe].filter(Boolean).join(" · "), image: p.images[0], size: p.size } : undefined}
     />
   );
 }

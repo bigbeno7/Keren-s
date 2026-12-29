@@ -5,7 +5,7 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { SlidersHorizontal, X, ChevronDown, Check, Rows2, Grid2x2 } from "lucide-react";
 import { useCatalog } from "@/components/Catalog";
-import { categories, conditions, designers, getCategory, getDesigner } from "@/data/catalog";
+import { categories, conditions, designerSlug, getCategory, getDesigner, maisonsOf } from "@/data/catalog";
 import type { CategoryId, ConditionId } from "@/data/types";
 import { ProductCard } from "../ProductCard";
 import { cn } from "@/lib/format";
@@ -35,7 +35,8 @@ export function CollectionView() {
   const pathname = usePathname();
 
   const category = (params.get("category") as CategoryId | null) ?? null;
-  const designerSel = list(params.get("designer"));
+  // Older links carry the name as it was typed ("VICTORIA BECKHAM"): same maison, same filter.
+  const designerSel = [...new Set(list(params.get("designer")).map(designerSlug))];
   const conditionSel = list(params.get("condition")) as ConditionId[];
   const priceSel = list(params.get("price"));
   const q = params.get("q") ?? "";
@@ -85,10 +86,10 @@ export function CollectionView() {
     return r;
   }, [base, designerSel, conditionSel, priceSel, sort]);
 
-  const designerFacets = designers
-    .map((d) => ({ ...d, n: base.filter((p) => p.designer === d.slug).length }))
-    .filter((d) => d.n > 0 || designerSel.includes(d.slug))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const designerFacets = maisonsOf([...base, ...designerSel.map((designer) => ({ designer }))])
+    .map((d) => ({ ...d, n: base.filter((p) => p.designer === d.slug).length }));
+  // Only categories with something in them (or the one being viewed).
+  const shownCategories = categories.filter((c) => c.id === category || products.some((p) => p.category === c.id));
 
   const activeCount = designerSel.length + conditionSel.length + priceSel.length;
   const cat = category ? getCategory(category) : null;
@@ -152,7 +153,7 @@ export function CollectionView() {
       <nav aria-label="קטגוריות" className="sticky top-16 z-30 border-y border-espresso/10 bg-ivory/92 backdrop-blur-xl md:top-[76px]">
         <div className="mx-auto flex max-w-[1600px] items-center gap-4 px-6 md:px-12">
           <ul className="no-scrollbar -mx-1 flex flex-1 gap-1 overflow-x-auto py-1">
-            {[{ id: null, he: "הכל" }, ...categories].map((c) => {
+            {[{ id: null, he: "הכל" }, ...shownCategories].map((c) => {
               const on = (c.id ?? null) === category;
               return (
                 <li key={c.he} className="shrink-0">
@@ -273,7 +274,7 @@ export function CollectionView() {
             {results.length === 0 ? (
               <div className="flex flex-col items-center py-24 text-center">
                 <p className="display text-3xl">לא נמצאו פריטים</p>
-                <p className="mt-3 max-w-sm text-mocha">אולי כדאי להרחיב את הסינון? פריטים חדשים מצטרפים להשכרה בכל שבוע.</p>
+                <p className="mt-3 max-w-sm text-mocha">אולי כדאי להרחיב את הסינון, או לכתוב לקרן מה מחפשים.</p>
                 <button type="button" onClick={clearAll} className="btn-outline mt-8">ניקוי הסינון</button>
               </div>
             ) : (
