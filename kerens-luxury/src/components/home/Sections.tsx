@@ -473,10 +473,10 @@ export function Maisons() {
 /* ───────── Trust & authenticity ───────── */
 export function Trust() {
   const pillars = [
-    { icon: ScanSearch, he: "רואים את הפריט לפני", en: "See it first", text: "במדידה אפשר לבדוק מקרוב את הבד, התפרים והתווית. רחוקה מיד בנימין? קרן תשלח צילום של הפריט עצמו בוואטסאפ." },
+    { icon: ScanSearch, he: "רואים את הפריט לפני", en: "See it first", text: "במדידה אפשר לבדוק מקרוב את הבד, התפרים והתווית. רחוקה מיד בנימין? אפשר לבקש מקרן בוואטסאפ צילום של הפריט עצמו." },
     { icon: Camera, he: "תמונות גלויות", en: "Honest photos", text: "חלק מהתמונות באתר הן תמונות המחשה. צילום של הפריט עצמו מסומן ״צילום אמיתי״." },
     { icon: PackageCheck, he: "נקי, מגוהץ ומוכן", en: "Ready to Wear", text: "ניקוי מקצועי בין השכרה להשכרה. אוספים ערב לפני האירוע, מחזירים למחרת — בלי לכבס." },
-    { icon: Sparkles, he: "צנוע ומהודר", en: "Modest by design", text: "מבחר אלגנטי עם דגש על צניעות. יש לך כלל משלך לאורך, לשרוול או למחשוף? כתבי לקרן והיא תתאים לך." },
+    { icon: Sparkles, he: "צנוע ומהודר", en: "Modest by design", text: "מבחר אלגנטי עם דגש על צניעות. חשוב לך אורך, שרוול או מחשוף מסוים? כתבי לקרן ותשאלי על הפריט." },
   ];
   return (
     <section id="authenticity" className="bg-ivory pb-24 pt-4 md:pb-32" aria-labelledby="trust-title">
