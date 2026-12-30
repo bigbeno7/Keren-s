@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { Check, MessageCircle } from "lucide-react";
@@ -29,6 +29,10 @@ export function SellView() {
   const [failed, setFailed] = useState<string | null>(null);
   const [ref, setRef] = useState(makeRef);
   const [offer, setOffer] = useState("");
+  const formSection = useRef<HTMLElement>(null);
+
+  // The thank-you note is much shorter than the form, so without this the page lands on the footer
+  useEffect(() => { if (sent) formSection.current?.scrollIntoView({ block: "start" }); }, [sent]);
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -80,7 +84,7 @@ export function SellView() {
         </div>
       </section>
 
-      <section className="bg-cream px-6 py-20 md:py-28">
+      <section ref={formSection} className="bg-cream px-6 py-20 md:py-28">
         <div className="mx-auto max-w-2xl">
           <AnimatePresence mode="wait">
             {sent ? (
