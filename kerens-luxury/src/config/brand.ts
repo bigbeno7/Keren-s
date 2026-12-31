@@ -23,7 +23,12 @@ export const brand = {
   ] as { id: string; photo: number; image?: string }[],
   homeFitting: { id: "KR-UKJY7MQD", photo: 0, image: "/images/fitting-atelier-ai.jpg" } as { id: string; photo: number; image?: string },
   instagramHandle: "@kerens.luxury",
-  instagramUrl: "https://www.instagram.com/kerens.luxury/",
+  /** The shop's own pages: footer, mobile menu, and sameAs for Google. */
+  socials: [
+    { he: "אינסטגרם", url: "https://www.instagram.com/kerens.luxury/" },
+    { he: "פייסבוק", url: "https://www.facebook.com/profile.php?id=61597369090525" },
+    { he: "טיקטוק", url: "https://www.tiktok.com/@kerens.luxury" },
+  ],
   /**
    * The registered business behind the site, shown on /privacy and /site-terms.
    * Empty until Ben and Keren fill it in: an empty field is simply not shown.

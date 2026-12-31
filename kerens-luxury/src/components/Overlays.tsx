@@ -14,6 +14,7 @@ import { formatPrice } from "@/lib/format";
 import { DesignerName } from "./DesignerName";
 import { brand, rental } from "@/config/brand";
 import { RentalPicker } from "./RentalPicker";
+import { SocialLinks } from "./SocialLinks";
 import { submitSiteRequest } from "@/app/(site)/actions";
 import { LEAD_KEY } from "./PersonalView";
 import { isBooked, requestTotals, whatsappLink, whatsappMessage } from "@/lib/rental";
@@ -97,8 +98,8 @@ export function MobileMenu() {
             <div className="flex items-center justify-between text-[0.82rem] text-mocha">
               <Link href="/privacy" onClick={close} className="link-luxe">פרטיות</Link>
               <a href="#contact" onClick={close} className="link-luxe">שירות לקוחות</a>
-              <a href={brand.instagramUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="latin link-luxe">{brand.instagramHandle}</a>
             </div>
+            <SocialLinks className="text-[0.82rem] text-mocha" />
           </motion.div>
         </motion.div>
       )}

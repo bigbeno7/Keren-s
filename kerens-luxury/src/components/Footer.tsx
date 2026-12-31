@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { Wordmark } from "./Wordmark";
 import { brand } from "@/config/brand";
 import { subscribeNewsletter } from "@/app/(site)/actions";
+import { SocialLinks } from "./SocialLinks";
 
 export function Newsletter({ tone = "dark" }: { tone?: "dark" | "light" }) {
   const [email, setEmail] = useState("");
@@ -137,7 +138,7 @@ export function Footer() {
               <p>וואטסאפ: <a href={`https://wa.me/${brand.whatsappIntl}`} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.whatsapp}</bdi></a></p>
               <p>אימייל: <a href={`mailto:${brand.email}`} className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.email}</bdi></a></p>
               <p><a href={brand.googleMaps} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso">KEREN'S בגוגל</a></p>
-              <p>אינסטגרם: <a href={brand.instagramUrl} target="_blank" rel="noopener noreferrer" className="link-luxe hover:text-espresso"><bdi dir="ltr">{brand.instagramHandle}</bdi></a></p>
+              <SocialLinks className="sm:col-span-2" />
             </div>
           </nav>
         </div>
